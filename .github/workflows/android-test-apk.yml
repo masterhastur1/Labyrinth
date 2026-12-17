@@ -1,7 +1,7 @@
 # Builds "Descent Live", the test app. It loads the game from GitHub Pages, so
 # game changes go live without reinstalling. It only needs rebuilding when the
 # Android wrapper itself changes.
-# Download: https://github.com/masterhastur1/labyrinth/releases/download/test-apk/descent-live.apk
+# Download: https://github.com/masterhastur1/Labyrinth/releases/download/test-apk/descent-live.apk
 name: Android test APK (live updates)
 
 on:
@@ -16,7 +16,7 @@ permissions:
   contents: write
 
 env:
-  LIVE_URL: https://masterhastur1.github.io/labyrinth/
+  LIVE_URL: https://masterhastur1.github.io/Labyrinth/
 
 jobs:
   build:
@@ -56,6 +56,6 @@ jobs:
           prerelease: true
           make_latest: false
           body: |
-            Test app that loads the game from https://masterhastur1.github.io/labyrinth/ so game updates go live without reinstalling.
+            Test app that loads the game from https://masterhastur1.github.io/Labyrinth/ so game updates go live without reinstalling.
             Built from ${{ github.sha }}.
           files: descent-live.apk

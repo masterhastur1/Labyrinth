@@ -1,5 +1,5 @@
 # Publishes the game in web/ to GitHub Pages:
-# https://masterhastur1.github.io/labyrinth/
+# https://masterhastur1.github.io/Labyrinth/
 # The "Descent Live" test app loads that page, so a push here updates the app.
 name: Deploy game to GitHub Pages
 

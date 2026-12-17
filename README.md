@@ -5,8 +5,8 @@ Home of **Descent**, a hardcore endless dungeon crawler for Android.
 | What | Where |
 |---|---|
 | Game (one self-contained HTML file) | `web/index.html` |
-| Play in a browser | https://masterhastur1.github.io/labyrinth/ |
-| Test app with live updates | https://github.com/masterhastur1/labyrinth/releases/download/test-apk/descent-live.apk |
+| Play in a browser | https://masterhastur1.github.io/Labyrinth/ |
+| Test app with live updates | https://github.com/masterhastur1/Labyrinth/releases/download/test-apk/descent-live.apk |
 | Android wrapper (Capacitor) | `android/`, `capacitor.config.json` |
 
 ## How updates reach your phone
