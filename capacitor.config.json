@@ -1,0 +1,8 @@
+{
+  "appId": "io.github.masterhastur1.descent",
+  "appName": "Descent",
+  "webDir": "web",
+  "android": {
+    "backgroundColor": "#000000"
+  }
+}
