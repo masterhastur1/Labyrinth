@@ -2,6 +2,7 @@ package io.github.masterhastur1.descent;
 
 import android.os.Bundle;
 import android.view.WindowManager;
+import android.webkit.WebSettings;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
@@ -16,6 +17,9 @@ public class MainActivity extends BridgeActivity {
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         hideSystemBars();
+        // Always fetch the newest game page. GitHub Pages lets browsers cache it for
+        // 10 minutes, which would hide a fresh update after a restart.
+        if (getBridge() != null) getBridge().getWebView().getSettings().setCacheMode(WebSettings.LOAD_NO_CACHE);
     }
 
     @Override
