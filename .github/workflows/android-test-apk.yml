@@ -41,8 +41,8 @@ jobs:
       - run: npx cap sync android
       - name: Build APK
         working-directory: android
-        run: ./gradlew assembleDebug -Plive -PversionCode=${{ github.run_number }} -PversionName=live-${{ github.run_number }}
-      - run: cp android/app/build/outputs/apk/debug/app-debug.apk descent-live.apk
+        run: ./gradlew assembleRelease -Plive -PversionCode=${{ github.run_number }} -PversionName=live-${{ github.run_number }}
+      - run: cp android/app/build/outputs/apk/release/app-release.apk descent-live.apk
       - uses: actions/upload-artifact@v4
         with:
           name: descent-live-apk

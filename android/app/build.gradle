@@ -34,7 +34,7 @@ android {
     signingConfigs {
         // Test-only key (password "android", like Android's own debug key), kept in the
         // repo so every CI test APK has the same signature and installs as an update,
-        // keeping your saves. It can never publish to Google Play.
+        // keeping your saves. It is never used for Google Play.
         test {
             storeFile file('descent-test.keystore')
             storePassword 'android'
@@ -58,6 +58,9 @@ android {
         }
         release {
             if (System.getenv('DESCENT_KEYSTORE_FILE')) signingConfig signingConfigs.release
+            // The live test app ships as a normal (non-debug) build signed with the test key:
+            // debug builds are often held up by Play Protect when sideloaded.
+            else if (project.hasProperty('live')) signingConfig signingConfigs.test
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
