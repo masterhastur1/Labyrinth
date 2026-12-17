@@ -554,8 +554,8 @@ function goreCols(e){const c=goreCols0(e);if(c.k)return c;c.k=e.spawner?'poison'
    and draws under the red. Red, lava, poison, ice and fire also stain walls (WST_COL); new elements just add a palette here. */
 const _mute=new Map();function muteCol(h,k){k=k||.62;const key=h+k;if(_mute.has(key))return _mute.get(key);const n=parseInt(h.slice(1),16),r=n>>16,g=n>>8&255,b=n&255,l=.3*r+.59*g+.11*b,
  f=v=>Math.max(0,Math.min(255,Math.round((l+(v-l)*.45)*k))),o='#'+[r,g,b].map(f).map(v=>v.toString(16).padStart(2,'0')).join('');_mute.set(key,o);return o}
-const WST_COL={blood:['#6a0a0a','#4e0707','#7e0e0c','#3a0606'],lava:['#4a2410','#683214','#1e1612','#7a4018'],poison:['#2e4216','#3e5420','#24321a'],ice:['#6a8a98','#9ab8c4','#c8dce4'],fire:['#1c1612','#2a2018','#14100e','#4a2412']},
- WST_FADE={blood:false,lava:true,poison:true,ice:true,fire:true};
+const WST_COL={blood:['#6a0a0a','#4e0707','#7e0e0c','#3a0606'],poison:['#2e4216','#3e5420','#24321a'],ice:['#6a8a98','#9ab8c4','#c8dce4'],fire:['#1c1612','#2a2018','#14100e','#4a2412']},
+ WST_FADE={blood:false,poison:true,ice:true,fire:true};
 const stainA=t=>{const a=run.time-t;return a<8?1:Math.max(.22,1-(a-8)/22)};
 function goreCols0(e){if(e.spawner)return{b:['#2e4a14','#4a6a1e'],g:['#3a2a1a','#5a4228','#2e4a14'],bone:false};
  if(e.type==='skel'||e.bt==='colossus')return{b:['#3a2a22','#2a1e18'],g:['#e8e2d0','#b8b09a','#d8d0bc'],bone:true};
@@ -594,19 +594,23 @@ function wallSplash(tx,ty,ex,ey,kind,amt){const fl=run.fl;if(tx<0||ty<0||tx>=fl.
  for(let k=0;k<n;k++){const a=Math.random()*TAU,rr=Math.pow(Math.random(),1.6)*Rr,px=Math.round(cx+Math.cos(a)*rr),py=Math.round(cy+Math.sin(a)*rr*(face?.8:1));x.fillStyle=cols[Math.floor(Math.random()*cols.length)];x.fillRect(px,py,rr<Rr*.35&&Math.random()<.5?2:1,1)}
  if(face&&kind!=='fire'&&kind!=='ice'){const nd=Math.round(1+amt*3);for(let k=0;k<nd;k++){const dx=Math.round(cx+(Math.random()-.5)*Rr*1.4),y0=Math.round(cy),len=2+Math.floor(Math.random()*(16-y0));x.fillStyle=cols[k%2];x.fillRect(dx,y0,1,len);x.fillRect(dx,y0+len,1,1)}}
  if(fl.wst.size>600)fl.wst.delete(fl.wst.keys().next().value)}
+// v63 (KRA): fire burns on the floor as little flames, each going out after its own 5-7 s; ice breaks into crystals that each melt after their own 15-20 s.
+function elemBits(x,y,k,big){const fl=run.fl;fl.efx=fl.efx||[];const n=Math.round((k==='fire'?9:18)*Math.sqrt(big));
+ for(let i=0;i<n;i++){const a=Math.random()*TAU,d=Math.sqrt(Math.random())*(k==='fire'?.7:.85)*Math.sqrt(big);fl.efx.push({k,x:x+Math.cos(a)*d,y:y+Math.sin(a)*d*.75,t0:run.time,life:k==='fire'?5+Math.random()*2:15+Math.random()*5,sz:k==='fire'?2+Math.floor(Math.random()*2):1+Math.floor(Math.random()*2.6),ph:Math.random()*TAU})}
+ if(fl.efx.length>400)fl.efx.splice(0,fl.efx.length-400)}
 function wallSplashAround(e,kind,amt){const tx=Math.floor(e.x),ty=Math.floor(e.y);for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const X0=tx+dx,Y0=ty+dy,
   nx=Math.max(X0,Math.min(X0+1,e.x)),ny=Math.max(Y0,Math.min(Y0+1,e.y)),d=hyp(nx-e.x,ny-e.y);if(d<.85)wallSplash(X0,Y0,e.x,e.y,kind,amt*(1.25-d))}}
 function gore(e,power){if(!save.opt.gore||!run)return;const fl=run.fl,c=goreCols(e);fl.gibs=fl.gibs||[];power=power||1;
  const big=e.boss?3:e.spawner?1.6:e.type==='brute'?1.5:1,n=Math.round((12+Math.random()*6)*big*power);
  const A=e.affs||[],el=A.includes('Frozen')?'ice':A.includes('Flaming')?'fire':A.includes('Poison')?'poison':null;
- if(el){const P=WST_COL[el];splat(e.x,e.y+.1,(6.5+Math.random()*2.5)*Math.sqrt(big),P[0],P[1],true);wallSplashAround(e,el,big*power)}
- if(!c.bone||e.spawner)splat(e.x,e.y+.1,(5+Math.random()*3)*Math.sqrt(big),c.b[1]||c.b[0],c.b[0],c.st);
+ if(el){if(el==='poison'){const P=WST_COL[el];splat(e.x,e.y+.1,(6.5+Math.random()*2.5)*Math.sqrt(big),P[0],P[1],true)}else elemBits(e.x,e.y+.1,el,big);wallSplashAround(e,el,big*power)}
+ if((!c.bone||e.spawner)&&c.k!=='lava')splat(e.x,e.y+.1,(5+Math.random()*3)*Math.sqrt(big),c.b[1]||c.b[0],c.b[0],c.st);
  if(WST_COL[c.k])wallSplashAround(e,c.k,big*power);
  for(let i=0;i<n;i++){const a=Math.random()*6.283,sp=(1.2+Math.random()*2.6)*Math.sqrt(power);
   const chunk=Math.random()<.35;fl.gibs.push({x:e.x,y:e.y,z:.3+Math.random()*.3,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp*.7,vz:2+Math.random()*3,
-   col:chunk?c.g[Math.floor(Math.random()*c.g.length)]:c.b[Math.floor(Math.random()*c.b.length)],sz:chunk?2+Math.floor(Math.random()*2):1,blood:!chunk||!c.bone,st:c.st,wk:!chunk&&WST_COL[c.k]?c.k:null,t:chunk?20+Math.random()*10:6})}
+   col:chunk?c.g[Math.floor(Math.random()*c.g.length)]:c.b[Math.floor(Math.random()*c.b.length)],sz:chunk?2+Math.floor(Math.random()*2):1,blood:(!chunk||!c.bone)&&c.k!=='lava',st:c.st,wk:!chunk&&WST_COL[c.k]?c.k:null,t:chunk?20+Math.random()*10:6})}
  if(fl.gibs.length>600)fl.gibs.splice(0,fl.gibs.length-600)}
-function bleed(e){if(!save.opt.gore||!run||e.spawner)return;const fl=run.fl,c=goreCols(e);fl.gibs=fl.gibs||[];
+function bleed(e){if(!save.opt.gore||!run||e.spawner)return;const fl=run.fl,c=goreCols(e);if(c.k==='lava')return;fl.gibs=fl.gibs||[];
  for(let i=0;i<2;i++){const a=Math.random()*6.283,sp=.8+Math.random()*1.6;fl.gibs.push({x:e.x,y:e.y,z:.4,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp*.7,vz:1.5+Math.random()*2,col:c.b[0],sz:1,blood:true,st:c.st,wk:WST_COL[c.k]?c.k:null,t:5})}}
 function toast(txt,col){run.msg={txt,t:2.4,col:col||'#f0c070'}}
 const goldMul=()=>run.fl.curse?1.6:1;
@@ -948,6 +952,7 @@ function step(dt,cmds){const r=run;if(r.ended)return;r.time+=dt;r.shake=Math.max
  for(const f of r.fx)f.t-=dt;r.fx=r.fx.filter(f=>f.t>0);
  if(r.fl.gibs&&r.fl.gibs.length){for(const g of r.fl.gibs){g.t-=dt;if(g.z>0){g.vz-=14*dt;g.z+=g.vz*dt;const nx=g.x+g.vx*dt,ny=g.y+g.vy*dt;if(!wall(Math.floor(nx),Math.floor(g.y)))g.x=nx;else{if(g.wk&&Math.abs(g.vx)>.6)wallSplash(Math.floor(nx),Math.floor(g.y),nx,g.y,g.wk,.08);g.vx*=-.3}if(!wall(Math.floor(g.x),Math.floor(ny)))g.y=ny;else{if(g.wk&&Math.abs(g.vy)>.6)wallSplash(Math.floor(g.x),Math.floor(ny),g.x,ny,g.wk,.08);g.vy*=-.3}
    if(g.z<=0){g.z=0;if(g.blood&&Math.random()<.7)splat(g.x,g.y,1.2+Math.random()*1.8,g.col,null,g.st);if(g.sz<2)g.t=0}}}r.fl.gibs=r.fl.gibs.filter(g=>g.t>0)}
+ if(r.fl.efx&&r.fl.efx.length)r.fl.efx=r.fl.efx.filter(b=>r.time-b.t0<b.life);
  if(r.over>0){r.over-=dt;if(r.over<=0)endRun('death')}}
 
 /* ================= Input -> commands ================= */
@@ -1484,7 +1489,7 @@ function render(){
  const S=(wx,wy)=>[ox+wx*TS,oy+wy*TS];G.view={ox,oy,ts:TS};
  const x0=Math.max(0,Math.floor((-ox)/TS)-1),x1=Math.min(fl.w-1,Math.ceil((W-ox)/TS)+1),y0=Math.max(0,Math.floor((-oy)/TS)-1),y1=Math.min(fl.h-1,Math.ceil((H-oy)/TS)+1);
  if(!fl._ds)fl._ds=new Map(fl.doors.map(d=>[d.y*fl.w+d.x,d.g]));
- const torches=[],glows=[],candles=[],wellsL=[];
+ const torches=[],glows=[],candles=[],wellsL=[],embers=[];
  // ----- crypt tiles -----
  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const i=y*fl.w+x;if(!r.explored[i])continue;const px=ox+x*TS,py=oy+y*TS,h=(x*73856093^y*19349663)>>>0,t=fl.t[i];
   const dc=fl.deco&&fl.deco.get(i);
@@ -1511,6 +1516,13 @@ function render(){
  if(fl.blood)for(const b of fl.blood){if(!vis(b.x,b.y))continue;const[sx,sy]=S(b.x,b.y);if(sx<-TS*2||sx>W+TS*2||sy<-TS*2||sy>H+TS*2)continue;X.drawImage(b.c,Math.round(sx-b.o*px1),Math.round(sy-b.o*px1),b.c.width*px1,b.c.height*px1)}
  // gibs that have landed lie under chests and loot
  if(fl.gibs)for(const g of fl.gibs){if(g.z>0||!vis(g.x,g.y))continue;const[sx,sy]=S(g.x,g.y);X.globalAlpha=Math.min(1,g.t)*(g.st?.75:1);X.fillStyle=g.col;X.fillRect(Math.round(sx),Math.round(sy),px1*g.sz,px1*g.sz)}X.globalAlpha=1;
+ if(fl.efx)for(const b of fl.efx){if(!vis(b.x,b.y))continue;const[sx,sy]=S(b.x,b.y),left=b.life-(r.time-b.t0);if(left<=0)continue;
+  if(b.k==='fire'){const f=Math.sin(r.time*13+b.ph),g=Math.min(1,left/.8),w=b.sz+1,h=Math.max(1,Math.round((w-.5+f*.8)*g)),bx=Math.round(sx-w*px1/2);X.globalAlpha=Math.min(1,left/.5);
+   X.fillStyle='#7a1a08';X.fillRect(bx,Math.round(sy-px1),w*px1,px1);X.fillStyle='#d8460e';X.fillRect(bx,Math.round(sy-(h+1)*px1),w*px1,h*px1);
+   X.fillStyle='#ff8a2a';X.fillRect(bx+px1,Math.round(sy-(h+1+(f>0?1:0))*px1),Math.max(1,w-2)*px1,Math.max(1,h-1)*px1);if(h>2){X.fillStyle='#ffd04a';X.fillRect(Math.round(sx-px1/2),Math.round(sy-h*px1),px1,px1)}
+   if(b.sz>2||(b.ph*10|0)%3===0)embers.push([sx,sy-TS*.1])}
+  else{const m=Math.min(1,left/3),z=Math.max(1,Math.round(b.sz*m+.4));X.globalAlpha=.35+.65*m;X.fillStyle=b.sz>2?'#9ac8dc':'#d8f2fc';X.fillRect(Math.round(sx),Math.round(sy),z*px1,z*px1);
+   if(z>1){X.fillStyle='#f4fcff';X.fillRect(Math.round(sx),Math.round(sy),px1,px1)}}}X.globalAlpha=1;
  // chests
  for(const c of r.chestList){if(!vis(c.x,c.y))continue;const[sx,sy]=S(c.x+.5,c.y+1),k=SPR[CHEST_SPR[c.tier]],sc=px1*(c.tier===3?1.25:c.tier===5?1.6:1);
   if(c.tier>=2&&!c.open)circle(sx,sy-TS*.3,TS*(.5+Math.sin(r.time*3)*.05)*(c.tier===5?1.4:1),c.tier===3?'rgba(255,80,50,.22)':c.tier===5?'rgba(140,240,255,.25)':'rgba(255,210,90,.2)');
@@ -1604,12 +1616,14 @@ function render(){
  for(const[gx,gy,k]of glows)hole(gx,gy,TS*.2,TS*(.9+Math.sin(r.time*2+k)*.15));
  for(const[cx,cy,k]of candles)hole(cx,cy,TS*.15,TS*(1.1+Math.sin(r.time*11+k)*.08));
  for(const[cx,cy]of wellsL)hole(cx,cy,TS*.3,TS*1.6);
+ for(const[cx,cy]of embers)hole(cx,cy,TS*.1,TS*.9);
  if(fl.portal&&vis(fl.portal.x,fl.portal.y)){const[sx,sy]=S(fl.portal.x+.5,fl.portal.y+.5);hole(sx,sy,TS*.4,TS*2.4)}
  X.drawImage(lightC,0,0,W,H);
  X.globalCompositeOperation='lighter';
  for(const[tx,ty,k]of torches){const g=X.createRadialGradient(tx,ty+TS*.3,0,tx,ty+TS*.3,TS*2.6);g.addColorStop(0,'rgba(255,140,50,.22)');g.addColorStop(1,'rgba(255,140,50,0)');X.fillStyle=g;X.fillRect(tx-TS*2.6,ty-TS*2.3,TS*5.2,TS*5.2)}
  for(const[gx,gy,k]of glows){const a=.16+.08*Math.sin(r.time*2+k),g=X.createRadialGradient(gx,gy,0,gx,gy,TS*1.3);g.addColorStop(0,`rgba(170,90,255,${a})`);g.addColorStop(1,'rgba(170,90,255,0)');X.fillStyle=g;X.fillRect(gx-TS*1.3,gy-TS*1.3,TS*2.6,TS*2.6)}
  for(const[cx,cy,kd]of wellsL){const g=X.createRadialGradient(cx,cy,0,cx,cy,TS*1.4),c=kd==='hp'?'255,60,50':'70,130,255';g.addColorStop(0,`rgba(${c},${.22+.05*Math.sin(r.time*3)})`);g.addColorStop(1,`rgba(${c},0)`);X.fillStyle=g;X.fillRect(cx-TS*1.4,cy-TS*1.4,TS*2.8,TS*2.8)}
+ for(const[cx,cy]of embers){const g=X.createRadialGradient(cx,cy,0,cx,cy,TS*.9);g.addColorStop(0,'rgba(255,110,40,.07)');g.addColorStop(1,'rgba(255,110,40,0)');X.fillStyle=g;X.fillRect(cx-TS,cy-TS,TS*2,TS*2)}
  for(const[cx,cy]of candles){const g=X.createRadialGradient(cx,cy,0,cx,cy,TS);g.addColorStop(0,'rgba(255,150,60,.16)');g.addColorStop(1,'rgba(255,150,60,0)');X.fillStyle=g;X.fillRect(cx-TS,cy-TS,TS*2,TS*2)}
  X.globalCompositeOperation='source-over';
  for(const[gx,gy,k,v]of glows){X.globalAlpha=.55+.25*Math.sin(r.time*2+k);X.drawImage(TILE.glyphG[v],gx-TS*.5,gy-TS*.45,TS,TS)}X.globalAlpha=1;
