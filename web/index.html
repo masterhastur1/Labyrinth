@@ -1543,8 +1543,24 @@ function lairArt(kind){const key='lair_'+kind;if(TILE[key])return TILE[key];cons
  return TILE[key]=c}
 const LAIR_K=1.3;// the door art is drawn 1.3x: 2.6 tiles wide, its foot on the door's two tiles
 function lairBox(b,ox,oy){const u=TS/16*LAIR_K;return{u,x0:ox+(b.x+1)*TS-16*u,y0:b.bottom?oy+(b.y+1)*TS-24*u:oy+b.y*TS}}// top-wall doors hang down into the (hidden) room so the hero outside isn't drawn over them
+/* v66 (KRA): the open lair door. No arch is left over the doorway: each leaf carries its half of the stone arch and swings about one tile into the room,
+   so the door still reads as big. 32x48 art; `top` = a top-wall door (leaves swing down toward the viewer). */
+function lairOpenArt(top){const key=top?'lair_openT':'lair_openB';if(TILE[key])return TILE[key];const c=document.createElement('canvas');c.width=32;c.height=48;const x=c.getContext('2d'),P=(a,b,col)=>{x.fillStyle=col;x.fillRect(Math.round(a),Math.round(b),1,1)};
+ const T=16/LAIR_K,jb=top?24+T:47,gy0=top?24+T*.5:47-T*.5,dir=top?1:-1;
+ for(const sx of[0,29])for(let yy=jb-13;yy<=jb;yy++)for(let xx=sx;xx<sx+3;xx++)P(xx,yy,yy<jb-11?'#7a7484':(xx+yy)%5===0?'#3b3640':xx===sx+1?'#6e6878':'#5c5664');
+ const pts=[];for(let side=0;side<2;side++)for(let d=0;d<=T;d+=.4){const f=d/T,gx=side?28-f*5:3+f*5,gy=gy0+dir*d,h=14.5+6.5*Math.sqrt(1-(1-f)**2);pts.push({side,f,d,gx,gy,h})}
+ pts.sort((a,b)=>a.gy-b.gy);
+ for(const q of pts)for(let k=0;k<=q.h;k++){const yy=q.gy-k;for(let w=0;w<3;w++){const xx=q.gx+(q.side?-w:w);let col=Math.floor(q.d/3)%2?'#5e3c1e':'#6a4424';
+   if(Math.floor(q.d/3)!==Math.floor((q.d+.4)/3))col='#3a2410';
+   if(k===4||k===5||k===11||k===12)col=(Math.round(q.d)%4===1&&(k===5||k===12))?'#7a7a84':'#2a2a30';
+   if(q.f>.72&&q.f<.88&&k>=7&&k<=9)col='#c8a040';
+   if(k>q.h-2.5)col=k>q.h-1?'#7a7484':'#5c5664';if(q.d>T-.5)col=k>q.h-2.5?'#3b3640':'#2a1a0c';
+   P(xx,yy,col)}}
+ return TILE[key]=c}
 function bossDoorFx(r,fl,ox,oy,px1,torches){const b=fl.bossDoor;if(!r.explored[b.y*fl.w+b.x]&&!r.explored[b.y*fl.w+b.x+1])return;
- const{u,x0,y0}=lairBox(b,ox,oy);X.drawImage(lairArt(b.open&&!b.slam?'open':'shut'),x0,y0,32*u,24*u);
+ if(b.open&&!b.slam){const u=TS/16*LAIR_K,x0=ox+(b.x+1)*TS-16*u,y0=b.bottom?oy+(b.y+1)*TS-48*u:oy+b.y*TS-24*u,jb=b.bottom?47:24+16/LAIR_K;
+  X.drawImage(lairOpenArt(!b.bottom),x0,y0,32*u,48*u);torches.push([x0+1.5*u,y0+(jb-15)*u,3],[x0+30.5*u,y0+(jb-15)*u,5]);return}
+ const{u,x0,y0}=lairBox(b,ox,oy);X.drawImage(lairArt('shut'),x0,y0,32*u,24*u);
  if(!b.open&&spawnLock())X.drawImage(lairArt('chain'),x0,y0,32*u,24*u);
  torches.push([x0+1.5*u,y0+9*u,3],[x0+30.5*u,y0+9*u,5])}
 function bossAsk(r,fl,ox,oy,px1){const b=fl.bossDoor;if(b.open||!r.explored[b.y*fl.w+b.x])return;const{u,x0,y0}=lairBox(b,ox,oy);
