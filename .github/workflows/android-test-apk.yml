@@ -1,0 +1,61 @@
+# Builds "Descent Live", the test app. It loads the game from GitHub Pages, so
+# game changes go live without reinstalling. It only needs rebuilding when the
+# Android wrapper itself changes.
+# Download: https://github.com/masterhastur1/Labyrinth/releases/download/test-apk/descent-live.apk
+name: Android test APK (live updates)
+
+on:
+  push:
+    branches: [main]
+    paths: ['android/**', 'package.json', 'package-lock.json', 'capacitor.config.json', 'web/offline.html', '.github/workflows/android-test-apk.yml']
+  pull_request:
+    paths: ['android/**', 'package.json', 'package-lock.json', 'capacitor.config.json', 'web/offline.html', '.github/workflows/android-test-apk.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  LIVE_URL: https://masterhastur1.github.io/Labyrinth/
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: npm ci
+      - name: Point the app at the hosted game
+        run: |
+          jq --arg url "$LIVE_URL" '.server = {url: $url, errorPath: "offline.html"}' capacitor.config.json > cfg.tmp
+          mv cfg.tmp capacitor.config.json
+          cat capacitor.config.json
+      - run: npx cap sync android
+      - name: Build APK
+        working-directory: android
+        run: ./gradlew assembleDebug -Plive -PversionCode=${{ github.run_number }} -PversionName=live-${{ github.run_number }}
+      - run: cp android/app/build/outputs/apk/debug/app-debug.apk descent-live.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: descent-live-apk
+          path: descent-live.apk
+      - name: Publish to the test-apk release (stable download link)
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: test-apk
+          name: Descent Live (test app)
+          prerelease: true
+          make_latest: false
+          body: |
+            Test app that loads the game from https://masterhastur1.github.io/Labyrinth/ so game updates go live without reinstalling.
+            Built from ${{ github.sha }}.
+          files: descent-live.apk

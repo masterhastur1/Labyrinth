@@ -1,0 +1,61 @@
+# Builds the Google Play version: the game files are bundled inside the app,
+# so it plays offline. Produces a signed .aab when the upload-key secrets are set.
+# Run it from the Actions tab ("Run workflow"), or push a tag like v0.1.0.
+name: Android Play Store build (AAB)
+
+on:
+  workflow_dispatch:
+    inputs:
+      versionName:
+        description: Version name players see, e.g. 0.1.0
+        required: true
+        default: 0.1.0
+  push:
+    tags: ['v*']
+  pull_request:
+    paths: ['android/**', 'package.json', 'package-lock.json', 'capacitor.config.json', '.github/workflows/android-play-release.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: npm ci
+      - run: npx cap sync android
+      - name: Load the upload key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.DESCENT_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.keystore"
+            echo "DESCENT_KEYSTORE_FILE=$RUNNER_TEMP/upload.keystore" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No DESCENT_KEYSTORE_BASE64 secret, so the .aab is unsigned. Google Play needs it signed with your upload key (see README)."
+          fi
+      - name: Build AAB
+        working-directory: android
+        env:
+          DESCENT_KEYSTORE_PASSWORD: ${{ secrets.DESCENT_KEYSTORE_PASSWORD }}
+          DESCENT_KEY_ALIAS: ${{ secrets.DESCENT_KEY_ALIAS }}
+          DESCENT_KEY_PASSWORD: ${{ secrets.DESCENT_KEY_PASSWORD }}
+          VERSION_NAME: ${{ inputs.versionName || github.ref_name }}
+        run: |
+          case "$VERSION_NAME" in v[0-9]*) VERSION_NAME="${VERSION_NAME#v}";; esac
+          [ "${{ github.event_name }}" = pull_request ] && VERSION_NAME=0.0.0-check
+          ./gradlew bundleRelease -PversionCode=$((100 + ${{ github.run_number }})) -PversionName="$VERSION_NAME"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: descent-play-aab
+          path: android/app/build/outputs/bundle/release/*.aab
