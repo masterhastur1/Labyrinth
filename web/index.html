@@ -451,7 +451,27 @@ function genFloor(seed,depth,boss,cond){
   const pts=r=>[[r.cx+.5,r.cy+.5],[r.x+.5,r.y+.5],[r.x+r.w-.5,r.y+.5],[r.x+.5,r.y+r.h-.5],[r.x+r.w-.5,r.y+r.h-.5]];
   const hidden=r=>safes.every(sr=>{const sp=pts(sr).concat(fl.doors.filter(d=>d.g===safes.indexOf(sr)).map(d=>[d.x+.5,d.y+.5]));return pts(r).every(([ax,ay])=>sp.every(([bx,by])=>!seeT(ax,ay,bx,by)))&&Math.abs(r.cx-sr.cx)+Math.abs(r.cy-sr.cy)>16});
   const cand=others.filter(r=>r.w>=6&&r.h>=6&&hidden(r)&&dist[r.cy*FW+r.cx]>0);
-  bossRoom=cand.length?cand[Math.floor(R()*cand.length)]:far;fl.bossPos={x:bossRoom.cx+.5,y:bossRoom.cy+.5}}
+  // v64 (KRA): the boss room gets exactly one way in, a big arched door (2 tiles) on its top or bottom wall, and the floor's only stairs sit inside it.
+  const order=cand.slice().sort(()=>R()-.5).concat(others.filter(r=>!cand.includes(r)&&r.w>=5&&r.h>=5&&dist[r.cy*FW+r.cx]>0));
+  const sealTry=(r0,top)=>{const inS=(x,y)=>x>=r0.x&&x<r0.x+r0.w&&y>=r0.y&&y<r0.y+r0.h;
+   const ring=[];for(let y=r0.y-1;y<=r0.y+r0.h;y++)for(let x=r0.x-1;x<=r0.x+r0.w;x++)if(!inS(x,y)&&t[y*FW+x]===0)ring.push({x,y});
+   const seen=new Set(),cl=[];for(const p of ring){if(seen.has(p.y*FW+p.x))continue;const c=[],q=[p];seen.add(p.y*FW+p.x);while(q.length){const a=q.pop();c.push(a);for(const b of ring){const kb=b.y*FW+b.x;if(!seen.has(kb)&&Math.abs(a.x-b.x)+Math.abs(a.y-b.y)===1){seen.add(kb);q.push(b)}}}cl.push(c)}
+   let best=null,bs=-1e9;
+   for(const c of cl){if(c.length!==2||c[0].y!==c[1].y||c[0].y!==(top?r0.y-1:r0.y+r0.h)||c.some(p=>p.x<r0.x||p.x>=r0.x+r0.w))continue;
+    const tt=t.slice();for(const o of cl)if(o!==c)for(const p of o)tt[p.y*FW+p.x]=1;for(let i=0;i<tt.length;i++)if(tt[i]===2)tt[i]=0;
+    const d=bfs({w:FW,h:FH,t:tt},[[fl.start.x,fl.start.y]]);if(d[r0.cy*FW+r0.cx]<0||safes.some(s=>d[s.cy*FW+s.cx]<0))continue;
+    let n=0;for(let i=0;i<d.length;i++)if(d[i]>=0)n++;const sc=n;if(sc>bs){bs=sc;best={c,cl}}}
+   return best};
+  let sel=null;for(const top of[false,true]){for(const r0 of order){const s=sealTry(r0,top);if(s){bossRoom=r0;sel=s;break}}if(sel)break}// a bottom-wall door (approached from below, facing the hero) wherever possible
+  if(!sel)return genFloor(seed+1,depth,boss,cond);
+  for(const o of sel.cl)if(o!==sel.c)for(const p of o)t[p.y*FW+p.x]=1;
+  {const tt=t.slice();for(let i=0;i<tt.length;i++)if(tt[i]===2)tt[i]=0;const re=bfs({w:FW,h:FH,t:tt},[[fl.start.x,fl.start.y]]);for(let i=0;i<t.length;i++)if(t[i]===0&&re[i]<0)t[i]=1;
+   const keep=r=>re[r.cy*FW+r.cx]>=0;for(const a of[rooms,others]){const k=a.filter(keep);a.length=0;a.push(...k)}}
+  if(others.length<5)return genFloor(seed+1,depth,boss,cond);
+  const bc=sel.c,bx=Math.min(bc[0].x,bc[1].x),by=bc[0].y,bottom=by===bossRoom.y+bossRoom.h;
+  fl.bossDoor={x:bx,y:by,bottom,open:false,ask:0,room:{x:bossRoom.x,y:bossRoom.y,w:bossRoom.w,h:bossRoom.h}};t[by*FW+bx]=2;t[by*FW+bx+1]=2;
+  fl.stairs={x:Math.max(bossRoom.x+1,Math.min(bossRoom.x+bossRoom.w-2,bx)),y:bottom?bossRoom.y+1:bossRoom.y+bossRoom.h-2};fl.stairsList=[fl.stairs];
+  fl.bossPos={x:bossRoom.cx+.5,y:bossRoom.cy+.5}}
  const used=new Set(fl.stairsList.map(q=>q.y*FW+q.x));if(fl.portal)used.add(fl.portal.y*FW+fl.portal.x);
  const spot=r=>{for(let k=0;k<20;k++){const x=ri(r.x+1,r.x+r.w-2),y=ri(r.y+1,r.y+r.h-2),i=y*FW+x;if(!used.has(i)&&!t[i]){used.add(i);return{x,y}}}return null};
  fl.spawners=[];fl.pickups=[];fl.monsters=[];fl.chests=[];
@@ -652,19 +672,25 @@ function resumeRun(cp){save.cls=cp.cls;const p=makePlayer(cp.cls);p.bag=Object.a
 // Condemned odds from floor 3 (not on boss floors): 1 in 3, then 2 in 3 after a floor without one, guaranteed after two misses in a row.
 // v62 (KRA): no descending while monsters are near the stairs: within 6 steps by open floor (walls and closed doors block, open hallways count).
 function stairsFoes(st){const fl=run.fl,d=bfs(fl,[[st.x,st.y]],6);return run.enemies.filter(e=>{if(e.hp<=0)return false;const tx=Math.floor(e.x),ty=Math.floor(e.y);return tx>=0&&ty>=0&&tx<fl.w&&ty<fl.h&&d[ty*fl.w+tx]>=0})}
+// v64 (KRA): stairs (and the boss lair door) stay locked until half the floor's spawners (rounded up) are destroyed.
+function spawnLock(){const r=run,tot=r.spawnTot||0;if(!tot)return 0;let live=0;for(const e of r.enemies)if(e.spawner&&e.hp>0)live++;return Math.max(0,Math.ceil(tot/2)-(tot-live))}
+function inLair(b,x,y){return x>=b.room.x&&x<b.room.x+b.room.w&&y>=b.room.y&&y<b.room.y+b.room.h}
+function openBossDoor(){const r=run,fl=r.fl,b=fl.bossDoor;b.open=true;b.ask=0;for(const x of[b.x,b.x+1]){const i=b.y*fl.w+x;fl.t[i]=0;if(r.explored[i]){mini.x.fillStyle='#a89a84';mini.x.fillRect(x,b.y,1,1)}}
+ r.flowT=0;r.shake=.5;fx({kind:'ring',x:b.x+1,y:b.y+.5,col:'#ff6b5b',t:.6,max:.6,rad:2});
+ if(r.boss&&!r.boss.active){r.boss.active=true;toast(`${BOSSES[r.boss.bt].name} awakens`,'#ff6b5b')}else toast('The lair door grinds open','#ff6b5b')}
 function nextFloor(){const r=run;r.depth++;const boss=r.depth===r.nextBoss?rand(Object.keys(BOSSES)):null;let cond=false;
  if(!boss&&r.depth>=3){cond=Math.random()<(1+(r.condMiss||0))/3;r.condMiss=cond?0:Math.min(2,(r.condMiss||0)+1)}
  enterFloor(boss,cond)}
 function enterFloor(boss,cond){const r=run;
  const fl=genFloor((r.seed+r.depth*7919)>>>0,r.depth,boss,cond);fl.condRoll=!!cond;r.fl=fl;r.enemies=[];r.proj=[];r.haz=[];r.tele=[];r.bombs=[];r.fx=[];r.pickups=fl.pickups;r.chestList=fl.chests.map(c=>Object.assign({open:false},c));r.boss=null;
  r.explored=new Uint8Array(fl.w*fl.h);r.flow=null;r.flowT=0;mini.reset(fl);
- fl.spawners.forEach(s=>r.enemies.push(makeSpawner(s.x+.5,s.y+.5)));
+ fl.spawners.forEach(s=>r.enemies.push(makeSpawner(s.x+.5,s.y+.5)));r.spawnTot=fl.spawners.length;r.spawnMet=false;
  fl.monsters.forEach(m=>r.enemies.push(makeEnemy(m.type,m.x+.5,m.y+.5,null,m.aff,m)));
  if(boss){r.boss=makeBoss(boss,fl.bossPos.x,fl.bossPos.y);r.enemies.push(r.boss)}
  r.players.forEach((p,i)=>{p.x=fl.start.x+.5+i*.7;p.y=fl.start.y+.5;p.dash=null;p.channel=null;if(save.test.pathfinder&&fl.secrets.length)p.revGlow=5});
  cam.x=r.players[0].x;cam.y=r.players[0].y;
  if(r.depth>save.best){save.best=r.depth;persist()}
- if(boss)toast(`Floor ${r.depth} · something guards the stairs`,'#ff6b5b');
+ if(boss)toast(`Floor ${r.depth} · a boss lair is sealed`,'#ff6b5b');
  else if(fl.curse)toast(`Floor ${r.depth} · ${CURSES[fl.curse].name}: ${CURSES[fl.curse].d}`,'#c890ff');
  else toast(fl.portal?`Floor ${r.depth} · safe room · a portal waits near the stairs`:`Floor ${r.depth} · safe room · walk into the door when ready`);
  checkpoint()}
@@ -700,7 +726,7 @@ function phoenixRise(p){save.boons[p.cls]=save.boons[p.cls].filter(b=>b!=='phoen
  p.hp=p.maxhp;p.poison=[];p.burn=null;p.chill=[];p.frozen=0;p.ifr=3;p.channel=null;const dmg=pdmg(p)*100;
  for(const e of run.enemies)if(e.hp>0&&hyp(e.x-p.x,e.y-p.y)<10)hitEnemy(e,dmg,p,'#ffb03a',true);
  for(let k=0;k<3;k++)fx({kind:'ring',x:p.x,y:p.y,col:['#fff0b0','#ffb03a','#ff5a1a'][k],t:.5+k*.25,max:.5+k*.25,rad:3+k*3.5});run.shake=.7;toast('The Phoenix rises!','#ffb03a')}
-function hitEnemy(e,amt,p,col,aoe){if(e.hp<=0||(p&&p.sanct))return;let big=false;
+function hitEnemy(e,amt,p,col,aoe){if(e.hp<=0||(p&&p.sanct)||(e.boss&&run.fl.bossDoor&&!run.fl.bossDoor.open))return;let big=false;
  if(p&&Math.random()<p.crit){amt*=p.critMult;big=true;col='#ffe14a'}
  if(e.beh==='guard'&&!(e.swing>0)&&!(e.open>0)){amt*=.4;if(Math.random()<.3)fx({kind:'txt',x:e.x+.3,y:e.y-.8,txt:'Shield',col:'#9aa4b4'})}
  e.hp-=amt;e.flash=.12;bleed(e);
@@ -777,6 +803,10 @@ function revealSecret(sr){const fl=run.fl;for(let y=sr.y-1;y<=sr.y+sr.h;y++)for(
  mini.x.fillStyle='#c890ff';mini.x.fillRect(sr.door.x,sr.door.y,1,1)}
 // Tap on the world: a secret door within 3 tiles opens; the fountain opens its offer. Returns true when the tap was used.
 function tapWorld(tx,ty){const r=run,fl=r.fl,p=r.players[0];if(!p||!p.alive)return false;
+ {const b=fl.bossDoor;if(b&&!b.open&&tx>=b.x-1&&tx<=b.x+2&&(b.bottom?ty>=b.y-2&&ty<=b.y:ty>=b.y&&ty<=b.y+1)&&r.explored[b.y*fl.w+b.x]){
+  if(hyp(p.x-b.x-1,p.y-b.y-.5)>4){toast('Get closer to the door','#c8b89a');return true}
+  const sl=spawnLock();if(sl){b.ask=0;toast(`Locked. Destroy ${sl} more spawner${sl>1?'s':''}.`,'#ff6b5b');return true}
+  if(b.ask&&r.time-b.ask<5)openBossDoor();else b.ask=r.time;return true}}
  for(const sr of fl.secrets||[]){const d=sr.door,near=hyp(p.x-d.x-.5,p.y-d.y-.5)<=3.5;
   if(tx===d.x&&ty===d.y&&near&&fl.t[ty*fl.w+tx]===1){fl.t[ty*fl.w+tx]=3;sr.sealed=false;r.shake=Math.max(r.shake,.15);fx({kind:'ring',x:d.x+.5,y:d.y+.5,col:'#c890ff',t:.45,max:.45,rad:1});toast(sr.found?'The seal opens':'A hidden passage!','#c890ff');return true}
   const f=sr.fountain;if(f&&!f.used&&Math.abs(tx-f.x)<=1&&ty>=f.y-1&&ty<=f.y+1&&hyp(p.x-f.x-.5,p.y-f.y-.5)<=3.5){showFountain(sr);return true}}
@@ -889,7 +919,7 @@ function step(dt,cmds){const r=run;if(r.ended)return;r.time+=dt;r.shake=Math.max
    else if(SUPPLY[k.kind]){if(p.bag[k.kind]<SUPPLY[k.kind].max){p.bag[k.kind]++;fx({kind:'txt',x:k.x,y:k.y-.4,txt:'+1 '+SUPPLY[k.kind].name,col:SUPPLY[k.kind].col});k.taken=true}}}
   secretStep(p,dt);
   for(const d of r.fl.doors)if(!r.fl.doorsOpen[d.g]&&hyp(p.x-d.x-.5,p.y-d.y-.5)<p.r+.65){openDoors(d.g);break}
-  for(const st of r.fl.stairsList)if(hyp(p.x-st.x-.5,p.y-st.y-.5)<.55){if(r.fl.locked){if(!r.lockT||r.time-r.lockT>2.5){r.lockT=r.time;toast('Sealed. Defeat the guardian.','#ff6b5b')}}else{const nb=stairsFoes(st);if(nb.length){if(!r.lockT||r.time-r.lockT>2.5){r.lockT=r.time;toast(`Monsters near the stairs (${nb.length}). Clear them first.`,'#ff6b5b');for(const e of nb)fx({kind:'ring',x:e.x,y:e.y,col:'#ff3a2a',t:.6,max:.6,rad:e.r+.5})}}else{nextFloor();return}}}
+  for(const st of r.fl.stairsList)if(hyp(p.x-st.x-.5,p.y-st.y-.5)<.55){if(r.fl.locked){if(!r.lockT||r.time-r.lockT>2.5){r.lockT=r.time;toast('Sealed. Defeat the guardian.','#ff6b5b')}}else if(spawnLock()){const sl=spawnLock();if(!r.lockT||r.time-r.lockT>2.5){r.lockT=r.time;toast(`Sealed. Destroy ${sl} more spawner${sl>1?'s':''}.`,'#ff6b5b')}}else{const nb=stairsFoes(st);if(nb.length){if(!r.lockT||r.time-r.lockT>2.5){r.lockT=r.time;toast(`Monsters near the stairs (${nb.length}). Clear them first.`,'#ff6b5b');for(const e of nb)fx({kind:'ring',x:e.x,y:e.y,col:'#ff3a2a',t:.6,max:.6,rad:e.r+.5})}}else{nextFloor();return}}}
   const pt=r.fl.portal;if(pt){const pd=hyp(p.x-pt.x-.5,p.y-pt.y-.5);if(pd>.9)p.portalArm=true;if(pd<.55&&p.portalArm!==false){p.portalArm=false;askPortal();return}}}
  r.pickups=r.pickups.filter(k=>!k.taken);
  // meteors and boss slams land
@@ -941,7 +971,7 @@ function step(dt,cmds){const r=run;if(r.ended)return;r.time+=dt;r.shake=Math.max
   if(e.unstable)r.bombs.push({x:e.x,y:e.y,t:3,max:3,rad:2.5,dmg:e.dmg*3,key:sprKey(e),r:e.r,flip:r.players[0].x<e.x});else fx({kind:'corpse',key:sprKey(e),x:e.x,y:e.y,r:e.spawner?e.r*1.15:e.r*.95,big:!!e.boss,flip:r.players[0].x<e.x,t:.5,max:.5});
   for(const p of r.players)if(p.alive)p.ult=Math.min(100,p.ult+(e.boss?25:e.elite?4:e.spawner?2:.6)*(1+p.ultCharge));
   if(e.boss){r.pickups.push({kind:'gold',x:e.x,y:e.y,v:Math.round(e.gold*gm)});bossDefeated(e)}
-  else if(e.spawner){r.pickups.push({kind:'gold',x:e.x,y:e.y,v:Math.round(e.gold*gm)});if(Math.random()<.05)dropItem(e.x,e.y,.1);fx({kind:'ring',x:e.x,y:e.y,col:'#d9a441',t:.5,max:.5,rad:1.2})}
+  else if(e.spawner){r.pickups.push({kind:'gold',x:e.x,y:e.y,v:Math.round(e.gold*gm)});if(Math.random()<.05)dropItem(e.x,e.y,.1);fx({kind:'ring',x:e.x,y:e.y,col:'#d9a441',t:.5,max:.5,rad:1.2});if(!r.spawnMet&&r.spawnTot&&!spawnLock()){r.spawnMet=true;toast(r.fl.bossDoor?'Half the spawners are destroyed · the boss lair unlocks':'Half the spawners are destroyed · the stairs unlock','#8fd36a')}}
   else if(e.cond){r.pickups.push({kind:'gold',x:e.x,y:e.y,v:Math.round(e.gold*(1+.1*r.depth)*gm)});
    dropItem(e.x,e.y,1.8,{minRar:3,base:Math.random()<.5?rand(JEWEL):undefined});if(Math.random()<.5)dropItem(e.x,e.y,1.2,{base:rand(JEWEL)});if(Math.random()<.4)dropItem(e.x,e.y,1.8);
    r.pickups.push({kind:Math.random()<.6?'hpot':'mpot',x:e.x-.4,y:e.y});toast(`${e.cond} has fallen`,'#ff5a5a');fx({kind:'ring',x:e.x,y:e.y,col:'#ff3a3a',t:.8,max:.8,rad:2})}
@@ -1440,7 +1470,7 @@ const heroURL=cls=>{const k=composeHero(cls,save.gear[cls]),S=SPR[k];return S.ur
 const mini={c:document.createElement('canvas'),reset(fl){this.c.width=fl.w;this.c.height=fl.h;this.x=this.c.getContext('2d');this.x.clearRect(0,0,fl.w,fl.h)}};
 function explore(){const r=run,fl=r.fl,p=r.players[0],px=Math.floor(p.x),py=Math.floor(p.y),R=fl.curse==='dark'&&!hasBoon(p.cls,'sun')?5:7;
  for(let y=py-R;y<=py+R;y++)for(let x=px-R;x<=px+R;x++){if(x<0||y<0||x>=fl.w||y>=fl.h)continue;const i=y*fl.w+x;
-  if(!r.explored[i]&&(x-px)**2+(y-py)**2<=R*R&&!(fl.smask&&fl.smask[i]&&!fl.secrets[fl.smask[i]-1].found)){r.explored[i]=1;mini.x.fillStyle=fl.t[i]===2?'#c08040':fl.t[i]?'#4a3e32':'#a89a84';mini.x.fillRect(x,y,1,1)}}}
+  if(!r.explored[i]&&(x-px)**2+(y-py)**2<=R*R&&!(fl.bossDoor&&!fl.bossDoor.open&&inLair(fl.bossDoor,x,y))&&!(fl.smask&&fl.smask[i]&&!fl.secrets[fl.smask[i]-1].found)){r.explored[i]=1;mini.x.fillStyle=fl.t[i]===2?'#c08040':fl.t[i]?'#4a3e32':'#a89a84';mini.x.fillRect(x,y,1,1)}}}
 function circle(x,y,rad,fill,stroke,lw){X.beginPath();X.arc(x,y,Math.max(0,rad),0,TAU);if(fill){X.fillStyle=fill;X.fill()}if(stroke){X.strokeStyle=stroke;X.lineWidth=lw||2;X.stroke()}}
 function flask(x,y,s,col){const SP=SPR[col===SUPPLY.mpot.col?'mpot':'potion'],k=Math.max(2,Math.floor(s*1.6/SP.h));X.imageSmoothingEnabled=false;X.drawImage(SP.frames[0],Math.round(x-SP.w*k/2),Math.round(y-SP.h*k/2),SP.w*k,SP.h*k);return;X.fillStyle='#d8ccb0';X.fillRect(x-s*.18,y-s*.62,s*.36,s*.28);circle(x,y,s*.42,col,'#1a120a',2);X.fillStyle='rgba(255,255,255,.35)';X.fillRect(x-s*.2,y-s*.18,s*.12,s*.12)}
 function revealIcon(x,y,s){const SP=SPR.scroll,k=Math.max(2,Math.floor(s*1.2/SP.w));X.imageSmoothingEnabled=false;X.drawImage(tintOf(SP,'#c890ff',0),Math.round(x-SP.w*k/2),Math.round(y-SP.h*k/2),SP.w*k,SP.h*k);X.drawImage(SP.frames[0],Math.round(x-SP.w*k/2),Math.round(y-SP.h*k/2),SP.w*k,SP.h*k*.5)}
@@ -1478,6 +1508,36 @@ function secretFx(r,fl,p,ox,oy,px1){const TSs=px1*16,path=hasBoon(p.cls,'pathfin
    X.drawImage(A,Math.round(fx0-16*k),Math.round(fy0-41*k),32*k,42*k);
    if(!f.used)for(let j=0;j<6;j++){const a=r.time*1.6+j*TAU/6;X.fillStyle=j%2?'#fff3b0':'#ffd65a';X.fillRect(Math.round(fx0+Math.cos(a)*9*k),Math.round(fy0-7*k+Math.sin(a)*3*k),k*1.5,k)}
    else{X.globalAlpha=.55;X.fillStyle='#3a2a10';X.beginPath();X.ellipse(fx0,fy0-7.5*k,11*k,3.6*k,0,0,TAU);X.fill();X.globalAlpha=1}}}}
+/* v64 boss lair door: a big rounded-arch wooden double door (32x24 px over two tiles) in a stone frame, a skull on top, iron bands and ring pulls; chained shut while locked. */
+function lairArt(kind){const key='lair_'+kind;if(TILE[key])return TILE[key];const c=document.createElement('canvas');c.width=32;c.height=24;const x=c.getContext('2d'),P=(a,b,col)=>{x.fillStyle=col;x.fillRect(a,b,1,1)};
+ let s=91;const R=()=>(s=(s*16807)%2147483647)/2147483647;
+ const inA=(px,py,ins)=>py>=12?px>=ins&&px<32-ins:((px+.5-16)/(16-ins))**2+((py+.5-12)/(12-ins))**2<=1;
+ if(kind==='chain'){const link=(x0,y0,x1,y1)=>{const n=Math.max(Math.abs(x1-x0),Math.abs(y1-y0));for(let i=0;i<=n;i++){const a=Math.round(x0+(x1-x0)*i/n),b=Math.round(y0+(y1-y0)*i/n);P(a,b,i%3===0?'#4a4a54':'#9a9aa6');if(i%3===1)P(a,b+1,'#2a2a30')}};
+  link(4,11,28,22);link(28,11,4,22);for(let yy=14;yy<20;yy++)for(let xx=13;xx<19;xx++)P(xx,yy,yy<16?'#8a6a20':'#c8a040');for(let xx=14;xx<18;xx++)P(xx,12,'#8a8a94');P(14,13,'#8a8a94');P(17,13,'#8a8a94');P(15,17,'#2a1a0c');P(16,17,'#2a1a0c');P(15,18,'#2a1a0c');return TILE[key]=c}
+ for(let py=0;py<24;py++)for(let px=0;px<32;px++){if(!inA(px,py,0))continue;
+  if(!inA(px,py,3)){const edge=!inA(px,py,2);let col=R()<.25?'#4a4450':'#5c5664';if((px+py*3)%9===0)col='#3b3640';if(!edge&&inA(px,py,2)&&!inA(px,py,3))col=R()<.5?'#6e6878':'#5c5664';if(py<3&&px>=14&&px<18)col=py===0?'#8a8494':'#7a7484';P(px,py,col);continue}
+  if(kind==='open'){if(px<6||px>25)P(px,py,px===5||px===26?'#3a2410':(px%2?'#5e3c1e':'#6a4424'));else if(py<6)P(px,py,'rgba(0,0,0,.55)');continue}
+  let col=px%4===0?'#3a2410':(px>>2)%2?'#5e3c1e':'#6a4424';if(R()<.06)col='#7a4a24';if(px===15||px===16)col=px===15?'#2a1a0c':'#1e1208';
+  if(py===13||py===14||py===20||py===21)col=py%7===0||py===14?'#1e1e24':'#2a2a30';if((py===13||py===20)&&px%4===2)col='#7a7a84';P(px,py,col)}
+ if(kind==='open'){P(1,10,'#2a2a30');P(2,10,'#2a2a30');P(1,11,'#2a2a30');P(29,10,'#2a2a30');P(30,10,'#2a2a30');P(30,11,'#2a2a30');return TILE[key]=c}
+ const SK=['..WWWW..','.WWWWWWs','WWWWWWWs','WEEWWEEs','WEEWWEEs','.WWNNWs.','..WWWs..','..T.T...'];
+ SK.forEach((row,j)=>[...row].forEach((ch,i)=>{const col={W:'#d6cdb8',s:'#a89f8a',E:'#140a0a',N:'#3a2a20',T:'#bfb6a0'}[ch];if(col)P(12+i,3+j,col)}));
+ for(const[cx,cy]of[[12,16],[19,16]]){for(const[a,b]of[[-1,0],[1,0],[0,-1],[0,1],[-1,1],[1,1]])P(cx+a,cy+b,'#c8a040');P(cx,cy-1,'#8a6a20')}
+ P(1,10,'#2a2a30');P(2,10,'#2a2a30');P(1,11,'#2a2a30');P(29,10,'#2a2a30');P(30,10,'#2a2a30');P(30,11,'#2a2a30');
+ return TILE[key]=c}
+const LAIR_K=1.3;// the door art is drawn 1.3x: 2.6 tiles wide, its foot on the door's two tiles
+function lairBox(b,ox,oy){const u=TS/16*LAIR_K;return{u,x0:ox+(b.x+1)*TS-16*u,y0:b.bottom?oy+(b.y+1)*TS-24*u:oy+b.y*TS}}// top-wall doors hang down into the (hidden) room so the hero outside isn't drawn over them
+function bossDoorFx(r,fl,ox,oy,px1,torches){const b=fl.bossDoor;if(!r.explored[b.y*fl.w+b.x]&&!r.explored[b.y*fl.w+b.x+1])return;
+ const{u,x0,y0}=lairBox(b,ox,oy);X.drawImage(lairArt(b.open?'open':'shut'),x0,y0,32*u,24*u);
+ if(!b.open&&spawnLock())X.drawImage(lairArt('chain'),x0,y0,32*u,24*u);
+ torches.push([x0+1.5*u,y0+9*u,3],[x0+30.5*u,y0+9*u,5])}
+function bossAsk(r,fl,ox,oy,px1){const b=fl.bossDoor;if(b.open||!r.explored[b.y*fl.w+b.x])return;const{u,x0,y0}=lairBox(b,ox,oy);
+ const a=.55+.35*Math.sin(r.time*3);X.globalAlpha=spawnLock()?a*.5:a;X.fillStyle='#ff3a2a';for(const ex of[13,17])X.fillRect(x0+ex*u,y0+6*u,2*u,2*u);X.globalAlpha=1;
+ if(!b.ask||r.time-b.ask>=5)return;
+ const cx=x0+16*u,t1='Open Boss Lair?',fs=Math.round(Math.max(15,Math.min(20,W/20)));X.font=`700 ${fs}px Cinzel,serif`;const w=X.measureText(t1).width+30,h=fs+28,bx=cx-w/2,by=y0-h-12;
+ X.fillStyle='rgba(22,8,6,.94)';X.fillRect(bx,by,w,h);X.strokeStyle='#ff6b5b';X.lineWidth=2;X.strokeRect(bx,by,w,h);
+ X.beginPath();X.moveTo(cx-8,by+h);X.lineTo(cx+8,by+h);X.lineTo(cx,by+h+9);X.closePath();X.fill();X.stroke();X.fillStyle='rgba(22,8,6,.94)';X.fillRect(cx-7,by+h-2,14,3);
+ X.textAlign='center';X.fillStyle='#ffd8c8';X.fillText(t1,cx,by+fs+4);X.font='600 11px Inter,sans-serif';X.fillStyle='#c8b89a';X.fillText('Tap the door again to enter',cx,by+h-7)}
 function blit(img,x,y,sc,flip,rot){const w=img.width*sc,h=img.height*sc;X.save();X.translate(Math.round(x),Math.round(y));if(rot)X.rotate(rot);if(flip)X.scale(-1,1);X.drawImage(img,-w/2,-h,w,h);X.restore()}
 function render(){
  X.fillStyle='#050403';X.fillRect(0,0,W,H);
@@ -1493,7 +1553,7 @@ function render(){
  // ----- crypt tiles -----
  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const i=y*fl.w+x;if(!r.explored[i])continue;const px=ox+x*TS,py=oy+y*TS,h=(x*73856093^y*19349663)>>>0,t=fl.t[i];
   const dc=fl.deco&&fl.deco.get(i);
-  if(t===2)X.drawImage(TILE.door,px,py,TS,TS);
+  if(t===2){if(!(fl.bossDoor&&y===fl.bossDoor.y&&(x===fl.bossDoor.x||x===fl.bossDoor.x+1)))X.drawImage(TILE.door,px,py,TS,TS)}
   else if(t===1){const below=y+1<fl.h?fl.t[i+fl.w]:1;
    if(below!==1){let img=TILE.front[h%TILE.front.length];if(dc){}else if(h%17===0){img=TILE.torch;torches.push([px+TS*.5,py+TS*.36,x])}else if(h%23===0)img=TILE.niche;else if(h%29===0)img=TILE.web;X.drawImage(img,px,py,TS,TS);
     if(dc){if(dc.k==='vine')X.drawImage(TILE.vine[dc.v],px,py,TS,TS);else if(dc.k==='crack')X.drawImage(TILE.crackS[dc.v],px,py,TS,TS);else if(dc.glow){X.drawImage(TILE.glyphG[dc.v],px,py,TS,TS);glows.push([px+TS*.5,py+TS*.45,x+y,dc.v])}else X.drawImage(TILE.glyphW[dc.v],px,py,TS,TS)}}
@@ -1503,6 +1563,7 @@ function render(){
   else{X.drawImage(h%19===0&&!dc?TILE.floorDecor[(h>>>5)%6]:TILE.floor[(h>>>3)%8],px,py,TS,TS);if(dc)X.drawImage(dc.k==='gF'?TILE.glyphF[dc.v]:TILE.vineF[dc.v],px,py,TS,TS)}}
  if(fl.wst&&save.opt.gore)for(const w of fl.wst.values()){if(w.x<x0||w.x>x1||w.y<y0||w.y>y1||!r.explored[w.y*fl.w+w.x])continue;const px=ox+w.x*TS,py=oy+w.y*TS;if(w.f){X.globalAlpha=stainA(w.t);X.drawImage(w.f,px,py,TS,TS);X.globalAlpha=1}if(w.p)X.drawImage(w.p,px,py,TS,TS)}
  if(fl.secrets)secretFx(r,fl,p,ox,oy,px1);
+ if(fl.bossDoor)bossDoorFx(r,fl,ox,oy,px1,torches);
  if(fl.wells)for(const w of fl.wells)if(r.explored[w.y*fl.w+w.x]){const cx=ox+(w.x+.5)*TS,cy=oy+(w.y+.6)*TS;wellArt(cx,cy,px1,w,r.time);if(!w.used)wellsL.push([cx,cy,w.kind])}
  if(fl.circles)for(const c of fl.circles)if(r.explored[(c.y+1)*fl.w+c.x+1]){const[sx,sy]=[ox+c.x*TS,oy+c.y*TS];X.drawImage(TILE.circle,sx,sy,TS*3,TS*3);TILE.circlePts.forEach(([a,b],k)=>candles.push([sx+a*TS,sy+b*TS,k+c.x]))}
  const vis=(x,y)=>r.explored[Math.floor(y)*fl.w+Math.floor(x)];
@@ -1629,6 +1690,7 @@ function render(){
  for(const[gx,gy,k,v]of glows){X.globalAlpha=.55+.25*Math.sin(r.time*2+k);X.drawImage(TILE.glyphG[v],gx-TS*.5,gy-TS*.45,TS,TS)}X.globalAlpha=1;
  for(const[cx,cy,k]of candles){const f=Math.floor(r.time*10+k)%3;X.fillStyle='#d8cfb0';X.fillRect(cx-px1,cy-px1,px1*2,px1*3);X.fillStyle='#a89a7a';X.fillRect(cx,cy,px1,px1*2);X.fillStyle='#ff8a2a';X.fillRect(cx-(f===2?px1:0),cy-(3+f%2)*px1,px1*(f===2?2:1)+px1,px1*2);X.fillStyle='#fff0b0';X.fillRect(cx,cy-2*px1,px1,px1)}
  for(const[tx,ty,k]of torches){const f=Math.floor(r.time*12+k)%3;X.fillStyle='#ff6a1a';X.fillRect(tx-2*px1,ty-(3+f%2)*px1,4*px1,(4+f%2)*px1);X.fillStyle='#ffcf4a';X.fillRect(tx-px1,ty-(2+f)*px1,2*px1,(3+f)*px1);X.fillStyle='#fff6d0';X.fillRect(tx-(f===1?px1:0),ty-px1,px1,px1)}
+ if(fl.bossDoor)bossAsk(r,fl,ox,oy,px1);
  hud()}
 
 function globe(o,frac,col,deep,label){const{x,y,r:R}=o;
@@ -1647,19 +1709,20 @@ function roundBtn(b,draw){circle(b.x,b.y,b.r,'rgba(0,0,0,.5)','#a8957a',1.5);X.f
 /* minimap at (mx,my), ms wide; d scales the markers (the big tap-to-open map uses d>1) */
 function drawMap(r,p,mx,my,ms,d){X.fillStyle='rgba(0,0,0,.55)';X.fillRect(mx-4,my-4,ms+8,ms+8);X.imageSmoothingEnabled=false;X.drawImage(mini.c,mx,my,ms,ms);
  const sc=ms/r.fl.w,dot=(x,y,col,z)=>{X.fillStyle=col;X.fillRect(mx+x*sc-z*d/2,my+y*sc-z*d/2,z*d,z*d)};
- for(const st of r.fl.stairsList)if(r.explored[st.y*r.fl.w+st.x])dot(st.x,st.y,r.fl.locked?'#ff4a3a':'#f0c070',5);
+ for(const st of r.fl.stairsList)if(r.explored[st.y*r.fl.w+st.x])dot(st.x,st.y,r.fl.locked||spawnLock()?'#ff4a3a':'#f0c070',5);
  if(r.fl.portal&&r.explored[r.fl.portal.y*r.fl.w+r.fl.portal.x])dot(r.fl.portal.x,r.fl.portal.y,'#7fb0ff',5);
  for(const c of r.chestList)if(!c.open&&r.explored[c.y*r.fl.w+c.x])dot(c.x+.5,c.y+.5,'#c9965a',4);
  for(const w of r.fl.wells||[])if(!w.used&&r.explored[w.y*r.fl.w+w.x])dot(w.x+.5,w.y+.5,w.kind==='hp'?'#ff4a3a':'#4a8aff',4);
  dot(p.x,p.y,p.col,5)}
 function mapRect(L){return{x:W-L.ms-14,y:6,w:L.ms+8,h:L.ms+8}}
 function hud(){const r=run,p=r.players[0],L=layout(),lv=save.lv[p.cls];
- const cur=r.fl.curse,bh=cur?76:58;
+ const cur=r.fl.curse,bh=(cur?76:58)+18;
  X.fillStyle='rgba(0,0,0,.5)';X.fillRect(10,10,190,bh);
  X.font='700 14px Cinzel,serif';X.textAlign='left';X.fillStyle=p.col;X.fillText(`${CLASSES[p.cls].name} · Lv ${lv.l}`,18,30);
  X.fillStyle='#2a2016';X.fillRect(18,37,174,6);X.fillStyle='#8fd36a';X.fillRect(18,37,174*lv.x/xpNeed(lv.l),6);
  X.font='600 13px Inter,sans-serif';X.fillStyle='#efe2cc';X.fillText(`Floor ${r.depth}`,18,60);X.fillStyle='#f0c070';X.fillText(`Gold ${r.gold}`,96,60);
  if(cur){X.fillStyle='#c890ff';X.fillText(`Cursed: ${CURSES[cur].name}`,18,78)}
+ {const sl=spawnLock(),bd=r.fl.bossDoor;X.fillStyle=sl?'#ff8a6a':'#8fd36a';X.fillText(sl?`Spawners: destroy ${sl} more`:bd&&!bd.open?'Boss lair unlocked':r.fl.locked?'Defeat the guardian':'Stairs unlocked',18,cur?96:78)}
  // minimap
  const ms=L.ms;drawMap(r,p,W-ms-10,10,ms,1);
  roundBtn(L.pause,(x,y)=>{X.fillRect(x-6,y-7,4,14);X.fillRect(x+2,y-7,4,14)});
