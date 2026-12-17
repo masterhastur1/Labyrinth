@@ -407,10 +407,10 @@ function genFloor(seed,depth,boss,cond){
  if(lairR){rooms.shift();rooms.splice(1,0,lairR)}// never rooms[0], which becomes a safe room
  const carve=(x,y)=>{if(x>0&&y>0&&x<FW-1&&y<FH-1)t[y*FW+x]=0};
  rooms.forEach(r=>{for(let y=r.y;y<r.y+r.h;y++)for(let x=r.x;x<r.x+r.w;x++)carve(x,y)});
- const corridor=(a,b)=>{let x=a.cx,y=a.cy;
-  const hx=()=>{while(x!==b.cx){carve(x,y);carve(x,y+1);x+=Math.sign(b.cx-x)}};
-  const vy=()=>{while(y!==b.cy){carve(x,y);carve(x+1,y);y+=Math.sign(b.cy-y)}};
-  const corner=()=>{carve(x,y);carve(x+1,y);carve(x,y+1);carve(x+1,y+1)};
+ const corridor=(a,b)=>{let x=a.cx,y=a.cy;const n=a.lair||b.lair?3:2;// v67 (KRA): hallways to and from the boss lair are 3 wide
+  const hx=()=>{while(x!==b.cx){for(let k=0;k<n;k++)carve(x,y+k);x+=Math.sign(b.cx-x)}};
+  const vy=()=>{while(y!==b.cy){for(let k=0;k<n;k++)carve(x+k,y);y+=Math.sign(b.cy-y)}};
+  const corner=()=>{for(let j=0;j<n;j++)for(let k=0;k<n;k++)carve(x+k,y+j)};
   if(R()<.5){hx();corner();vy()}else{vy();corner();hx()}corner()};
  const conn=[rooms[0]];
  for(let i=1;i<rooms.length;i++){let best=conn[0],bd=1e9;for(const c of conn){const d=Math.abs(c.cx-rooms[i].cx)+Math.abs(c.cy-rooms[i].cy);if(d<bd){bd=d;best=c}}corridor(rooms[i],best);conn.push(rooms[i])}
@@ -460,7 +460,7 @@ function genFloor(seed,depth,boss,cond){
    const ring=[];for(let y=r0.y-1;y<=r0.y+r0.h;y++)for(let x=r0.x-1;x<=r0.x+r0.w;x++)if(!inS(x,y)&&t[y*FW+x]===0)ring.push({x,y});
    const seen=new Set(),cl=[];for(const p of ring){if(seen.has(p.y*FW+p.x))continue;const c=[],q=[p];seen.add(p.y*FW+p.x);while(q.length){const a=q.pop();c.push(a);for(const b of ring){const kb=b.y*FW+b.x;if(!seen.has(kb)&&Math.abs(a.x-b.x)+Math.abs(a.y-b.y)===1){seen.add(kb);q.push(b)}}}cl.push(c)}
    let best=null,bs=-1e9;
-   for(const c of cl){if(c.length!==2||c[0].y!==c[1].y||c[0].y!==(top?r0.y-1:r0.y+r0.h)||c.some(p=>p.x<r0.x||p.x>=r0.x+r0.w))continue;
+   for(const c of cl){if(c.length!==(r0.lair?3:2)||c.some(p=>p.y!==c[0].y)||c[0].y!==(top?r0.y-1:r0.y+r0.h)||c.some(p=>p.x<r0.x||p.x>=r0.x+r0.w))continue;
     const tt=t.slice();for(const o of cl)if(o!==c)for(const p of o)tt[p.y*FW+p.x]=1;for(let i=0;i<tt.length;i++)if(tt[i]===2)tt[i]=0;
     const d=bfs({w:FW,h:FH,t:tt},[[fl.start.x,fl.start.y]]);if(d[r0.cy*FW+r0.cx]<0||safes.some(s=>d[s.cy*FW+s.cx]<0))continue;
     let n=0;for(let i=0;i<d.length;i++)if(d[i]>=0)n++;const sc=n;if(sc>bs){bs=sc;best={c,cl}}}
@@ -468,7 +468,7 @@ function genFloor(seed,depth,boss,cond){
   let sel=null;const tryRoom=r0=>{for(const top of[false,true]){const s=sealTry(r0,top);if(s){bossRoom=r0;sel=s;return true}}return false};
   // the big lair always wins: if it has no clean 2-wide entry on its top or bottom wall, dig one straight out to the nearest floor (never into a safe room)
   if(lairR&&others.includes(lairR)&&!tryRoom(lairR)){const inSafe=i=>safes.some(s=>{const x=i%FW,y=(i/FW)|0;return x>=s.x-1&&x<=s.x+s.w&&y>=s.y-1&&y<=s.y+s.h});
-   const dig=dir=>{const x=lairR.cx;let y=dir>0?lairR.y+lairR.h:lairR.y-1;const path=[];while(y>1&&y<FH-2){const i=y*FW+x;if(t[i]===2||t[i+1]===2||inSafe(i)||inSafe(i+1))return false;if(t[i]===0||t[i+1]===0){if(!path.length)return false;for(const q of path)t[q]=0;return true}path.push(i,i+1);y+=dir}return false};
+   const dig=dir=>{const x=lairR.cx;let y=dir>0?lairR.y+lairR.h:lairR.y-1;const path=[];while(y>1&&y<FH-2){const i=y*FW+x,I=[i,i+1,i+2];if(I.some(j=>t[j]===2||inSafe(j)))return false;if(I.some(j=>t[j]===0)){if(!path.length)return false;for(const q of path)t[q]=0;return true}path.push(...I);y+=dir}return false};
    if(dig(1)||dig(-1))tryRoom(lairR)}
   if(lairR&&!sel)return genFloor(seed+1,depth,boss,cond);// rare: no workable lair on this layout, try the next one
   if(!sel)for(const top of[false,true]){for(const r0 of order){const s=sealTry(r0,top);if(s){bossRoom=r0;sel=s;break}}if(sel)break}// a bottom-wall door (approached from below, facing the hero) wherever possible
@@ -477,8 +477,8 @@ function genFloor(seed,depth,boss,cond){
   {const tt=t.slice();for(let i=0;i<tt.length;i++)if(tt[i]===2)tt[i]=0;const re=bfs({w:FW,h:FH,t:tt},[[fl.start.x,fl.start.y]]);for(let i=0;i<t.length;i++)if(t[i]===0&&re[i]<0)t[i]=1;
    const keep=r=>re[r.cy*FW+r.cx]>=0;for(const a of[rooms,others]){const k=a.filter(keep);a.length=0;a.push(...k)}}
   if(others.length<5)return genFloor(seed+1,depth,boss,cond);
-  const bc=sel.c,bx=Math.min(bc[0].x,bc[1].x),by=bc[0].y,bottom=by===bossRoom.y+bossRoom.h;
-  fl.bossDoor={x:bx,y:by,bottom,open:false,ask:0,room:{x:bossRoom.x,y:bossRoom.y,w:bossRoom.w,h:bossRoom.h}};t[by*FW+bx]=2;t[by*FW+bx+1]=2;
+  const bc=sel.c,bw=bc.length,bx=Math.min(...bc.map(p=>p.x)),by=bc[0].y,bottom=by===bossRoom.y+bossRoom.h;
+  fl.bossDoor={x:bx,y:by,w:bw,k:bw===3?1.6:1.3,bottom,open:false,ask:0,room:{x:bossRoom.x,y:bossRoom.y,w:bossRoom.w,h:bossRoom.h}};for(let k=0;k<bw;k++)t[by*FW+bx+k]=2;
   // stairs in a far corner, the boss waiting in the dark at the far end, well out of sight of the door
   fl.stairs={x:bx<bossRoom.cx?bossRoom.x+bossRoom.w-2:bossRoom.x+1,y:bottom?bossRoom.y+1:bossRoom.y+bossRoom.h-2};fl.stairsList=[fl.stairs];
   fl.bossPos={x:bossRoom.cx+.5,y:(bottom?bossRoom.y+2:bossRoom.y+bossRoom.h-3)+.5}}
@@ -684,14 +684,15 @@ function resumeRun(cp){save.cls=cp.cls;const p=makePlayer(cp.cls);p.bag=Object.a
 function stairsFoes(st){const fl=run.fl,d=bfs(fl,[[st.x,st.y]],6);return run.enemies.filter(e=>{if(e.hp<=0)return false;const tx=Math.floor(e.x),ty=Math.floor(e.y);return tx>=0&&ty>=0&&tx<fl.w&&ty<fl.h&&d[ty*fl.w+tx]>=0})}
 // v64 (KRA): stairs (and the boss lair door) stay locked until half the floor's spawners (rounded up) are destroyed.
 function spawnLock(){const r=run,tot=r.spawnTot||0;if(!tot)return 0;let live=0;for(const e of r.enemies)if(e.spawner&&e.hp>0)live++;return Math.max(0,Math.ceil(tot/2)-(tot-live))}
+function lairXs(b){const a=[];for(let k=0;k<b.w;k++)a.push(b.x+k);return a}
 function inLair(b,x,y){return x>=b.room.x&&x<b.room.x+b.room.w&&y>=b.room.y&&y<b.room.y+b.room.h}
-function openBossDoor(){const r=run,fl=r.fl,b=fl.bossDoor;b.open=true;b.ask=0;for(const x of[b.x,b.x+1]){const i=b.y*fl.w+x;fl.t[i]=0;if(r.explored[i]){mini.x.fillStyle='#a89a84';mini.x.fillRect(x,b.y,1,1)}}
- r.flowT=0;r.shake=.5;fx({kind:'ring',x:b.x+1,y:b.y+.5,col:'#ff6b5b',t:.6,max:.6,rad:2});
+function openBossDoor(){const r=run,fl=r.fl,b=fl.bossDoor;b.open=true;b.ask=0;for(const x of lairXs(b)){const i=b.y*fl.w+x;fl.t[i]=0;if(r.explored[i]){mini.x.fillStyle='#a89a84';mini.x.fillRect(x,b.y,1,1)}}
+ r.flowT=0;r.shake=.5;fx({kind:'ring',x:b.x+b.w/2,y:b.y+.5,col:'#ff6b5b',t:.6,max:.6,rad:2});
  toast('The lair door grinds open…','#ff6b5b')}
 // v65 (KRA): two tiles into the lair the door slams and locks behind you, then the boss emerges. It reopens only when the boss dies.
 function lairStep(p){const r=run,fl=r.fl,b=fl.bossDoor;if(!b||!b.open||b.done)return;
  if(!b.slam){const tx=Math.floor(p.x),ty=Math.floor(p.y);if(!inLair(b,tx,ty)||(b.bottom?ty>b.y-3:ty<b.y+2))return;
-  b.slam=true;b.wake=r.time+1.3;for(const x of[b.x,b.x+1])fl.t[b.y*fl.w+x]=2;r.flowT=0;r.shake=.8;p.channel=null;fx({kind:'ring',x:b.x+1,y:b.y+.5,col:'#ff3a2a',t:.7,max:.7,rad:2.5});toast('The door slams shut behind you','#ff6b5b');return}
+  b.slam=true;b.wake=r.time+1.3;for(const x of lairXs(b))fl.t[b.y*fl.w+x]=2;r.flowT=0;r.shake=.8;p.channel=null;fx({kind:'ring',x:b.x+b.w/2,y:b.y+.5,col:'#ff3a2a',t:.7,max:.7,rad:2.5});toast('The door slams shut behind you','#ff6b5b');return}
  if(r.boss&&!r.boss.active&&r.time>=b.wake){r.boss.active=true;r.shake=.6;toast(`${BOSSES[r.boss.bt].name} emerges from the shadows`,'#ff6b5b')}}
 function nextFloor(){const r=run;r.depth++;const boss=r.depth===r.nextBoss?rand(Object.keys(BOSSES)):null;let cond=false;
  if(!boss&&r.depth>=3){cond=Math.random()<(1+(r.condMiss||0))/3;r.condMiss=cond?0:Math.min(2,(r.condMiss||0)+1)}
@@ -818,8 +819,8 @@ function revealSecret(sr){const fl=run.fl;for(let y=sr.y-1;y<=sr.y+sr.h;y++)for(
  mini.x.fillStyle='#c890ff';mini.x.fillRect(sr.door.x,sr.door.y,1,1)}
 // Tap on the world: a secret door within 3 tiles opens; the fountain opens its offer. Returns true when the tap was used.
 function tapWorld(tx,ty){const r=run,fl=r.fl,p=r.players[0];if(!p||!p.alive)return false;
- {const b=fl.bossDoor;if(b&&!b.open&&tx>=b.x-1&&tx<=b.x+2&&(b.bottom?ty>=b.y-2&&ty<=b.y:ty>=b.y&&ty<=b.y+1)&&r.explored[b.y*fl.w+b.x]){
-  if(hyp(p.x-b.x-1,p.y-b.y-.5)>4){toast('Get closer to the door','#c8b89a');return true}
+ {const b=fl.bossDoor;if(b&&!b.open&&tx>=b.x-1&&tx<=b.x+b.w&&(b.bottom?ty>=b.y-2&&ty<=b.y:ty>=b.y&&ty<=b.y+1)&&r.explored[b.y*fl.w+b.x]){
+  if(hyp(p.x-b.x-b.w/2,p.y-b.y-.5)>4){toast('Get closer to the door','#c8b89a');return true}
   const sl=spawnLock();if(sl){b.ask=0;toast(`Locked. Destroy ${sl} more spawner${sl>1?'s':''}.`,'#ff6b5b');return true}
   if(b.ask&&r.time-b.ask<5)openBossDoor();else b.ask=r.time;return true}}
  for(const sr of fl.secrets||[]){const d=sr.door,near=hyp(p.x-d.x-.5,p.y-d.y-.5)<=3.5;
@@ -831,7 +832,7 @@ function drinkWell(p,w){if(w.used)return;if(w.kind==='hp'?p.hp>=p.maxhp:p.mana>=
  fx({kind:'ring',x:w.x+.5,y:w.y+.5,col:w.kind==='hp'?'#ff5a4a':'#5aa0ff',t:.6,max:.6,rad:1.6});toast(w.kind==='hp'?'The red water mends you':'The blue water fills you with mana',w.kind==='hp'?'#ff8a7a':'#8ab8ff')}
 function openDoors(g){const fl=run.fl;fl.doorsOpen[g]=true;for(const d of fl.doors){if(d.g!==g)continue;fl.t[d.y*fl.w+d.x]=0;if(run.explored[d.y*fl.w+d.x]){mini.x.fillStyle='#a89a84';mini.x.fillRect(d.x,d.y,1,1)}}run.flowT=0;run.shake=.15;toast('The door groans open','#d9b277')}
 function bossDefeated(e){const r=run,fl=r.fl;fl.locked=false;r.bosses++;
- {const b=fl.bossDoor;if(b){b.slam=false;b.done=true;for(const x of[b.x,b.x+1])fl.t[b.y*fl.w+x]=0;r.flowT=0}}
+ {const b=fl.bossDoor;if(b){b.slam=false;b.done=true;for(const x of lairXs(b))fl.t[b.y*fl.w+x]=0;r.flowT=0}}
  const tx=Math.floor(e.x),ty=Math.floor(e.y);r.chestList.push({x:tx,y:ty,tier:3,open:false});
  {const pl=r.players[0];let best=null,bd=-1;for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){const x=tx+dx,y=ty+dy;if(wall(x,y)||(dx===0&&dy===0)||(x===fl.stairs.x&&y===fl.stairs.y))continue;const d=hyp(x+.5-pl.x,y+.5-pl.y);if(d>bd){bd=d;best={x,y}}}if(best)fl.portal=best;for(const q of r.players)q.portalArm=false}
  toast(`${e.name} defeated · the stairs are open`,'#ff9a3a');r.shake=.5;fx({kind:'ring',x:e.x,y:e.y,col:'#ff9a3a',t:1,max:1,rad:3});
@@ -1541,12 +1542,12 @@ function lairArt(kind){const key='lair_'+kind;if(TILE[key])return TILE[key];cons
  for(const[cx,cy]of[[12,16],[19,16]]){for(const[a,b]of[[-1,0],[1,0],[0,-1],[0,1],[-1,1],[1,1]])P(cx+a,cy+b,'#c8a040');P(cx,cy-1,'#8a6a20')}
  P(1,10,'#2a2a30');P(2,10,'#2a2a30');P(1,11,'#2a2a30');P(29,10,'#2a2a30');P(30,10,'#2a2a30');P(30,11,'#2a2a30');
  return TILE[key]=c}
-const LAIR_K=1.3;// the door art is drawn 1.3x: 2.6 tiles wide, its foot on the door's two tiles
-function lairBox(b,ox,oy){const u=TS/16*LAIR_K;return{u,x0:ox+(b.x+1)*TS-16*u,y0:b.bottom?oy+(b.y+1)*TS-24*u:oy+b.y*TS}}// top-wall doors hang down into the (hidden) room so the hero outside isn't drawn over them
+// the door art is drawn b.k times (1.6 for the 3-wide door: 3.2 tiles wide), centred on the door tiles with its foot on the door row
+function lairBox(b,ox,oy){const u=TS/16*b.k;return{u,x0:ox+(b.x+b.w/2)*TS-16*u,y0:b.bottom?oy+(b.y+1)*TS-24*u:oy+b.y*TS}}// top-wall doors hang down into the (hidden) room so the hero outside isn't drawn over them
 /* v66 (KRA): the open lair door. No arch is left over the doorway: each leaf carries its half of the stone arch and swings about one tile into the room,
    so the door still reads as big. 32x48 art; `top` = a top-wall door (leaves swing down toward the viewer). */
-function lairOpenArt(top){const key=top?'lair_openT':'lair_openB';if(TILE[key])return TILE[key];const c=document.createElement('canvas');c.width=32;c.height=48;const x=c.getContext('2d'),P=(a,b,col)=>{x.fillStyle=col;x.fillRect(Math.round(a),Math.round(b),1,1)};
- const T=16/LAIR_K,jb=top?24+T:47,gy0=top?24+T*.5:47-T*.5,dir=top?1:-1;
+function lairOpenArt(top,K){const key=(top?'lair_openT':'lair_openB')+K;if(TILE[key])return TILE[key];const c=document.createElement('canvas');c.width=32;c.height=48;const x=c.getContext('2d'),P=(a,b,col)=>{x.fillStyle=col;x.fillRect(Math.round(a),Math.round(b),1,1)};
+ const T=16/K,jb=top?24+T:47,gy0=top?24+T*.5:47-T*.5,dir=top?1:-1;
  for(const sx of[0,29])for(let yy=jb-13;yy<=jb;yy++)for(let xx=sx;xx<sx+3;xx++)P(xx,yy,yy<jb-11?'#7a7484':(xx+yy)%5===0?'#3b3640':xx===sx+1?'#6e6878':'#5c5664');
  const pts=[];for(let side=0;side<2;side++)for(let d=0;d<=T;d+=.4){const f=d/T,gx=side?28-f*5:3+f*5,gy=gy0+dir*d,h=14.5+6.5*Math.sqrt(1-(1-f)**2);pts.push({side,f,d,gx,gy,h})}
  pts.sort((a,b)=>a.gy-b.gy);
@@ -1557,9 +1558,9 @@ function lairOpenArt(top){const key=top?'lair_openT':'lair_openB';if(TILE[key])r
    if(k>q.h-2.5)col=k>q.h-1?'#7a7484':'#5c5664';if(q.d>T-.5)col=k>q.h-2.5?'#3b3640':'#2a1a0c';
    P(xx,yy,col)}}
  return TILE[key]=c}
-function bossDoorFx(r,fl,ox,oy,px1,torches){const b=fl.bossDoor;if(!r.explored[b.y*fl.w+b.x]&&!r.explored[b.y*fl.w+b.x+1])return;
- if(b.open&&!b.slam){const u=TS/16*LAIR_K,x0=ox+(b.x+1)*TS-16*u,y0=b.bottom?oy+(b.y+1)*TS-48*u:oy+b.y*TS-24*u,jb=b.bottom?47:24+16/LAIR_K;
-  X.drawImage(lairOpenArt(!b.bottom),x0,y0,32*u,48*u);torches.push([x0+1.5*u,y0+(jb-15)*u,3],[x0+30.5*u,y0+(jb-15)*u,5]);return}
+function bossDoorFx(r,fl,ox,oy,px1,torches){const b=fl.bossDoor;if(!lairXs(b).some(x=>r.explored[b.y*fl.w+x]))return;
+ if(b.open&&!b.slam){const u=TS/16*b.k,x0=ox+(b.x+b.w/2)*TS-16*u,y0=b.bottom?oy+(b.y+1)*TS-48*u:oy+b.y*TS-24*u,jb=b.bottom?47:24+16/b.k;
+  X.drawImage(lairOpenArt(!b.bottom,b.k),x0,y0,32*u,48*u);torches.push([x0+1.5*u,y0+(jb-15)*u,3],[x0+30.5*u,y0+(jb-15)*u,5]);return}
  const{u,x0,y0}=lairBox(b,ox,oy);X.drawImage(lairArt('shut'),x0,y0,32*u,24*u);
  if(!b.open&&spawnLock())X.drawImage(lairArt('chain'),x0,y0,32*u,24*u);
  torches.push([x0+1.5*u,y0+9*u,3],[x0+30.5*u,y0+9*u,5])}
@@ -1585,7 +1586,7 @@ function render(){
  // ----- crypt tiles -----
  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const i=y*fl.w+x;if(!r.explored[i])continue;const px=ox+x*TS,py=oy+y*TS,h=(x*73856093^y*19349663)>>>0,t=fl.t[i];
   const dc=fl.deco&&fl.deco.get(i);
-  if(t===2){if(!(fl.bossDoor&&y===fl.bossDoor.y&&(x===fl.bossDoor.x||x===fl.bossDoor.x+1)))X.drawImage(TILE.door,px,py,TS,TS)}
+  if(t===2){if(!(fl.bossDoor&&y===fl.bossDoor.y&&x>=fl.bossDoor.x&&x<fl.bossDoor.x+fl.bossDoor.w))X.drawImage(TILE.door,px,py,TS,TS)}
   else if(t===1){const below=y+1<fl.h?fl.t[i+fl.w]:1;
    if(below!==1){let img=TILE.front[h%TILE.front.length];if(dc){}else if(h%17===0){img=TILE.torch;torches.push([px+TS*.5,py+TS*.36,x])}else if(h%23===0)img=TILE.niche;else if(h%29===0)img=TILE.web;X.drawImage(img,px,py,TS,TS);
     if(dc){if(dc.k==='vine')X.drawImage(TILE.vine[dc.v],px,py,TS,TS);else if(dc.k==='crack')X.drawImage(TILE.crackS[dc.v],px,py,TS,TS);else if(dc.glow){X.drawImage(TILE.glyphG[dc.v],px,py,TS,TS);glows.push([px+TS*.5,py+TS*.45,x+y,dc.v])}else X.drawImage(TILE.glyphW[dc.v],px,py,TS,TS)}}
