@@ -154,7 +154,7 @@ img.pix{-webkit-user-drag:none;user-select:none;pointer-events:none;image-render
 <div id="sheet" class="sheetwrap hidden"></div>
 <div id="peek" class="hidden"></div>
 <div id="portalAsk" class="ov hidden" style="background:rgba(0,0,0,.72);align-items:center"><div class="panel" style="text-align:center;max-width:340px"><h1 style="font-size:30px">Return to camp?</h1><p id="portalInfo" class="help"></p><button id="portalGo" class="big" style="background:#2a4a8a;border-color:#7fb0ff">Return to camp</button><button id="portalStay" style="width:100%;margin-top:10px">Stay and keep exploring</button></div></div>
-<div id="pause" class="ov hidden"><div class="panel"><h1 style="font-size:32px">Paused</h1><button id="resume" class="big">Resume</button><button id="abandon">Abandon run (counts as death)</button></div></div>
+<div id="pause" class="ov hidden"><div class="panel"><h1 style="font-size:32px">Paused</h1><button id="resume" class="big">Resume</button><button id="xferP">Move save to another device</button><button id="abandon">Abandon run (counts as death)</button></div></div>
 
 <script>
 {
@@ -367,7 +367,7 @@ if(save.v<3){save.v=3;save.stash=save.stash||[];
  const names={sword:'Rusty Sword',bow:'Short Bow',wand:'Gnarled Wand'};
  for(const k in CLASSES){const b=CLASSES[k].starter;if(!save.gear[k].main)save.gear[k].main=genItem(1,{base:b,rar:0,name:names[b]})}
  restockShop()}
-function persist(){try{localStorage.setItem(SKEY,JSON.stringify(save))}catch(e){}}
+function persist(){if(window.__xfer)return;try{localStorage.setItem(SKEY,JSON.stringify(save))}catch(e){}}
 persist();
 function restockShop(){const lv=save.lv[save.cls]?save.lv[save.cls].l:1,il=Math.max(1,lv);
  save.shop=[genItem(il,{base:CLASSES[save.cls].starter,rar:0})].concat(Array.from({length:6},()=>genItem(il,{rar:Math.random()<.3?1:0}))).map(it=>({it,price:itemValue(it)*3}))}
@@ -608,8 +608,8 @@ function newRun(startAt){startAt=Math.max(1,startAt||1);const p=makePlayer(save.
  run=baseRun({players:[p],depth:startAt-1,nextBoss:startAt+4+Math.floor(Math.random()*6)});nextFloor()}
 // Soft save: each floor's safe room is a checkpoint. Closing the app reloads the run there.
 const RKEY='descent_run_v1';
-function checkpoint(){const r=run,p=r.players[0];persist();try{localStorage.setItem(RKEY,JSON.stringify({seed:r.seed,depth:r.depth,boss:r.fl.boss||null,cond:r.fl.condRoll,condMiss:r.condMiss||0,nextBoss:r.nextBoss,gold:r.gold,pack:r.pack,kills:r.kills,chests:r.chests,bosses:r.bosses,cls:p.cls,hp:p.hp,mana:p.mana,ult:p.ult,bag:p.bag}))}catch(e){}}
-function clearCheckpoint(){try{localStorage.removeItem(RKEY)}catch(e){}}
+function checkpoint(){if(window.__xfer)return;const r=run,p=r.players[0];persist();try{localStorage.setItem(RKEY,JSON.stringify({seed:r.seed,depth:r.depth,boss:r.fl.boss||null,cond:r.fl.condRoll,condMiss:r.condMiss||0,nextBoss:r.nextBoss,gold:r.gold,pack:r.pack,kills:r.kills,chests:r.chests,bosses:r.bosses,cls:p.cls,hp:p.hp,mana:p.mana,ult:p.ult,bag:p.bag}))}catch(e){}}
+function clearCheckpoint(){if(window.__xfer)return;try{localStorage.removeItem(RKEY)}catch(e){}}
 function r_condFix(cp){run.condMiss=cp.condMiss||0}
 function resumeRun(cp){save.cls=cp.cls;const p=makePlayer(cp.cls);p.bag=Object.assign({hpot:0,mpot:0,scroll:0},cp.bag);applyStats(p);
  p.hp=Math.max(1,Math.min(p.maxhp,cp.hp));p.mana=Math.min(p.maxmana,cp.mana);p.ult=cp.ult||0;
@@ -1878,7 +1878,32 @@ function showSettings(){const o=save.opt;sheetEl.innerHTML=`<div class="backdrop
  <div class="optrow"><div><b>Auto-pickup items</b><small>${o.autoPick?'Walking over gear picks it up.':'Gear stays on the floor until you tap it, then tap again to pick it up.'} Gold and potions are always picked up.</small></div><button class="tgl" data-opt="autoPick" aria-pressed="${o.autoPick}">${o.autoPick?'On':'Off'}</button></div>
  <div class="optrow"><div><b>Landscape mode</b><small>${o.landscape?'Play sideways, with controls laid out for a wide screen. Holding the phone upright pauses the game until you turn it.':'Play holding the phone upright.'}</small></div><button class="tgl" data-opt="landscape" aria-pressed="${o.landscape}">${o.landscape?'On':'Off'}</button></div>
  <div class="optrow"><div><b>Blood and gore</b><small>${o.gore?'Kills spray blood and gibs and leave pools on the floor.':'Kills leave no blood or gibs.'}</small></div><button class="tgl" data-opt="gore" aria-pressed="${o.gore}">${o.gore?'On':'Off'}</button></div>
+ <div class="optrow"><div><b>Move save</b><small>Copy a save code here and paste it on another device (or in the app) to carry on there.</small></div><button class="tgl" data-xfer="1">Open</button></div>
  <div class="row"><button data-close="1">Close</button></div></div>`;sheetEl.classList.remove('hidden')}
+/* v59 save transfer: the code holds both localStorage keys (profile + run checkpoint) as base64 JSON. */
+let xferArm=false;
+function saveCode(){const d={v:1,s:localStorage.getItem(SKEY),r:localStorage.getItem(RKEY)};return 'DESCENT1:'+btoa(unescape(encodeURIComponent(JSON.stringify(d))))}
+function readCode(t){t=(t||'').replace(/\s+/g,'');if(t.indexOf('DESCENT1:')!==0)return null;try{const d=JSON.parse(decodeURIComponent(escape(atob(t.slice(9)))));const s=d&&d.s&&JSON.parse(d.s);if(!s||typeof s!=='object')return null;if(d.r)JSON.parse(d.r);return d}catch(e){return null}}
+function showTransfer(msg){xferArm=false;sheetEl.innerHTML=`<div class="backdrop" data-close="1"></div><div class="sheet"><h2>Move save</h2>
+ <h3>Copy from this device</h3><p class="help">Your heroes, stash, gold, upgrades and settings${localStorage.getItem(RKEY)?', plus the run in progress (it resumes from the start of the current floor)':''}.</p>
+ <textarea id="xOut" readonly rows="3" style="width:100%;box-sizing:border-box;font:11px monospace;background:#0b0705;color:#d8cfc0;border:1px solid #4a3828;border-radius:6px;padding:6px">${saveCode()}</textarea>
+ <div class="row"><button data-xcopy="1">Copy code</button></div>
+ <h3 style="margin-top:14px">Paste on the other device</h3><p class="help">This replaces everything saved on this device.</p>
+ <textarea id="xIn" rows="3" placeholder="Paste a save code here" style="width:100%;box-sizing:border-box;font:11px monospace;background:#0b0705;color:#d8cfc0;border:1px solid #4a3828;border-radius:6px;padding:6px"></textarea>
+ <div class="row"><button data-ximp="1">Load this save</button></div>
+ <p id="xMsg" class="help" style="min-height:1.2em">${msg||''}</p>
+ <div class="row"><button data-close="1">Close</button></div></div>`;sheetEl.classList.remove('hidden')}
+function xferClick(e){const m=document.getElementById('xMsg');
+ if(e.target.closest('[data-xfer]')){showTransfer();return true}
+ if(e.target.closest('[data-xcopy]')){const ta=document.getElementById('xOut');ta.focus();ta.select();ta.setSelectionRange(0,ta.value.length);let ok=false;try{ok=document.execCommand('copy')}catch(_){}
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(ta.value).then(()=>{m.textContent='Copied.'},()=>{if(!ok)m.textContent='Could not copy automatically: the code is selected, so long-press it and choose Copy.'});
+  m.textContent=ok?'Copied.':'The code is selected: long-press it and choose Copy.';return true}
+ if(e.target.closest('[data-ximp]')){const d=readCode(document.getElementById('xIn').value);
+  if(!d){xferArm=false;m.textContent='That is not a valid save code. Copy the whole code and try again.';return true}
+  if(!xferArm){xferArm=true;m.textContent='Tap "Load this save" again to replace this device\'s save.';return true}
+  window.__xfer=true;try{localStorage.setItem(SKEY,d.s);if(d.r)localStorage.setItem(RKEY,d.r);else localStorage.removeItem(RKEY)}catch(_){m.textContent='Could not save on this device.';return true}
+  location.reload();return true}
+ return false}
 function skClick(t,cls){if(t.dataset.skpath){skPath=+t.dataset.skpath;skConfirm=false;return true}
  if(t.dataset.skrefund){if(skConfirm)skRefund(cls);else skConfirm=true;return true}return false}
 campEl.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;if((t.id==='go'||t.id==='goway'||t.id==='gotest')&&save.opt.landscape)tryLandscape();if(skClick(t,save.cls)){showCamp();return}
@@ -1897,7 +1922,7 @@ campEl.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)ret
  else if(t.dataset.shop!=null){const i=+t.dataset.shop,s=save.shop[i];if(save.gold>=s.price&&save.stash.length<save.stashCap){save.gold-=s.price;save.stash.push(s.it);save.shop.splice(i,1);persist();showCamp()}}
  else if(t.id==='gotest'){const v=Math.max(1,Math.min(300,Math.floor(+document.getElementById('tf').value||1)));testFloor=v;campEl.classList.add('hidden');closeSheet();G.mode='play';input.joy=null;input.atk=null;input.acts=[];campMsg='';newRun(v)}
  else if(t.id==='go'||t.id==='goway'){campEl.classList.add('hidden');closeSheet();G.mode='play';input.joy=null;input.atk=null;input.acts=[];campMsg='';newRun(t.id==='goway'?save.way[save.cls]:1)}});
-sheetEl.addEventListener('click',e=>{if(fountainClick(e))return;const to=e.target.closest('[data-topt]');if(to){save.test[to.dataset.topt]=!save.test[to.dataset.topt];persist();showTesting();return}const o=e.target.closest('[data-opt]');if(o){save.opt[o.dataset.opt]=!save.opt[o.dataset.opt];persist();if(o.dataset.opt==='landscape'){if(save.opt.landscape)tryLandscape();else leaveLandscape()}showSettings();return}if(e.target.closest('[data-close]'))closeSheet()});
+sheetEl.addEventListener('click',e=>{if(fountainClick(e))return;if(xferClick(e))return;const to=e.target.closest('[data-topt]');if(to){save.test[to.dataset.topt]=!save.test[to.dataset.topt];persist();showTesting();return}const o=e.target.closest('[data-opt]');if(o){save.opt[o.dataset.opt]=!save.opt[o.dataset.opt];persist();if(o.dataset.opt==='landscape'){if(save.opt.landscape)tryLandscape();else leaveLandscape()}showSettings();return}if(e.target.closest('[data-close]'))closeSheet()});
 const portalEl=document.getElementById('portalAsk');
 function askPortal(){G.paused=true;input.joy=null;input.atk=null;const r=run;document.getElementById('portalInfo').innerHTML=`You keep everything you carry: <b>${r.gold}</b> gold and <b>${r.pack.length}</b> items. Your waypoint will be floor ${Math.max(save.way[save.cls]||0,r.depth)}.`;portalEl.classList.remove('hidden')}
 document.getElementById('portalGo').addEventListener('click',()=>{portalEl.classList.add('hidden');G.paused=false;endRun('escape')});
@@ -1905,6 +1930,7 @@ document.getElementById('portalStay').addEventListener('click',()=>{portalEl.cla
 const pauseEl=document.getElementById('pause');
 function setPause(v){G.paused=v;pauseEl.classList.toggle('hidden',!v);input.joy=null;input.atk=null}
 document.getElementById('resume').addEventListener('click',()=>setPause(false));
+document.getElementById('xferP').addEventListener('click',()=>showTransfer());
 document.getElementById('abandon').addEventListener('click',()=>{setPause(false);endRun('death')});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&G.mode==='play'&&!G.inv)setPause(true)});
 
