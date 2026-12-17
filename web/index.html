@@ -646,6 +646,8 @@ function resumeRun(cp){save.cls=cp.cls;const p=makePlayer(cp.cls);p.bag=Object.a
  G.mode='play';campEl.classList.add('hidden');r_condFix(cp);enterFloor(cp.boss,cp.cond);toast(`Run restored · floor ${cp.depth} safe room`,'#8fd36a')}
 
 // Condemned odds from floor 3 (not on boss floors): 1 in 3, then 2 in 3 after a floor without one, guaranteed after two misses in a row.
+// v62 (KRA): no descending while monsters are near the stairs: within 6 steps by open floor (walls and closed doors block, open hallways count).
+function stairsFoes(st){const fl=run.fl,d=bfs(fl,[[st.x,st.y]],6);return run.enemies.filter(e=>{if(e.hp<=0)return false;const tx=Math.floor(e.x),ty=Math.floor(e.y);return tx>=0&&ty>=0&&tx<fl.w&&ty<fl.h&&d[ty*fl.w+tx]>=0})}
 function nextFloor(){const r=run;r.depth++;const boss=r.depth===r.nextBoss?rand(Object.keys(BOSSES)):null;let cond=false;
  if(!boss&&r.depth>=3){cond=Math.random()<(1+(r.condMiss||0))/3;r.condMiss=cond?0:Math.min(2,(r.condMiss||0)+1)}
  enterFloor(boss,cond)}
@@ -883,7 +885,7 @@ function step(dt,cmds){const r=run;if(r.ended)return;r.time+=dt;r.shake=Math.max
    else if(SUPPLY[k.kind]){if(p.bag[k.kind]<SUPPLY[k.kind].max){p.bag[k.kind]++;fx({kind:'txt',x:k.x,y:k.y-.4,txt:'+1 '+SUPPLY[k.kind].name,col:SUPPLY[k.kind].col});k.taken=true}}}
   secretStep(p,dt);
   for(const d of r.fl.doors)if(!r.fl.doorsOpen[d.g]&&hyp(p.x-d.x-.5,p.y-d.y-.5)<p.r+.65){openDoors(d.g);break}
-  for(const st of r.fl.stairsList)if(hyp(p.x-st.x-.5,p.y-st.y-.5)<.55){if(r.fl.locked){if(!r.lockT||r.time-r.lockT>2.5){r.lockT=r.time;toast('Sealed. Defeat the guardian.','#ff6b5b')}}else{nextFloor();return}}
+  for(const st of r.fl.stairsList)if(hyp(p.x-st.x-.5,p.y-st.y-.5)<.55){if(r.fl.locked){if(!r.lockT||r.time-r.lockT>2.5){r.lockT=r.time;toast('Sealed. Defeat the guardian.','#ff6b5b')}}else{const nb=stairsFoes(st);if(nb.length){if(!r.lockT||r.time-r.lockT>2.5){r.lockT=r.time;toast(`Monsters near the stairs (${nb.length}). Clear them first.`,'#ff6b5b');for(const e of nb)fx({kind:'ring',x:e.x,y:e.y,col:'#ff3a2a',t:.6,max:.6,rad:e.r+.5})}}else{nextFloor();return}}}
   const pt=r.fl.portal;if(pt){const pd=hyp(p.x-pt.x-.5,p.y-pt.y-.5);if(pd>.9)p.portalArm=true;if(pd<.55&&p.portalArm!==false){p.portalArm=false;askPortal();return}}}
  r.pickups=r.pickups.filter(k=>!k.taken);
  // meteors and boss slams land
