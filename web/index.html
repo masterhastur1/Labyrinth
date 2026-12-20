@@ -2463,7 +2463,7 @@ function obelisk(i,lit){let RX=0,RY=0;const R0=rng(3000+i*17),w=13+Math.floor(R0
   for(let k=0;k<26;k++){const x=Math.round(cx+(R()-.5)*w),y=h-2-Math.floor(R()*R()*14);P(x,y+2,pick(R,VL))}
   for(let k=0;k<8;k++)P(Math.round(cx+(R()-.5)*w*.8),4+Math.floor(R()*h*.6),'#6a7a5a');
   // carved rune, dormant: grey and recessed
-  const rx=Math.round(cx-3+Math.round(h*.35*lean)),ry=Math.round(h*.28);RX=rx+4;RY=ry+5;RUNES[i].forEach((row,yy)=>{for(let xx=0;xx<7;xx++)if(row[xx]==='#'){if(lit){P(rx+xx+1,ry+yy+1,'#2a6ab0');P(rx+xx,ry+yy,'#d8f4ff')}else{P(rx+xx,ry+yy,'#24202a');P(rx+xx+1,ry+yy+1,'#7a7484')}}});
+  const rx=Math.round(cx-3+Math.round(h*.35*lean)),ry=Math.round(h*.28);RX=rx+4;RY=ry+5;RUNES[i].forEach((row,yy)=>{for(let xx=0;xx<7;xx++)if(row[xx]==='#'){if(lit){P(rx+xx+1,ry+yy+1,'#5a1a9a');P(rx+xx,ry+yy,'#f0d8ff')}else{P(rx+xx,ry+yy,'#24202a');P(rx+xx+1,ry+yy+1,'#7a7484')}}});
  }));c.rx=RX;c.ry=RY;c.tx=Math.round((w+8)/2+h*lean)+1;return c}
 function hengeDecal(c){const x=c.getContext('2d'),R=rng(4040),P=(px,py,col)=>{x.fillStyle=col;x.fillRect(Math.round(px),Math.round(py),1,1)};
  const cx=HENGE.x*WP,cy=(HENGE.y-.3)*WP,ax=HENGE.rx*WP*.86,ay=HENGE.ry*WP*.86,BL=['#3e1114','#47141a','#361013','#521619'];
@@ -2619,7 +2619,7 @@ function step(dt){if(!built)return;st.t+=dt;const c=readInput();let mx=c.mx,my=c
  if(hyp(mx,my)>.15)st.go=null;
  else if(st.go){const g=st.go;if(g.t&&dist(g.t)<g.t.r*.8){st.go=null;use(g.t);mx=my=0}else{const dx=g.x-st.x,dy=g.y-st.y,d=hyp(dx,dy);if(d<.12){st.go=null;mx=my=0}else{mx=dx/d;my=dy/d}}}
  const m=hyp(mx,my);if(m>1){mx/=m;my/=m}
- const sp=3.6*dt,ox=st.x,oy=st.y;
+ const sp=6.84*dt,ox=st.x,oy=st.y;
  if(m>.05){if(free(st.x+mx*sp,st.y))st.x+=mx*sp;if(free(st.x,st.y+my*sp))st.y+=my*sp;if(Math.abs(mx)>.15)st.fx=Math.sign(mx)}
  const moved=hyp(st.x-ox,st.y-oy);st.moving=moved>.001;
  if(st.go){if(moved<sp*.25){st.stuck+=dt;if(st.stuck>.45){if(st.go.t&&dist(st.go.t)<st.go.t.r*1.15)use(st.go.t);st.go=null}}else st.stuck=0}else st.stuck=0;
@@ -2723,7 +2723,7 @@ function render(){if(!built)return;const s=TS/WP,f=Math.floor(st.t*FPS)%NF,t=st.
  if(Math.sin(t*5)<=0&&Math.sin(t*5)>-.7){const R=rng(Math.floor(t*5/TAU)+5);for(let i=0;i<8;i++){const a=-Math.PI*(.1+.8*R()),r=4+R()*10,[px,py]=A(43.8*WP+Math.cos(a)*r,26.2*WP+Math.sin(a)*r);X.fillStyle=R()<.5?'#ffe08a':'#ff9a2a';X.fillRect(Math.round(px),Math.round(py),Math.ceil(s),Math.ceil(s))}}
  // darkness with light holes, then coloured glows
  const Ls=LIGHTS.slice(),lit=save.camp.glyphs;
- STONES.forEach(q=>{if(lit[q.k])Ls.push([q.runeX,q.runeY,.15,1.5+st.flash[q.k],'120,190,255',.22+.3*st.flash[q.k]+(st.rit?.2:0)])});
+ STONES.forEach(q=>{if(lit[q.k])Ls.push([q.runeX,q.runeY,.15,1.5+st.flash[q.k],'190,110,255',.22+.3*st.flash[q.k]+(st.rit?.2:0)])});
  if(save.camp.portal)Ls.push([PCX,PCY-1,.7,5*st.portalT,'90,150,255',.32*st.portalT]);
  if(st.rit)Ls.push([PCX,PCY-1,1,9,'150,190,255',.2+.25*Math.random()]);
  if(!LC||LC.width!==C.width||LC.height!==C.height){LC=cv(C.width,C.height)}
@@ -2736,7 +2736,7 @@ function render(){if(!built)return;const s=TS/WP,f=Math.floor(st.t*FPS)%NF,t=st.
  X.globalCompositeOperation='lighter';
  for(const q of Ls){const x=ox+q[0]*TS,y=oy+q[1]*TS,r=TS*q[3]*.75;if(x+r<0||y+r<0||x-r>W||y-r>H)continue;const g=X.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,`rgba(${q[4]},${q[5]})`);g.addColorStop(1,`rgba(${q[4]},0)`);X.fillStyle=g;X.fillRect(x-r,y-r,r*2,r*2)}
  // lit glyphs are redrawn over the dark so they read as glowing; a fresh one flares
- STONES.forEach(q=>{if(!lit[q.k])return;const x=ox+q.runeX*TS,y=oy+q.runeY*TS,fl=st.flash[q.k],r=TS*(.45+fl*.8+(st.rit?.15*Math.random():0));const g=X.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,`rgba(200,235,255,${.55+fl*.4})`);g.addColorStop(1,'rgba(80,150,255,0)');X.fillStyle=g;X.fillRect(x-r,y-r,r*2,r*2)});
+ STONES.forEach(q=>{if(!lit[q.k])return;const x=ox+q.runeX*TS,y=oy+q.runeY*TS,fl=st.flash[q.k],r=TS*(.45+fl*.8+(st.rit?.15*Math.random():0));const g=X.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,`rgba(235,200,255,${.55+fl*.4})`);g.addColorStop(1,'rgba(150,70,255,0)');X.fillStyle=g;X.fillRect(x-r,y-r,r*2,r*2)});
  // the ritual: lightning arcs between the stones like tesla coils, then into the heart of the circle
  if(st.rit){const rt=st.rit.t,R=rng(Math.floor(t*16)+7),S=STONES,w=Math.max(1.5,TS/16*1.4);
   for(let k=0;k<7;k++){if(R()<.55+rt*.08){const a=S[k],b=S[(k+1+(R()<.25?1:0))%7];strokeBolt(bolt(ox+a.tipX*TS,oy+a.tipY*TS,ox+b.tipX*TS,oy+b.tipY*TS,R),w)}}
