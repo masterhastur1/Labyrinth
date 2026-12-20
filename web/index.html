@@ -105,9 +105,9 @@ img.pix{-webkit-user-drag:none;user-select:none;pointer-events:none;image-render
 .slot img.pix{width:76%;height:76%;object-fit:contain}.slot.bigs img.pix{width:70%;height:70%}.bc img.pix,.cellb img.pix,.cell img.pix{width:82%;height:82%;object-fit:contain}.ghost img.pix{width:80%;height:80%}
 .card .ihead img.pix{width:44px;height:44px;flex:none;background:#0d0a08;border:1px solid #3a2c20;border-radius:4px;padding:3px}
 .herohead{display:flex;gap:12px;align-items:center}.herohead.hbig .heroprev{width:132px;height:108px}.sname{font:800 22px Cinzel,serif;color:var(--gold)}.xpb.wide{width:100%;height:7px}
-.inv-tabs{position:static;flex:1;margin:0;padding:0;background:none}.statsview h3{margin-top:14px}.heroprev{width:88px;height:72px;flex:none;background:radial-gradient(circle at 50% 70%,#3a2c20,#120d09 70%);border:2px solid #5a4a30;border-radius:4px}
+.inv-tabs{position:static;flex:1;margin:0;padding:0;background:none}.statsview h3{margin-top:14px}.heroprev{width:88px;height:72px;object-fit:contain;flex:none;background:radial-gradient(circle at 50% 70%,#3a2c20,#120d09 70%);border:2px solid #5a4a30;border-radius:4px}
 .herohead .attrs{flex:1;grid-template-columns:repeat(2,minmax(0,1fr));text-align:left}
-.clsprev{width:55px;height:45px}
+.clsprev{width:55px;height:45px;object-fit:contain}
 .slot,.bc{background:#0d0a08;border:2px solid #4a3e2c;box-shadow:inset 0 0 14px #000;border-radius:3px;display:flex;align-items:center;justify-content:center;padding:0;min-height:0;touch-action:none;position:relative;cursor:grab}
 .slot svg{width:60%;height:60%;max-height:44px}.slot.bigs svg{max-height:66px}
 .slot svg.ph{opacity:.2}.slot span{position:absolute;bottom:2px;left:0;right:0;font:400 9px Inter,sans-serif;color:#7a6a54;text-align:center;line-height:1}
@@ -1458,7 +1458,7 @@ const HEADGEAR={
 // weapons held in the front hand: [rows, grip x, grip y]
 const WPAL={s:'#d8dce2',S:'#8a929c',w:'#7a4a24',g:'#d9a441',A:'#ffffff'};
 const HWEAP={
- sword:[["...k...","..ksk..","..ksk..","..ksk..","..ksk..","..kSk..","..kSk..","kaaaaak","..kwk..","..kwk..","..k.k.."],3,8],// v70: a little larger
+ sword:[["...k...","..ksk..","..ksk..","..ksk..","..ksk..","..ksk..","..ksk..","..ksk..","..ksk..","..kSk..","..kSk..","..kSk..","kaaaaak","..kwk..","..kwk..","..k.k.."],3,13],// v71: blade 75% longer than v70 (7 -> 12 rows)
  axe:[["..k.kk",".kkssk",".kwsAk",".kkssk","..w.kk","..w...","..a...","..w...","..k..."],2,6],
  dblaxe:[[".k.k.k.","kskwksk","ksAwAsk","kskwksk",".k.w.k.","...w...","...w...","...w...","...w...","...w...","...a...","...w...","...k..."],3,10],
  greatsword:[["..k..",".ksk.",".ksk.",".ksk.",".ksk.",".ksk.",".kSk.",".kSk.","kaaak",".kwk.",".kwk.",".k.k."],2,11],
@@ -1468,16 +1468,17 @@ const HWEAP={
  wand:[[".a.","kAk","kwk","kwk","kwk","kwk",".k."],1,6],
  staff:[[".kkk.","kaAak","kaaak",".kkk.","..w..","..w..","..w..","..w..","..w..","..w..","..w..","..w..","..w..","..w.."],2,9]};
 function paint(x,rows,pal,ox,oy){rows.forEach((r,y)=>{for(let i=0;i<r.length;i++){const ch=r[i];if(ch==='.')continue;const col=pal[ch]||PAL0[ch];if(!col)continue;x.fillStyle=col;x.fillRect(ox+i,oy+y,1,1)}})}
+const HPADT=2;// v71: spare rows above the hero so the long held sword's tip isn't clipped (SPR.h stays 18 for HUD offsets)
 function composeHero(cls,g){g=g||{};const id=s=>s?s.b+s.r:'-',key=`hero:${cls}:${id(g.head)}:${id(g.chest)}:${id(g.main)}`;if(SPR[key])return key;
  const P=Object.assign({},HPAL[cls]);if(g.chest){Object.assign(P,CHESTPAL[g.chest.b]||{},{C:RCOL[g.chest.r]})}
  const hg=g.head?HEADGEAR[g.head.b]:HEADGEAR[cls],hpal=Object.assign({},hg?hg.pal:{},{a:g.head?RCOL[g.head.r]:'#ffd24a'});
- const frames=HLEGS.map(L=>{const c=document.createElement('canvas');c.width=22;c.height=18;const x=c.getContext('2d');
+ const frames=HLEGS.map(L=>{const c=document.createElement('canvas');c.width=22;c.height=18+HPADT;const x=c.getContext('2d');x.translate(0,HPADT);
   paint(x,HBODY.concat(L),P,3,2);const cgr=g.chest&&CHESTGEAR[g.chest.b];if(cgr)paint(x,cgr.rows,Object.assign({},cgr.pal,{a:RCOL[g.chest.r]}),3,2);if(hg)paint(x,hg.rows,hpal,3,2);
   if(g.main&&HWEAP[g.main.b]){const[w,ax,ay]=HWEAP[g.main.b];const hx=16;paint(x,w,Object.assign({},WPAL,{a:RCOL[g.main.r]}),hx-ax,12-ay);x.fillStyle=PAL0.k;x.fillRect(15,11,hx-15,1);x.fillRect(15,13,hx-15,1);x.fillStyle=PAL0.f;x.fillRect(14,12,hx-13,1)}// weapon held out from the body so it covers less of the hero
   return c});
  SPR[key]={frames,white:frames.map(f=>tinted(f,'#ffffff')),gold:frames.map(f=>tinted(f,'#ffcf4a')),w:22,h:18,sw:16};
  if(g.main&&HWEAP[g.main.b]&&CLASSES[cls].atk==='melee'){const[w,ax,ay]=HWEAP[g.main.b],wc=document.createElement('canvas');wc.width=Math.max(...w.map(r=>r.length));wc.height=w.length;paint(wc.getContext('2d'),w,Object.assign({},WPAL,{a:RCOL[g.main.r]}),0,0);
-  const nf=HLEGS.map(L=>{const c=document.createElement('canvas');c.width=22;c.height=18;const x=c.getContext('2d');
+  const nf=HLEGS.map(L=>{const c=document.createElement('canvas');c.width=22;c.height=18+HPADT;const x=c.getContext('2d');x.translate(0,HPADT);
    paint(x,HBODY.concat(L),P,3,2);const cgr=g.chest&&CHESTGEAR[g.chest.b];if(cgr)paint(x,cgr.rows,Object.assign({},cgr.pal,{a:RCOL[g.chest.r]}),3,2);if(hg)paint(x,hg.rows,hpal,3,2);return c});
   SPR[key].nw={frames:nf,white:nf.map(f=>tinted(f,'#ffffff')),gold:nf.map(f=>tinted(f,'#ffcf4a')),w:22,h:18,sw:16};SPR[key].wep={c:wc,ax,ay}}
  return key}
