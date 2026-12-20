@@ -2660,6 +2660,7 @@ function talk(q){const first=!save.camp.met;
  <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">${ELDER.filter(e=>!a||e[0]!==a[0]).map(e=>`<button data-town="ask" data-q="${e[0]}">${e[1]}</button>`).join('')}<button data-close="1">Farewell</button></div>`)}
 function touchStone(k){const g=save.camp.glyphs;
  if(save.camp.portal){uiNote('The glyph burns cold and steady');return}
+ if(st.rit)return;
  if(g.every(Boolean)){sheet(`<h2>Begin the ritual?</h2><p class="help">All seven glyphs burn on the stones.</p><div class="row"><button class="pri" data-town="ritual">Yes</button><button data-close="1">No</button></div>`);return}
  if(g[k]){uiNote('The glyph burns with a cold light');return}
  const i=save.stash.findIndex(it=>it.b==='glyph'&&it.g===k+1);
@@ -2669,9 +2670,10 @@ function touchStone(k){const g=save.camp.glyphs;
 function click(e){const b=e.target.closest('[data-town]');if(!b)return false;const a=b.dataset.town;
  if(a==='ask'){talk(b.dataset.q);return true}
  if(a==='ritual'){closeSheet();if(!st.rit&&!save.camp.portal)st.rit={t:0,seed:1};return true}
- if(a==='d1'||a==='way'){closeSheet();if(save.opt.landscape)tryLandscape();G.mode='play';input.joy=null;input.atk=null;input.acts=[];campMsg='';newRun(a==='way'?save.way[save.cls]:1);return true}
+ if(a==='d1'||a==='way'){closeSheet();save.camp.portal=false;st.portalT=0;// v75: the portal closes when you leave camp; touch a stone to call it again
+ if(save.opt.landscape)tryLandscape();G.mode='play';input.joy=null;input.atk=null;input.acts=[];campMsg='';newRun(a==='way'?save.way[save.cls]:1);return true}
  return false}
-function enter(from,msg,cls){build();buildGraves();campEl.classList.add('hidden');closeSheet();G.mode='town';G.paused=false;input.joy=null;input.atk=null;input.acts=[];st.go=null;
+function enter(from,msg,cls){build();buildGraves();if(st.x==null)save.camp.portal=false;campEl.classList.add('hidden');closeSheet();G.mode='town';G.paused=false;input.joy=null;input.atk=null;input.acts=[];st.go=null;
  if(from==='run'||st.x==null){if(from==='run'){st.x=12.5;st.y=14.6}else{st.x=32.5;st.y=30.4}st.fx=1;st.arm=from!=='run';st.cx=st.x;st.cy=st.y-.6}
  st.portalT=save.camp.portal?1:0;st.rit=null;
  if(msg)sheet(`<h2>${cls==='dead'?'You have fallen':'Back in camp'}</h2><div class="summary ${cls||''}">${msg}</div><div class="row"><button data-close="1">Continue</button></div>`)}
