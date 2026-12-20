@@ -662,7 +662,8 @@ function makeBoss(bt,x,y){const d=run.depth,B=BOSSES[bt],hm=monHP(d);
 
 function applyStats(p){const st=heroStats(p.cls),hr=p.maxhp?p.hp/p.maxhp:1,mr=p.maxmana?p.mana/p.maxmana:1;
  p.sprK=composeHero(p.cls,save.gear[p.cls]);Object.assign(p,{immPoison:st.immPoison,immBurn:st.immBurn,immCold:st.immCold,maxhp:st.maxhp,maxmana:st.mana,mreg:st.mreg,dmg:st.dmg,spd:st.spd,atkSpd:st.atkSpd,crit:st.crit,critMult:st.critMult,armor:st.armor,lifeSteal:st.lifeSteal,cdr:st.cdr,ultCharge:st.ultCharge,gf:st.gf,mf:st.mf,block:st.block});
- p.hp=Math.min(p.maxhp,Math.max(1,hr*p.maxhp));p.mana=Math.min(p.maxmana,mr*p.maxmana)}
+ p.hp=Math.min(p.maxhp,Math.max(1,hr*p.maxhp));p.mana=Math.min(p.maxmana,mr*p.maxmana);
+ const mh=(save.gear[p.cls]||{}).main;p.range=CLASSES[p.cls].range*(p.atk==='melee'&&mh&&mh.b==='dagger'?.75:1)}// v70: daggers reach 25% less (the swipe blur scales with p.range)
 function makePlayer(k){const c=CLASSES[k];return{slot:0,cls:k,x:0,y:0,r:.32,atkcd:c.cd,range:c.range,atk:c.atk,col:c.col,
   cd:0,ifr:0,flash:0,swing:0,face:{x:1,y:0},alive:true,skills:c.skills,ultK:c.ult,scd:[0,0],ult:0,berserk:0,dash:null,rain:null,meteor:null,channel:null,pcd:{hpot:0,mpot:0},poison:[],burn:null,chill:[],frozen:0,frozenImm:0,lsBudget:0,bag:{hpot:0,mpot:0,scroll:0}}}
 function baseRun(o){return Object.assign({seed:(Math.random()*1e9)>>>0,depth:0,players:[],pack:[],gold:0,fx:[],proj:[],haz:[],tele:[],bombs:[],time:0,over:0,msg:null,shake:0,kills:0,chests:0,bosses:0,nextBoss:5+Math.floor(Math.random()*6)},o)}
@@ -1457,11 +1458,11 @@ const HEADGEAR={
 // weapons held in the front hand: [rows, grip x, grip y]
 const WPAL={s:'#d8dce2',S:'#8a929c',w:'#7a4a24',g:'#d9a441',A:'#ffffff'};
 const HWEAP={
- sword:[["..k..",".ksk.",".ksk.",".ksk.",".kSk.",".kSk.","kaaak",".kwk.",".k.k."],2,8],
+ sword:[["...k...","..ksk..","..ksk..","..ksk..","..ksk..","..kSk..","..kSk..","kaaaaak","..kwk..","..kwk..","..k.k.."],3,8],// v70: a little larger
  axe:[["..k.kk",".kkssk",".kwsAk",".kkssk","..w.kk","..w...","..a...","..w...","..k..."],2,6],
  dblaxe:[[".k.k.k.","kskwksk","ksAwAsk","kskwksk",".k.w.k.","...w...","...w...","...w...","...w...","...w...","...a...","...w...","...k..."],3,10],
  greatsword:[["..k..",".ksk.",".ksk.",".ksk.",".ksk.",".ksk.",".kSk.",".kSk.","kaaak",".kwk.",".kwk.",".k.k."],2,11],
- dagger:[[".k.","ksk","ksk","kak",".k."],1,4],
+ dagger:[["..k..",".ksk.",".ksk.",".ksk.",".kSk.",".kSk.","kaaak",".kwk.",".k.k."],2,8],// v70: the old held-sword look
  bow:[["..kw.","...kw","...kw","...kw","...kw","...ka","...kw","...kw","...kw","...kw","..kw."],4,5],
  crossbow:[["....kk.","kkkkksk","kwwwwSk",".k.k.k."],2,3],
  wand:[[".a.","kAk","kwk","kwk","kwk","kwk",".k."],1,6],
