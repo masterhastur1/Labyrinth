@@ -545,27 +545,34 @@ function genFloor(seed,depth,boss,cond){
  // Never by a safe room (door 8+ tiles from its door), never by the boss room, never off a room with stairs. -----
  fl.secrets=[];fl.smask=new Uint8Array(FW*FH);
  const roomOf=(x,y)=>rooms.find(q=>inR(q,{x,y})),SZ=[[3,3,'small'],[7,5,'medium'],[9,9,'large']];
+ // v81 (KRA): a door can sit on any wall that touches open floor, rooms and hallways alike. dir is where the room lies behind it:
+ // 'n' wall face (floor below, room above), 's' wall top seen from above (floor above, room below), 'e'/'w' side walls (room to the east/west).
+ const scand=[];for(let i=FW;i<t.length-FW;i++)if(t[i]===1)for(const[ox,oy,dir]of[[0,1,'n'],[0,-1,'s'],[-1,0,'e'],[1,0,'w']])if(t[i+oy*FW+ox]===0&&t[i-oy*FW-ox]===1)scand.push([i,dir,ox,oy]);
  for(let roll=0;roll<2;roll++){if(R()>=.1)continue;const q=R(),[w,h,size]=q<.45?SZ[0]:q<.8?SZ[1]:SZ[2];
-  const cand=fronts.slice();for(let tries=0;tries<500&&cand.length;tries++){const i=cand.splice(Math.floor(R()*cand.length),1)[0],dx=i%FW,dy=(i/FW)|0;
-   if(!isFront(i))continue;const x0=dx-Math.floor(w/2),y0=dy-h;if(x0<2||y0<2||x0+w>FW-2)continue;
-   let ok=true;for(let y=y0-1;y<=dy&&ok;y++)for(let x=x0-1;x<=x0+w&&ok;x++)if(t[y*FW+x]!==1||fl.smask[y*FW+x])ok=false;if(!ok)continue;
-   const out=roomOf(dx,dy+1);if(out&&(safes.includes(out)||out===bossRoom||fl.stairsList.some(z=>inR(out,z))))continue;
+  const cand=scand.slice();for(let tries=0;tries<500&&cand.length;tries++){const[i,dir,ox,oy]=cand.splice(Math.floor(R()*cand.length),1)[0],dx=i%FW,dy=(i/FW)|0,o=i+oy*FW+ox;
+   if(t[i]!==1||t[o]!==0||fl.smask[o])continue;
+   const x0=ox?(ox<0?dx+1:dx-w):dx-Math.floor(w/2),y0=oy?(oy>0?dy-h:dy+1):dy-Math.floor(h/2);if(x0<2||y0<2||x0+w>FW-2||y0+h>FH-2)continue;
+   let ok=true;for(let y=y0-1;y<=y0+h&&ok;y++)for(let x=x0-1;x<=x0+w&&ok;x++)if(t[y*FW+x]!==1||fl.smask[y*FW+x])ok=false;if(!ok)continue;
+   const out=roomOf(dx+ox,dy+oy);if(out&&(safes.includes(out)||out===bossRoom||fl.stairsList.some(z=>inR(out,z))))continue;
    if(fl.doors.some(z=>Math.abs(z.x-dx)+Math.abs(z.y-dy)<8))continue;
    if(bossRoom&&dx>bossRoom.x-5&&dx<bossRoom.x+bossRoom.w+5&&dy>bossRoom.y-5&&dy<bossRoom.y+bossRoom.h+5)continue;
    if(fl.stairsList.some(z=>Math.abs(z.x-dx)+Math.abs(z.y-dy)<4))continue;
-   for(let y=y0-1;y<=dy;y++)for(let x=x0-1;x<=x0+w;x++){const j=y*FW+x;if(j!==i)fl.deco.delete(j)}
-   for(let y=y0;y<dy;y++)for(let x=x0;x<x0+w;x++){t[y*FW+x]=0;fl.smask[y*FW+x]=fl.secrets.length+1}
-   const tell=R(),sr={x:x0,y:y0,w,h,size,door:{x:dx,y:dy},tell:tell<.4?'crack':tell<.7?'vines':'none',found:false,sealed:false,pin:false,fountain:null};
+   for(let y=y0-1;y<=y0+h;y++)for(let x=x0-1;x<=x0+w;x++){const j=y*FW+x;if(j!==i)fl.deco.delete(j)}
+   for(let y=y0;y<y0+h;y++)for(let x=x0;x<x0+w;x++){t[y*FW+x]=0;fl.smask[y*FW+x]=fl.secrets.length+1}
+   const tell=R(),sr={x:x0,y:y0,w,h,size,dir,door:{x:dx,y:dy},tell:tell<.4?'crack':tell<.7?'vines':'none',found:false,sealed:false,pin:false,fountain:null};
    if(sr.tell==='crack')fl.deco.set(i,{k:'crack',v:ri(0,1)});
-   else if(sr.tell==='vines'){for(let k=1;k<=3;k++){if(isFront(i-k))vineAt(i-k);if(isFront(i+k))vineAt(i+k)}fl.deco.delete(i)}
+   else if(sr.tell==='vines'&&dir==='n'){for(let k=1;k<=3;k++){if(isFront(i-k))vineAt(i-k);if(isFront(i+k))vineAt(i+k)}fl.deco.delete(i)}
+   else if(sr.tell==='vines'){/* wall tops: creeping edge vines along the same wall with a bare gap at the door */const st=ox?FW:1,vk=dir==='s'?'vineN':ox<0?'vineW':'vineE';
+    for(let k=1;k<=3;k++)for(const j of[i-k*st,i+k*st])if(t[j]===1&&t[j+oy*FW+ox]===0&&!fl.smask[j+oy*FW+ox])fl.deco.set(j,{k:vk,v:ri(0,2)});fl.deco.delete(i)}
    else fl.deco.delete(i);
    const cy=y0+Math.floor(h/2);
    if(size==='small')fl.chests.push({x:x0+1,y:y0+1,tier:6});
    else if(size==='medium')fl.chests.push({x:x0+1,y:cy,tier:4},{x:x0+3,y:cy,tier:5},{x:x0+5,y:cy,tier:4});
    else{fl.chests.push({x:x0+1,y:y0+1,tier:4},{x:x0+7,y:y0+1,tier:4},{x:x0+1,y:y0+7,tier:4},{x:x0+7,y:y0+7,tier:4});sr.fountain={x:x0+4,y:y0+4,used:false}}
-   sr.auto=R()<.1;/* 10%: this door glows on its own within 2 tiles */fl.secrets.push(sr);break}}
+   sr.auto=R()<.1;/* 10%: this door glows on its own within 3 tiles */fl.secrets.push(sr);break}}
  // decoys: cracks and gaps in vine runs that hide nothing
  const nc2=ri(3,5);for(let k=0;k<nc2&&fronts.length;k++){const i=fronts[Math.floor(R()*fronts.length)];if(isFront(i)&&!fl.deco.has(i))fl.deco.set(i,{k:'crack',v:ri(0,1)})}
+ const tops=scand.filter(z=>z[1]!=='n'),nc3=ri(3,5);for(let k=0;k<nc3&&tops.length;k++){const[i,,ox,oy]=tops[Math.floor(R()*tops.length)],o=i+oy*FW+ox;if(t[i]===1&&t[o]===0&&!fl.smask[o]&&!fl.smask[i+FW]&&!fl.deco.has(i))fl.deco.set(i,{k:'crack',v:ri(0,1)})}
  const vin=[...fl.deco].filter(([i,v])=>v.k==='vine'&&fl.deco.get(i-1)&&fl.deco.get(i-1).k==='vine'&&fl.deco.get(i+1)&&fl.deco.get(i+1).k==='vine').map(z=>z[0]);
  const ng2=ri(2,4);for(let k=0;k<ng2&&vin.length;k++)fl.deco.delete(vin.splice(Math.floor(R()*vin.length),1)[0]);
  /* small fountains: 25% a red one (full health) and 25% a blue one (full mana), one use each */
@@ -631,7 +638,7 @@ const px=[],px2=[],R=Math.ceil(sz),k=[];for(let i=0;i<6;i++)k.push(.75+Math.rand
 // Paint a splash on a wall tile's own 16x16 canvas. Front faces get a spray with drips running down; wall tops get a smear on the edge nearest the kill.
 function wallSplash(tx,ty,ex,ey,kind,amt){const fl=run.fl;if(tx<0||ty<0||tx>=fl.w||ty>=fl.h)return;const i=ty*fl.w+tx;if(fl.t[i]!==1||(fl.smask&&fl.smask[i]))return;
  fl.wst=fl.wst||new Map();let w=fl.wst.get(i);if(!w){w={x:tx,y:ty};fl.wst.set(i,w)}const fd=WST_FADE[kind],key=fd?'f':'p';
- if(!w[key]){const c=document.createElement('canvas');c.width=c.height=16;w[key]=c}if(fd)w.t=run.time;const x=w[key].getContext('2d'),cols=WST_COL[kind],face=ty+1<fl.h&&fl.t[i+fl.w]!==1;
+ if(!w[key]){const c=document.createElement('canvas');c.width=c.height=16;w[key]=c}if(fd)w.t=run.time;const x=w[key].getContext('2d'),cols=WST_COL[kind],face=ty+1<fl.h&&fl.t[i+fl.w]!==1&&!hidSecret(fl,i+fl.w);
  const lx=Math.max(0,Math.min(1,ex-tx))*16,ly=Math.max(0,Math.min(1,ey-ty))*16,cx=face?Math.max(3,Math.min(13,lx)):lx,cy=face?9+Math.random()*4:ly,Rr=(face?7:4.5)*Math.min(1.3,.5+amt),n=Math.round(40*amt)+4;
  for(let k=0;k<n;k++){const a=Math.random()*TAU,rr=Math.pow(Math.random(),1.6)*Rr,px=Math.round(cx+Math.cos(a)*rr),py=Math.round(cy+Math.sin(a)*rr*(face?.8:1));x.fillStyle=cols[Math.floor(Math.random()*cols.length)];x.fillRect(px,py,rr<Rr*.35&&Math.random()<.5?2:1,1)}
  if(face&&kind!=='fire'&&kind!=='ice'){const nd=Math.round(1+amt*3);for(let k=0;k<nd;k++){const dx=Math.round(cx+(Math.random()-.5)*Rr*1.4),y0=Math.round(cy),len=2+Math.floor(Math.random()*(16-y0));x.fillStyle=cols[k%2];x.fillRect(dx,y0,1,len);x.fillRect(dx,y0+len,1,1)}}
@@ -823,11 +830,13 @@ function openChest(c){c.open=true;run.chests++;const d=run.depth,gm=(1+.15*d)*go
  fx({kind:'ring',x:c.x+.5,y:c.y+.5,col:['#c9965a','#cfd6e0','#ffd65a','#ff5a3a','#ffd65a','#8ff4ff','#ffd65a'][c.tier],t:.5,max:.5,rad:1.2});gainXP(3*(1+c.tier)*(1+.15*d))}
 /* ----- Secret rooms: sealed on entry (sanctuary), opened by tapping the door within 3 tiles ----- */
 function secretStep(p,dt){const r=run,fl=r.fl;p.reveal=(p.reveal||0)-dt;p.revGlow=(p.revGlow||0)-dt;p.sanct=false;
- for(const sr of fl.secrets||[]){const di=sr.door.y*fl.w+sr.door.x,inside=p.x>=sr.x&&p.x<sr.x+sr.w&&p.y>=sr.y&&p.y<sr.door.y-p.r-.02;
+ for(const sr of fl.secrets||[]){const di=sr.door.y*fl.w+sr.door.x,m=p.r+.02,inside=p.x>=sr.x&&p.x<sr.x+sr.w&&p.y>=sr.y&&p.y<sr.y+sr.h&&(sr.dir==='s'?p.y>sr.y+m:sr.dir==='e'?p.x>sr.x+m:sr.dir==='w'?p.x<sr.x+sr.w-m:p.y<sr.y+sr.h-m);
   if(inside&&!sr.pin){if(!sr.found){sr.found=true;revealSecret(sr);toast('You found a secret room','#c890ff')}
    if(fl.t[di]===3){fl.t[di]=1;sr.sealed=true;r.shake=Math.max(r.shake,.2);fx({kind:'ring',x:sr.door.x+.5,y:sr.door.y+.5,col:'#c890ff',t:.5,max:.5,rad:1.2});toast('The wall seals behind you','#c890ff');r.flowT=0}}
   sr.pin=inside;if(inside&&sr.sealed)p.sanct=true;
   if(sr.fountain){const f=sr.fountain,d=hyp(p.x-f.x-.5,p.y-f.y-.5);if(d<.95&&d>.01){const k=(.95-d)/d;move(p,(p.x-f.x-.5)*k,(p.y-f.y-.5)*k)}}}}
+// A floor tile of a secret room not yet found: drawn and stained as solid rock, so the walls around it give nothing away.
+function hidSecret(fl,j){return!!(fl.smask&&fl.smask[j]&&!fl.secrets[fl.smask[j]-1].found)}
 function revealSecret(sr){const fl=run.fl;for(let y=sr.y-1;y<=sr.y+sr.h;y++)for(let x=sr.x-1;x<=sr.x+sr.w;x++){const i=y*fl.w+x;run.explored[i]=1;mini.x.fillStyle=fl.t[i]===0?'#a89a84':'#4a3e32';mini.x.fillRect(x,y,1,1)}
  mini.x.fillStyle='#c890ff';mini.x.fillRect(sr.door.x,sr.door.y,1,1)}
 // Tap on the world: a secret door within 3 tiles opens; the fountain opens its offer. Returns true when the tap was used.
@@ -1394,6 +1403,8 @@ function buildTiles(){
   for(let k=0;k<10;k++){const a=k*Math.PI/5+.31;line(24+18.5*Math.cos(a),24+18.5*Math.sin(a),24+20*Math.cos(a+.06),24+20*Math.sin(a+.06),'#8a2026')}
   for(let i=0;i<14;i++){const a=R()*6.28,d=R()*22;P(Math.round(24+d*Math.cos(a)),Math.round(24+d*Math.sin(a)),'#4e1216')}
   TILE.circle=c;TILE.circlePts=pts.map(([a,b])=>[a/16,b/16])}
+ TILE.crackT=[0,1].map(v=>tileCanvas(890+v*11,(P,R)=>{/* v81: a fissure across a wall top (dark split, pale chipped lip) */let x=3+Math.floor(R()*4),y=3+Math.floor(R()*3);
+  for(let i=0;i<11;i++){P(x,y,'#0a080c');P(x,y-1,'#3a3540');if(R()<.35)P(x,y+1,'#0e0c11');x++;y+=R()<.4?1:R()<.5?-1:0;y=Math.max(2,Math.min(13,y))}P(x-5,y+1,'#0a080c');P(x-5,y+2,'#0a080c');P(x-4,y+3,'#3a3540')}));
  TILE.crackS=[0,1].map(v=>tileCanvas(880+v*7,(P,R)=>{let x=5+Math.floor(R()*6),y=2;for(let i=0;i<11;i++){P(x,y,'#16131a');if(R()<.4)P(x+1,y,'#2a2630');y++;x+=R()<.35?1:R()<.5?-1:0;x=Math.max(2,Math.min(13,x))}const bx=x,by=y-5;for(let i=0;i<3;i++)P(bx-i-1,by+i,'#16131a')}));
  TILE.stairs=tileCanvas(91,(P,R)=>{for(let y=0;y<16;y++)for(let x=0;x<16;x++)P(x,y,'#08060a');
   for(let s=0;s<5;s++){const y=1+s*3,inset=1+s;for(let x=inset;x<16-inset;x++){P(x,y,'#5c5664');P(x,y+1,'#3b3640')}}
@@ -1503,7 +1514,7 @@ const heroURL=cls=>{const k=composeHero(cls,save.gear[cls]),S=SPR[k];return S.ur
 const mini={c:document.createElement('canvas'),reset(fl){this.c.width=fl.w;this.c.height=fl.h;this.x=this.c.getContext('2d');this.x.clearRect(0,0,fl.w,fl.h)}};
 function explore(){const r=run,fl=r.fl,p=r.players[0],px=Math.floor(p.x),py=Math.floor(p.y),R=fl.curse==='dark'&&!hasBoon(p.cls,'sun')?5:7;
  for(let y=py-R;y<=py+R;y++)for(let x=px-R;x<=px+R;x++){if(x<0||y<0||x>=fl.w||y>=fl.h)continue;const i=y*fl.w+x;
-  if(!r.explored[i]&&(x-px)**2+(y-py)**2<=R*R&&!(fl.bossDoor&&!fl.bossDoor.open&&inLair(fl.bossDoor,x,y))&&!(fl.smask&&fl.smask[i]&&!fl.secrets[fl.smask[i]-1].found)){r.explored[i]=1;mini.x.fillStyle=fl.t[i]===2?'#c08040':fl.t[i]?'#4a3e32':'#a89a84';mini.x.fillRect(x,y,1,1)}}}
+  if(!r.explored[i]&&(x-px)**2+(y-py)**2<=R*R&&!(fl.bossDoor&&!fl.bossDoor.open&&inLair(fl.bossDoor,x,y))){if(hidSecret(fl,i)){(fl.hidSeen||(fl.hidSeen=new Uint8Array(fl.w*fl.h)))[i]=1;continue}/* v81: an unfound secret room is seen as plain rock */r.explored[i]=1;mini.x.fillStyle=fl.t[i]===2?'#c08040':fl.t[i]?'#4a3e32':'#a89a84';mini.x.fillRect(x,y,1,1)}}}
 /* v69 (KRA): blurred sword swipe. A soft crescent that trails the blade across the 270-degree hit arc (SWA = 135 deg each side of the aim),
    brightest at the blade, fading toward where the swing began, then fading out ~0.09 s after the swing ends. */
 const SWA=2.356;
@@ -1550,7 +1561,7 @@ function secretFx(r,fl,p,ox,oy,px1){const TSs=px1*16,path=hasBoon(p.cls,'pathfin
  if(p.revGlow>0){X.globalAlpha=Math.min(1,p.revGlow)*(.35+.15*Math.sin(r.time*8));circle(ox+p.x*TSs,oy+p.y*TSs,TSs*.9,'#b070ff');X.globalAlpha=1}
  for(const sr of fl.secrets){const d=sr.door,i=d.y*fl.w+d.x,sx=ox+d.x*TSs,sy=oy+d.y*TSs;
   if(fl.t[i]===1&&r.explored[i]){if(sr.found)X.drawImage(TILE.glyphG[1],sx,sy,TSs,TSs);
-   const dist=hyp(p.x-d.x-.5,p.y-d.y-.5);if(!sr.found&&((p.reveal>0&&dist<=7)||((path||sr.auto)&&dist<=2.5))){X.globalAlpha=.22+.14*Math.sin(r.time*3);X.fillStyle='#b070ff';X.fillRect(sx,sy,TSs,TSs);X.globalAlpha=.6;X.strokeStyle='#e0c0ff';X.lineWidth=px1;X.strokeRect(sx+px1,sy+px1,TSs-2*px1,TSs-2*px1);X.globalAlpha=1}}
+   const dist=hyp(p.x-d.x-.5,p.y-d.y-.5);if(!sr.found&&((p.reveal>0&&dist<=7)||((path||sr.auto)&&dist<=3.5))){X.globalAlpha=.22+.14*Math.sin(r.time*3);X.fillStyle='#b070ff';X.fillRect(sx,sy,TSs,TSs);X.globalAlpha=.6;X.strokeStyle='#e0c0ff';X.lineWidth=px1;X.strokeRect(sx+px1,sy+px1,TSs-2*px1,TSs-2*px1);X.globalAlpha=1}}
   const f=sr.fountain;if(f&&r.explored[f.y*fl.w+f.x]){const A=fountainArt(),fx0=ox+(f.x+.5)*TSs,fy0=oy+(f.y+1.1)*TSs,k=px1*1.15;
    X.drawImage(A,Math.round(fx0-16*k),Math.round(fy0-41*k),32*k,42*k);
    if(!f.used)for(let j=0;j<6;j++){const a=r.time*1.6+j*TAU/6;X.fillStyle=j%2?'#fff3b0':'#ffd65a';X.fillRect(Math.round(fx0+Math.cos(a)*9*k),Math.round(fy0-7*k+Math.sin(a)*3*k),k*1.5,k)}
@@ -1615,13 +1626,13 @@ function render(){
  if(!fl._ds)fl._ds=new Map(fl.doors.map(d=>[d.y*fl.w+d.x,d.g]));
  const torches=[],glows=[],candles=[],wellsL=[],embers=[];
  // ----- crypt tiles -----
- for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const i=y*fl.w+x;if(!r.explored[i])continue;const px=ox+x*TS,py=oy+y*TS,h=(x*73856093^y*19349663)>>>0,t=fl.t[i];
+ for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const i=y*fl.w+x,hid=fl.hidSeen&&fl.hidSeen[i]&&hidSecret(fl,i);if(!r.explored[i]&&!hid)continue;const px=ox+x*TS,py=oy+y*TS,h=(x*73856093^y*19349663)>>>0,t=hid?1:fl.t[i];
   const dc=fl.deco&&fl.deco.get(i);
   if(t===2){if(!(fl.bossDoor&&y===fl.bossDoor.y&&x>=fl.bossDoor.x&&x<fl.bossDoor.x+fl.bossDoor.w))X.drawImage(TILE.door,px,py,TS,TS)}
-  else if(t===1){const below=y+1<fl.h?fl.t[i+fl.w]:1;
+  else if(t===1){const below=y+1<fl.h&&!hidSecret(fl,i+fl.w)?fl.t[i+fl.w]:1;
    if(below!==1){let img=TILE.front[h%TILE.front.length];if(dc){}else if(h%17===0){img=TILE.torch;torches.push([px+TS*.5,py+TS*.36,x])}else if(h%23===0)img=TILE.niche;else if(h%29===0)img=TILE.web;X.drawImage(img,px,py,TS,TS);
     if(dc){if(dc.k==='vine')X.drawImage(TILE.vine[dc.v],px,py,TS,TS);else if(dc.k==='crack')X.drawImage(TILE.crackS[dc.v],px,py,TS,TS);else if(dc.glow){X.drawImage(TILE.glyphG[dc.v],px,py,TS,TS);glows.push([px+TS*.5,py+TS*.45,x+y,dc.v])}else X.drawImage(TILE.glyphW[dc.v],px,py,TS,TS)}}
-   else{X.drawImage(TILE.top[h%3],px,py,TS,TS);if(dc&&TILE[dc.k])X.drawImage(TILE[dc.k][dc.v],px,py,TS,TS)}}
+   else{X.drawImage(TILE.top[h%3],px,py,TS,TS);if(dc&&dc.k==='crack')X.drawImage(TILE.crackT[dc.v],px,py,TS,TS);else if(dc&&TILE[dc.k])X.drawImage(TILE[dc.k][dc.v],px,py,TS,TS)}}
   else if(t===3)X.drawImage(TILE.doorOpen,px,py,TS,TS);
   else if(fl._ds.has(i)&&fl.doorsOpen[fl._ds.get(i)])X.drawImage(TILE.doorOpen,px,py,TS,TS);
   else{X.drawImage(h%19===0&&!dc?TILE.floorDecor[(h>>>5)%6]:TILE.floor[(h>>>3)%8],px,py,TS,TS);if(dc)X.drawImage(dc.k==='gF'?TILE.glyphF[dc.v]:TILE.vineF[dc.v],px,py,TS,TS)}}
