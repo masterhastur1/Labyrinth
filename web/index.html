@@ -757,7 +757,7 @@ function aim(p,range){const t=findTarget(p,range);if(t){const d=hyp(t.x-p.x,t.y-
 function shoot(p,kind,f,mul){const sp=kind==='fire'?8:12;run.proj.push({owner:'p',p,kind,x:p.x,y:p.y,vx:f.x*sp,vy:f.y*sp,r:kind==='fire'?.2:.12,dmg:pdmg(p)*(mul||1),life:kind==='fire'?.95:.75})}
 function attack(p){p.lunge=.12;const f=aim(p,p.atk==='melee'?3:p.range+.5);
  if(p.atk==='melee'){p.swing=.16;p.swingDir=Math.atan2(f.y,f.x);p.swingSide=-(p.swingSide||1);
-  for(const e of run.enemies){const dx=e.x-p.x,dy=e.y-p.y,d=hyp(dx,dy);if(d<p.range+e.r&&(d<.5||(dx*f.x+dy*f.y)/d>.3)){hitEnemy(e,pdmg(p),p);knock(e,p.x,p.y,.25)}}}
+  for(const e of run.enemies){const dx=e.x-p.x,dy=e.y-p.y,d=hyp(dx,dy);if(d<p.range+e.r&&(d<.05||(dx*f.x+dy*f.y)/d>-.7071)){hitEnemy(e,pdmg(p),p);knock(e,p.x,p.y,.25)}}}// v69: 270-degree arc in front, nothing directly behind
  else shoot(p,p.atk,f)}
 function explode(x,y,rad,dmg,p,col){fx({kind:'ring',x,y,col:col||'#ff9a3a',t:.35,max:.35,rad});
  const hit=run.enemies.filter(e=>hyp(e.x-x,e.y-y)<rad+e.r);for(const e of hit)hitEnemy(e,dmg,p,null,hit.length>1)}
@@ -1488,6 +1488,20 @@ const mini={c:document.createElement('canvas'),reset(fl){this.c.width=fl.w;this.
 function explore(){const r=run,fl=r.fl,p=r.players[0],px=Math.floor(p.x),py=Math.floor(p.y),R=fl.curse==='dark'&&!hasBoon(p.cls,'sun')?5:7;
  for(let y=py-R;y<=py+R;y++)for(let x=px-R;x<=px+R;x++){if(x<0||y<0||x>=fl.w||y>=fl.h)continue;const i=y*fl.w+x;
   if(!r.explored[i]&&(x-px)**2+(y-py)**2<=R*R&&!(fl.bossDoor&&!fl.bossDoor.open&&inLair(fl.bossDoor,x,y))&&!(fl.smask&&fl.smask[i]&&!fl.secrets[fl.smask[i]-1].found)){r.explored[i]=1;mini.x.fillStyle=fl.t[i]===2?'#c08040':fl.t[i]?'#4a3e32':'#a89a84';mini.x.fillRect(x,y,1,1)}}}
+/* v69 (KRA): blurred sword swipe. A soft crescent that trails the blade across the 270-degree hit arc (SWA = 135 deg each side of the aim),
+   brightest at the blade, fading toward where the swing began, then fading out ~0.09 s after the swing ends. */
+const SWA=2.356;
+function swipeFx(p,cx,cy){const u=Math.min(1,1-p.swing/.16),side=p.swingSide||1,ee=1-(1-u)*(1-u),fade=p.swing<0?Math.max(0,1+p.swing/.09):1;
+ const a0=p.swingDir-side*SWA,a1=p.swingDir+side*(-SWA+2*SWA*ee),span=Math.abs(a1-a0);if(span<.05||fade<=0)return;
+ const ri=TS*.55,ro=TS*(p.range||1.6)*.95,cw=side>0,from=cw?a0:a1;
+ const grad=(c,mx)=>{if(!X.createConicGradient)return `rgba(${c},${mx})`;const g=X.createConicGradient(from,cx,cy),f=Math.min(.999,span/TAU);
+  if(cw){g.addColorStop(0,`rgba(${c},0)`);g.addColorStop(f*.6,`rgba(${c},${mx*.35})`);g.addColorStop(f,`rgba(${c},${mx})`)}
+  else{g.addColorStop(0,`rgba(${c},${mx})`);g.addColorStop(f*.4,`rgba(${c},${mx*.35})`);g.addColorStop(f,`rgba(${c},0)`)}
+  g.addColorStop(Math.min(1,f+.001),`rgba(${c},0)`);return g};
+ X.save();X.globalAlpha=fade;X.filter='blur(2px)';
+ X.beginPath();X.arc(cx,cy,ro,a0,a1,!cw);X.arc(cx,cy,ri,a1,a0,cw);X.closePath();X.fillStyle=grad('215,228,255',.35);X.fill();
+ X.filter='blur(1px)';X.beginPath();X.arc(cx,cy,ro-TS*.08,a0,a1,!cw);X.strokeStyle=grad('255,255,255',.9);X.lineWidth=Math.max(2,TS*.09);X.stroke();
+ X.restore()}
 function circle(x,y,rad,fill,stroke,lw){X.beginPath();X.arc(x,y,Math.max(0,rad),0,TAU);if(fill){X.fillStyle=fill;X.fill()}if(stroke){X.strokeStyle=stroke;X.lineWidth=lw||2;X.stroke()}}
 function flask(x,y,s,col){const SP=SPR[col===SUPPLY.mpot.col?'mpot':'potion'],k=Math.max(2,Math.floor(s*1.6/SP.h));X.imageSmoothingEnabled=false;X.drawImage(SP.frames[0],Math.round(x-SP.w*k/2),Math.round(y-SP.h*k/2),SP.w*k,SP.h*k);return;X.fillStyle='#d8ccb0';X.fillRect(x-s*.18,y-s*.62,s*.36,s*.28);circle(x,y,s*.42,col,'#1a120a',2);X.fillStyle='rgba(255,255,255,.35)';X.fillRect(x-s*.2,y-s*.18,s*.12,s*.12)}
 function revealIcon(x,y,s){const SP=SPR.scroll,k=Math.max(2,Math.floor(s*1.2/SP.w));X.imageSmoothingEnabled=false;X.drawImage(tintOf(SP,'#c890ff',0),Math.round(x-SP.w*k/2),Math.round(y-SP.h*k/2),SP.w*k,SP.h*k);X.drawImage(SP.frames[0],Math.round(x-SP.w*k/2),Math.round(y-SP.h*k/2),SP.w*k,SP.h*k*.5)}
@@ -1662,12 +1676,13 @@ function render(){
   if(e.spawner)circle(sx,sy,TS*(.5+Math.sin(r.time*5)*.06),'rgba(255,50,30,.18)');
   if(e.beam){const L=e.beam.len,[bx,by]=S(e.x+e.beam.dx*L,e.y+e.beam.dy*L),a=1-e.beam.t/.8;X.strokeStyle=`rgba(255,60,60,${.25+.5*a})`;X.lineWidth=1+a*3;X.beginPath();X.moveTo(sx,sy-TS*.4);X.lineTo(bx,by-TS*.4);X.stroke()}
   if(e.chg&&e.chg.wind>0){const[bx,by]=S(e.x+e.chg.dx*6,e.y+e.chg.dy*6);X.strokeStyle='rgba(255,120,30,.5)';X.lineWidth=TS*.6;X.beginPath();X.moveTo(sx,sy);X.lineTo(bx,by);X.stroke()}
-  if(e.swing>0)circle(sx,sy,TS*(.9-e.swing),'rgba(255,40,30,.15)','rgba(255,60,40,.7)',2);
+  if(!isP&&e.swing>0)circle(sx,sy,TS*(.9-e.swing),'rgba(255,40,30,.15)','rgba(255,60,40,.7)',2);// knight wind-up only (v69: no red ring on the hero)
   if(e.boss&&e.charge)circle(sx,sy,TS*1.1,'rgba(255,60,40,.25)');
   if(e.elite||e.minion){const g=e.cond||e.minion?tintOf(SP,'#ff2a2a',fr):SP.gold[fr];for(const[ax,ay]of[[-1,0],[1,0],[0,-1],[0,1]])blit(g,fx0+ax*px1,fy0+ay*px1,sc,flip)}
   blit((e.flash>0?SP.white:SP.frames)[fr],fx0,fy0,sc,flip);
-  if(swg){// weapon swipe: sweeps from one edge of the hit arc to the other around the shoulder, with two fading afterimages
-   const W0=swg.wep,u=Math.min(1,1-e.swing/.16),side=e.swingSide||1,ang=k=>{const v=Math.max(0,u-k*.13),ee=1-(1-v)*(1-v);return e.swingDir+side*(-1.1+2.2*ee)};
+  if(isP&&e.swingDir!=null&&e.swing>-.09)swipeFx(e,fx0,fy0-8*sc);
+  if(swg){// weapon swipe: sweeps from one edge of the 270-degree hit arc to the other around the shoulder, with two fading afterimages
+   const W0=swg.wep,u=Math.min(1,1-e.swing/.16),side=e.swingSide||1,ang=k=>{const v=Math.max(0,u-k*.13),ee=1-(1-v)*(1-v);return e.swingDir+side*(-SWA+2*SWA*ee)};
    const pvx=fx0,pvy=fy0-8*sc;
    for(let k=2;k>=0;k--){const a=ang(k);X.save();X.globalAlpha=k?.28/k:1;X.translate(pvx+Math.cos(a)*3*sc,pvy+Math.sin(a)*3*sc);X.rotate(a+Math.PI/2);
     X.drawImage(W0.c,-W0.ax*sc-sc/2,-W0.ay*sc-sc/2,W0.c.width*sc,W0.c.height*sc);X.restore()}}
