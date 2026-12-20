@@ -2693,15 +2693,21 @@ function pointer(e){const L=layout(),x=e.clientX,y=e.clientY;
 /* ---------- drawing ---------- */
 function bolt(x0,y0,x1,y1,R){let p=[[x0,y0],[x1,y1]];for(let n=0;n<5;n++){const q=[];for(let i=0;i<p.length-1;i++){const[a,b]=p[i],[c,d]=p[i+1],l=hyp(c-a,d-b)||1,o=(R()-.5)*l*.38;q.push(p[i],[(a+c)/2-(d-b)/l*o,(b+d)/2+(c-a)/l*o])}q.push(p[p.length-1]);p=q}return p}
 function strokeBolt(p,w){X.beginPath();X.moveTo(p[0][0],p[0][1]);for(const q of p)X.lineTo(q[0],q[1]);X.strokeStyle='rgba(70,140,255,.35)';X.lineWidth=w*3;X.stroke();X.strokeStyle='rgba(150,200,255,.7)';X.lineWidth=w*1.6;X.stroke();X.strokeStyle='#f2f8ff';X.lineWidth=Math.max(1,w*.6);X.stroke()}
-function drawPortal(ox,oy){const g=st.portalT,e=1-(1-g)*(1-g);if(e<=0)return;const x=ox+PCX*TS,y=oy+(PCY-1.05)*TS,rx=TS*.9*e,ry=TS*1.3*e,t=st.t;
- X.save();X.translate(x,y);
- let gr=X.createRadialGradient(0,0,0,0,0,ry*1.5);gr.addColorStop(0,'rgba(90,150,255,.45)');gr.addColorStop(1,'rgba(90,150,255,0)');X.fillStyle=gr;X.fillRect(-ry*1.5,-ry*1.5,ry*3,ry*3);
- X.beginPath();X.ellipse(0,0,rx,ry,0,0,TAU);X.fillStyle='#0a1a4a';X.fill();
- X.save();X.clip();for(let k=0;k<5;k++){X.beginPath();X.ellipse(0,0,rx*(1-k*.17),ry*(1-k*.17),0,t*(1.4+k*.5)*(k%2?-1:1),t*(1.4+k*.5)*(k%2?-1:1)+Math.PI*1.2);X.strokeStyle=k%2?'rgba(120,180,255,.75)':'rgba(190,225,255,.8)';X.lineWidth=Math.max(1.5,TS*.07);X.stroke()}
- gr=X.createRadialGradient(0,0,0,0,0,rx);gr.addColorStop(0,'rgba(220,240,255,.85)');gr.addColorStop(.5,'rgba(120,170,255,.25)');gr.addColorStop(1,'rgba(40,80,200,0)');X.fillStyle=gr;X.fillRect(-rx,-ry,rx*2,ry*2);X.restore();
- X.beginPath();X.ellipse(0,0,rx,ry,0,0,TAU);X.strokeStyle='#7fb0ff';X.lineWidth=Math.max(2,TS*.08);X.stroke();X.strokeStyle='#e8f2ff';X.lineWidth=1;X.stroke();
- const R=rng(Math.floor(t*10));for(let i=0;i<10;i++){const a=R()*TAU,k=(t*.7+R())%1,r=1.15-k*.9;X.fillStyle=`rgba(200,230,255,${1-k})`;X.fillRect(Math.round(Math.cos(a)*rx*r),Math.round(Math.sin(a)*ry*r),Math.max(2,TS/16*2),Math.max(2,TS/16*2))}
- X.restore()}
+const PCACHE={};
+function portalArt(f,e){const k=f+'_'+e;if(PCACHE[k])return PCACHE[k];// pixel-art portal, 30x42 art px; swirl phase f of NF frames, size step e of 10
+ const c=cv(30,42),x=c.getContext('2d'),rx=14*e/10,ry=20*e/10,ph=f/NF*TAU,P=(px,py,col)=>{x.fillStyle=col;x.fillRect(px,py,1,1)};
+ if(rx<1)return PCACHE[k]=c;
+ for(let py=0;py<42;py++)for(let px=0;px<30;px++){const dx=(px+.5-15)/rx,dy=(py+.5-21)/ry,r=Math.hypot(dx,dy);if(r>1)continue;
+  const a=Math.atan2(dy,dx),v=Math.sin(3*a+r*9-ph);let col;
+  if(r>.88)col=(px+py+f)%3?'#7fb0ff':'#cfe0ff';
+  else if(r<.2)col='#e8f2ff';else if(r<.34)col=v>0?'#cfe0ff':'#9ac0ff';
+  else col=v>.55?'#7fb0ff':v>.15?'#3a6ad8':v>-.4?'#1a3488':'#0a1a4a';
+  P(px,py,col)}
+ return PCACHE[k]=outline(c)}
+function drawPortal(ox,oy){const g=st.portalT,e=1-(1-g)*(1-g);if(e<=0)return;const s=TS/WP,x=ox+PCX*TS,y=oy+(PCY-1.05)*TS,t=st.t;
+ const gr=X.createRadialGradient(x,y,0,x,y,TS*1.9*e);gr.addColorStop(0,'rgba(90,150,255,.35)');gr.addColorStop(1,'rgba(90,150,255,0)');X.fillStyle=gr;X.fillRect(x-TS*2,y-TS*2,TS*4,TS*4);
+ const img=portalArt(Math.floor(t*FPS)%NF,Math.max(1,Math.round(e*10)));X.drawImage(img,Math.round(x-15*s),Math.round(y-21*s),Math.round(30*s),Math.round(42*s));
+ const R=rng(Math.floor(t*10)),q=Math.ceil(s);for(let i=0;i<10;i++){const a=R()*TAU,k=(t*.7+R())%1,r=1.15-k*.9;X.fillStyle=`rgba(200,230,255,${1-k})`;X.fillRect(Math.round(x+Math.cos(a)*14*s*e*r),Math.round(y+Math.sin(a)*20*s*e*r),q,q)}}
 function render(){if(!built)return;const s=TS/WP,f=Math.floor(st.t*FPS)%NF,t=st.t;X.imageSmoothingEnabled=false;
  const vw=W/TS,vh=H/TS,cl=(v,lo,hi)=>lo>hi?(lo+hi)/2:Math.max(lo,Math.min(hi,v)),tx=cl(st.x,vw/2,TW-vw/2),ty=cl(st.y-.6,vh/2+.5,TH-vh/2);
  st.cx+=(tx-st.cx)*.2;st.cy+=(ty-st.cy)*.2;const ox=Math.round(W/2-st.cx*TS),oy=Math.round(H/2-st.cy*TS);st.ox=ox;st.oy=oy;
