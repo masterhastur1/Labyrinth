@@ -2196,7 +2196,7 @@ function smithSprite(up){const c=cv(28,22),x=c.getContext('2d');x.save();x.trans
  x.clearRect(5,12,7,7);x.fillStyle=K;x.fillRect(11,12,1,6);
  const sk='#c08a64',sd='#8a5a3c',P=(px,py,col)=>{x.fillStyle=col;x.fillRect(px,py,1,1)},Bx=(px,py,w,h,col)=>{x.fillStyle=col;x.fillRect(px,py,w,h)};
  if(up){// arm raised, hammer overhead
-  Bx(5,0,10,5,K);Bx(6,1,8,3,'#80868f');Bx(6,1,8,1,'#c8ced6');Bx(6,3,8,1,'#5a5a66');
+  Bx(6,0,8,6,K);Bx(7,1,6,4,'#80868f');Bx(7,1,6,1,'#c8ced6');Bx(7,4,6,1,'#5a5a66');// v77: squarer head
   Bx(8,4,3,5,K);Bx(9,4,1,4,'#5a3a1e');
   for(const[ax,ay]of[[8,7],[8,8],[9,9],[9,10],[10,11]])Bx(ax-1,ay-1,4,3,K);
   for(const[ax,ay]of[[8,7],[8,8],[9,9],[9,10],[10,11]]){Bx(ax,ay,2,1,sk);P(ax+1,ay,sd)}
@@ -2205,7 +2205,7 @@ function smithSprite(up){const c=cv(28,22),x=c.getContext('2d');x.save();x.trans
   for(const[ax,ay]of[[10,12],[9,13],[8,14],[7,15]])Bx(ax-1,ay-1,4,3,K);
   for(const[ax,ay]of[[10,12],[9,13],[8,14],[7,15]]){Bx(ax,ay,2,1,sk);P(ax,ay+1,sd)}
   Bx(2,14,6,3,K);Bx(3,15,5,1,'#5a3a1e');Bx(6,14,3,3,K);Bx(6,15,2,1,sk);
-  Bx(0,11,4,8,K);Bx(1,12,2,6,'#80868f');Bx(1,12,1,6,'#c8ced6')}
+  Bx(0,12,5,6,K);Bx(1,13,3,4,'#80868f');Bx(1,13,1,4,'#c8ced6');Bx(1,16,3,1,'#5a5a66')}
  return c}
 
 /* ---------- campfire ---------- */
