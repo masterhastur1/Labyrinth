@@ -2191,10 +2191,21 @@ const SMITH0=[
 ".....kllkllk....",
 ".....kLLkLLk...."];
 const SMPAL={f:'#c08a64',F:'#8a5a3c',b:'#3a2418',s:'#4a4038',a:'#5a3a22',A:'#7a5232',l:'#2e2a30',L:'#1a1418'};
-function smithSprite(up){const c=cv(24,22),x=c.getContext('2d');x.translate(24,0);x.scale(-1,1);x.drawImage(grid(SMITH0,SMPAL),4,4);
- // hammer in the right hand: raised or striking
- x.fillStyle=K;if(up){x.fillRect(18,0,3,12);x.fillRect(16,0,7,5);x.fillStyle='#5a3a1e';x.fillRect(19,4,1,8);x.fillStyle='#80868f';x.fillRect(17,1,5,3);x.fillStyle='#c8ced6';x.fillRect(17,1,5,1)}
- else{x.fillRect(19,14,5,3);x.fillRect(21,12,3,9);x.fillStyle='#5a3a1e';x.fillRect(19,15,3,1);x.fillStyle='#80868f';x.fillRect(22,13,1,7)}
+function smithSprite(up){const c=cv(28,22),x=c.getContext('2d');x.save();x.translate(28,0);x.scale(-1,1);x.drawImage(grid(SMITH0,SMPAL),4,4);x.restore();
+ // v76: the hammer arm (anvil side, screen left) is drawn per pose so the hammer stays in his hand
+ x.clearRect(5,12,7,7);x.fillStyle=K;x.fillRect(11,12,1,6);
+ const sk='#c08a64',sd='#8a5a3c',P=(px,py,col)=>{x.fillStyle=col;x.fillRect(px,py,1,1)},Bx=(px,py,w,h,col)=>{x.fillStyle=col;x.fillRect(px,py,w,h)};
+ if(up){// arm raised, hammer overhead
+  Bx(5,0,10,5,K);Bx(6,1,8,3,'#80868f');Bx(6,1,8,1,'#c8ced6');Bx(6,3,8,1,'#5a5a66');
+  Bx(8,4,3,5,K);Bx(9,4,1,4,'#5a3a1e');
+  for(const[ax,ay]of[[8,7],[8,8],[9,9],[9,10],[10,11]])Bx(ax-1,ay-1,4,3,K);
+  for(const[ax,ay]of[[8,7],[8,8],[9,9],[9,10],[10,11]]){Bx(ax,ay,2,1,sk);P(ax+1,ay,sd)}
+  Bx(8,6,2,2,sk)}
+ else{// arm swung down, hammer head on the anvil
+  for(const[ax,ay]of[[10,12],[9,13],[8,14],[7,15]])Bx(ax-1,ay-1,4,3,K);
+  for(const[ax,ay]of[[10,12],[9,13],[8,14],[7,15]]){Bx(ax,ay,2,1,sk);P(ax,ay+1,sd)}
+  Bx(2,14,6,3,K);Bx(3,15,5,1,'#5a3a1e');Bx(6,14,3,3,K);Bx(6,15,2,1,sk);
+  Bx(0,11,4,8,K);Bx(1,12,2,6,'#80868f');Bx(1,12,1,6,'#c8ced6')}
  return c}
 
 /* ---------- campfire ---------- */
@@ -2719,7 +2730,7 @@ function render(){if(!built)return;const s=TS/WP,f=Math.floor(st.t*FPS)%NF,t=st.
  D.push({base:st.y,draw:()=>{const SP=SPR[composeHero(save.cls,save.gear[save.cls])],sc=s*1.25,x=ox+st.x*TS,y=oy+st.y*TS;
   X.fillStyle='rgba(0,0,0,.38)';X.beginPath();X.ellipse(x,y-sc,(SP.sw||SP.w)*sc*.3,(SP.sw||SP.w)*sc*.09,0,0,TAU);X.fill();
   const fr=st.moving&&SP.frames.length>1?Math.floor(t*8)%2:0;blit(SP.frames[fr],x,y+(!st.moving&&Math.floor(t*2)%2?Math.round(sc):0),sc,st.fx<0)}});
- D.push({base:27.25,draw:()=>{const u=s*1.25,bx=ox+44.45*TS,by=oy+26.75*TS;X.drawImage(SMITH[Math.sin(t*5)>0?1:0],Math.round(bx-12*u),Math.round(by-22*u),Math.round(24*u),Math.round(22*u))}});
+ D.push({base:27.25,draw:()=>{const u=s*1.25,bx=ox+44.45*TS,by=oy+26.75*TS;X.drawImage(SMITH[Math.sin(t*5)>0?1:0],Math.round(bx-16*u),Math.round(by-22*u),Math.round(28*u),Math.round(22*u))}});
  if(save.camp.portal)D.push({base:PCY+.35,draw:()=>drawPortal(ox,oy)});
  D.sort((a,b)=>a.base-b.base);
  for(const e of D){if(e.draw){e.draw();continue}const x=ox+e.px*s,y=oy+e.py*s,w=e.w*s,h=e.h*s;if(x>W||y>H||x+w<0||y+h<0)continue;X.drawImage(e.get(f),Math.round(x),Math.round(y),Math.round(w),Math.round(h))}
@@ -2728,7 +2739,7 @@ function render(){if(!built)return;const s=TS/WP,f=Math.floor(st.t*FPS)%NF,t=st.
  const smoke=(wx,wy,n,sc)=>{for(let i=0;i<n;i++){const k=((t*.25+i/n)%1),[px,py]=A(wx*WP+Math.sin(k*5+i)*4*k+k*10,wy*WP-k*44*sc);X.fillStyle=`rgba(90,86,96,${.22*(1-k)})`;const r=Math.round((2+k*5)*s);X.fillRect(px-r/2,py-r/2,r,r)}};
  smoke(39.6,20.2,10,1);smoke(FIRE.x,FIRE.y-1.4,8,1.3);
  {const R=rng(99);for(let i=0;i<14;i++){const k=(t*.6+R())%1,[px,py]=A(FIRE.x*WP+(R()-.5)*14+Math.sin(k*9+i)*3,FIRE.y*WP-6-k*46);X.fillStyle=k<.5?'#ffd04a':'#ff6a1a';X.globalAlpha=1-k;X.fillRect(Math.round(px),Math.round(py),Math.ceil(s),Math.ceil(s))}X.globalAlpha=1}
- if(Math.sin(t*5)<=0&&Math.sin(t*5)>-.7){const R=rng(Math.floor(t*5/TAU)+5);for(let i=0;i<8;i++){const a=-Math.PI*(.1+.8*R()),r=4+R()*10,[px,py]=A(43.8*WP+Math.cos(a)*r,26.2*WP+Math.sin(a)*r);X.fillStyle=R()<.5?'#ffe08a':'#ff9a2a';X.fillRect(Math.round(px),Math.round(py),Math.ceil(s),Math.ceil(s))}}
+ if(Math.sin(t*5)<=0&&Math.sin(t*5)>-.7){const R=rng(Math.floor(t*5/TAU)+5);for(let i=0;i<8;i++){const a=-Math.PI*(.1+.8*R()),r=4+R()*10,[px,py]=A(43.35*WP+Math.cos(a)*r,26.4*WP+Math.sin(a)*r);X.fillStyle=R()<.5?'#ffe08a':'#ff9a2a';X.fillRect(Math.round(px),Math.round(py),Math.ceil(s),Math.ceil(s))}}
  // darkness with light holes, then coloured glows
  const Ls=LIGHTS.slice(),lit=save.camp.glyphs;
  STONES.forEach(q=>{if(lit[q.k])Ls.push([q.runeX,q.runeY,.15,1.5+st.flash[q.k],'190,110,255',.22+.3*st.flash[q.k]+(st.rit?.2:0)])});
