@@ -145,7 +145,7 @@ img.pix{-webkit-user-drag:none;user-select:none;pointer-events:none;image-render
 .voice{background:linear-gradient(#1e1a2a,#140e18);border:1px solid #6a5a8a;border-radius:12px;padding:12px 14px;margin-bottom:8px}.voice b{color:#d8c8ff;font-family:Cinzel,serif}.voice p{margin:6px 0 0;font-style:italic;color:#e8e0f8;line-height:1.45}
 .testcamp{width:100%;margin:0 0 8px;padding:6px;font-size:12px;border:1px dashed #6a5a44;background:none;color:var(--quiet)}
 .invhead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
-#inv.land{padding-right:64px}.invx{position:fixed;top:10px;right:10px;z-index:5;width:44px;height:44px;padding:0;min-height:0;display:flex;align-items:center;justify-content:center;background:#1c140e;border:2px solid #6a5a44;border-radius:4px;color:var(--ink)}.invx::before,.invx::after{content:"";position:absolute;width:22px;height:3px;background:currentColor;border-radius:1px}.invx::before{transform:rotate(45deg)}.invx::after{transform:rotate(-45deg)}.invx:active{border-color:var(--gold);color:var(--gold)}
+#inv{padding-top:62px}#inv.land{padding-top:24px;padding-right:64px}.invx{position:fixed;top:10px;right:10px;z-index:5;width:44px;height:44px;padding:0;min-height:0;display:flex;align-items:center;justify-content:center;background:#1c140e;border:2px solid #6a5a44;border-radius:4px;color:var(--ink)}.invx::before,.invx::after{content:"";position:absolute;width:22px;height:3px;background:currentColor;border-radius:1px}.invx::before{transform:rotate(45deg)}.invx::after{transform:rotate(-45deg)}.invx:active{border-color:var(--gold);color:var(--gold)}
 #pause{background:rgba(0,0,0,.72);align-items:center}
 #pause .panel{text-align:center;max-width:320px}
 #pause button{width:100%;margin-top:10px}
@@ -1052,6 +1052,8 @@ C.addEventListener('pointerdown',e=>{if(G.mode==='town'&&!needRotate()){e.preven
  else if(!input.joy&&x<W*.55&&y<L.joyTop)input.joy={id:e.pointerId,ox:x,oy:y,x,y};
  else if(input.atk===null&&y<L.joyTop)input.atk=e.pointerId;
  try{C.setPointerCapture(e.pointerId)}catch(_){}});
+/* A tap on the bag or pause opens a menu on pointerdown; stop that same touch from also clicking whatever button now sits under the finger. */
+C.addEventListener('touchend',e=>{if(G.inv||G.paused)e.preventDefault()},{passive:false});
 C.addEventListener('pointermove',e=>{if(input.joy&&input.joy.id===e.pointerId){input.joy.x=e.clientX;input.joy.y=e.clientY}});
 const up=e=>{if(input.joy&&input.joy.id===e.pointerId)input.joy=null;if(input.atk===e.pointerId)input.atk=null};
 C.addEventListener('pointerup',up);C.addEventListener('pointercancel',up);
@@ -1997,7 +1999,7 @@ function skillsHTML(cls){const pts=skPoints(cls),tree=SKTREES[cls],path=tree[skP
  <div class="skfoot"><button data-skrefund="1" ${!sp||save.gold<cost?'disabled':''}>${skConfirm?'Tap again to confirm':`Refund all points · ${cost?cost.toLocaleString()+' g':'free'}`}</button></div>
  <p class="help">${cost?`Your free refund for this class is used. Each refund now costs ${SK_REFUND.toLocaleString()} gold.`:'Your first refund for this class is free. After that, each one costs 100,000 gold.'} The tree is empty for now. Skills arrive in a later update, and the points you earn until then are kept.</p></div>`}
 let testCampArm=false;// TESTING ONLY: in-run button that exits to camp like an escape, without setting a waypoint. Remove before release.
-function renderInv(){const land=LAND();invEl.classList.toggle('land',land);invEl.innerHTML=`${land?'<button id="invClose" class="invx" aria-label="Close inventory"></button>':''}<div class="panel"><div class="invhead"><div class="tabs inv-tabs" role="tablist"><button role="tab" aria-selected="${invTab==='inv'}" class="${invTab==='inv'?'on':''}" data-itab="inv">Inventory</button><button role="tab" aria-selected="${invTab==='stats'}" class="${invTab==='stats'?'on':''}" data-itab="stats">Stats</button><button role="tab" aria-selected="${invTab==='skills'}" class="${invTab==='skills'?'on':''}" data-itab="skills">Skills</button></div>${land?'':'<button id="invClose">Back to the fight</button>'}</div>
+function renderInv(){const land=LAND();invEl.classList.toggle('land',land);invEl.innerHTML=`<button id="invClose" class="invx" aria-label="Close inventory"></button><div class="panel"><div class="invhead"><div class="tabs inv-tabs" role="tablist"><button role="tab" aria-selected="${invTab==='inv'}" class="${invTab==='inv'?'on':''}" data-itab="inv">Inventory</button><button role="tab" aria-selected="${invTab==='stats'}" class="${invTab==='stats'?'on':''}" data-itab="stats">Stats</button><button role="tab" aria-selected="${invTab==='skills'}" class="${invTab==='skills'?'on':''}" data-itab="skills">Skills</button></div></div>
  <button id="testCamp" class="testcamp">${testCampArm?'Tap again to return to camp':'Testing: return to camp (keeps loot)'}</button>
  ${invTab==='inv'?gearHTML(invCtx):invTab==='skills'?skillsHTML(run.players[0].cls):statsHTML(run.players[0].cls)}</div>`}
 function closeInv(){testCampArm=false;G.inv=false;G.paused=false;sel=null;multi=null;invEl.classList.add('hidden')}
