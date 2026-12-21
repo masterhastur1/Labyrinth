@@ -60,6 +60,7 @@ button:disabled{opacity:.4;cursor:default}
 .hcbox{margin-top:12px;border:1px solid #4a3828;border-radius:12px;background:#1c140e}.hcbox.on{border-color:#e0342a;background:#2a0c0a}.hcrow{display:flex;gap:12px;align-items:center;padding:10px 12px;min-height:44px;cursor:pointer;font-weight:700}.hcrow input{flex:none;width:24px;height:24px;margin:0;accent-color:#c8452a}
 .hcinfo{padding:0 12px 12px}.hcinfo p{margin:0 0 10px;font-size:14px}.hcinfo .hcxp{color:#8fd36a;font-weight:600}.hcinfo button{width:100%;border-color:#e0342a;background:#4a1410;font-weight:700}.hcinfo button:disabled{opacity:1;background:none;color:#ff9a88}
 .tomb{justify-content:flex-start;border:2px solid #6a2a22;background:#1a1412}.tomb img{filter:grayscale(1) brightness(.8)}.tomb small{color:#e08a78}.tomb.none{border:1px dashed #4a3828;background:none;justify-content:center;min-height:140px;color:var(--quiet);border-radius:12px;font-size:13px}
+.athead{margin:16px 0 8px}.athead h3{margin:0}.atrow{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #2a2016}.atrow .n{flex:1}.atrow .n small{display:block;color:var(--quiet);font-size:12px;line-height:1.35}.atrow button{width:44px;height:44px;padding:0;font-size:22px;line-height:1;flex:none}.atv{min-width:34px;text-align:center;font-size:17px}.atv.stg{color:#8fd36a}.atgo{display:flex;gap:8px;margin-top:10px}.atgo button{flex:1}.atgo .pri{background:#6a4a18;border-color:var(--gold)}.ptdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--gold);vertical-align:middle;margin-left:3px}
 .pager{display:flex;justify-content:center;align-items:center;gap:4px;margin-top:12px;color:var(--quiet)}.pager button{min-width:40px;min-height:40px;padding:4px;border-radius:8px;font-size:13px;font-weight:600}.pager button.on{border-color:var(--gold);color:var(--gold);background:#3a2814}
 .formerr{color:#ff7a66;font-size:14px;text-align:center;margin:10px 0 0}.formerr:empty{display:none}
 .cls .lv{color:var(--gold);font-size:13px;font-weight:600}
@@ -195,9 +196,17 @@ const hyp=Math.hypot,TAU=Math.PI*2,rand=a=>a[Math.floor(Math.random()*a.length)]
 
 /* ================= Game data ================= */
 const CLASSES={
- warrior:{name:'Warrior',hp:130,mana:60,mreg:4,spd:3.6,col:'#d9a441',atk:'melee',dmg:14,cd:.36,range:1.6,desc:'Tough. Sweeping axe.',skills:['spin','charge'],ult:'berserk',starter:'sword'},
- archer:{name:'Archer',hp:85,mana:80,mreg:5,spd:4.3,col:'#62c462',atk:'arrow',dmg:8,cd:.24,range:8,desc:'Fast. Rapid arrows.',skills:['volley','roll'],ult:'rain',starter:'bow'},
- mage:{name:'Mage',hp:75,mana:120,mreg:7,spd:3.8,col:'#6fa0ff',atk:'fire',dmg:16,cd:.58,range:7,desc:'Fragile. Exploding fire.',skills:['nova','blink'],ult:'meteor',starter:'wand'}};
+ warrior:{name:'Warrior',attr:{str:14,dex:8,int:5,vit:13},hp:120,mana:60,mreg:4,spd:3.6,col:'#d9a441',atk:'melee',dmg:12.8,cd:.36,range:1.6,desc:'Tough. Sweeping axe.',skills:['spin','charge'],ult:'berserk',starter:'sword'},
+ archer:{name:'Archer',attr:{str:8,dex:15,int:8,vit:9},hp:75,mana:80,mreg:5,spd:4.3,col:'#62c462',atk:'arrow',dmg:6.95,cd:.24,range:8,desc:'Fast. Rapid arrows.',skills:['volley','roll'],ult:'rain',starter:'bow'},
+ mage:{name:'Mage',attr:{str:4,dex:9,int:19,vit:8},hp:65,mana:120,mreg:7,spd:3.8,col:'#6fa0ff',atk:'fire',dmg:14.6,cd:.58,range:7,desc:'Fragile. Exploding fire.',skills:['nova','blink'],ult:'meteor',starter:'wand'}};
+/* Attributes (KRA): class starting values are CLASSES[k].attr, then ATTR_PTS points per level to spend by hand, plus gear rolls.
+   Every point is a small flat bump (ATTR_PER). Class base health and damage above are set 10 points' worth lower than before
+   attributes existed, because an average hero starts with 10 of each. ATTR_DMG says which attributes raise a class's attacks and
+   skills, and by how much per point: strength for melee, strength and half as much dexterity for bows (KRA), intelligence for magic. */
+const ATTRS={str:'Strength',dex:'Dexterity',int:'Intelligence',vit:'Vitality'},ATTR_PTS=3;
+const ATTR_DMG={warrior:{str:.12},archer:{str:.07,dex:.035},mage:{int:.14}},DMG_KIND={warrior:'melee',archer:'bow',mage:'magic'};
+const ATTR_PER={str:{armor:.4},dex:{crit:.0002,atkSpd:.0005,moveSpd:.0003},int:{mana:.5,cdr:.001},vit:{hp:1,block:.0002}};
+const ATTR_CAP={crit:.1,atkSpd:.2,moveSpd:.1,cdr:.2,block:.05};// most that attributes alone can add to each percentage
 const SKILLS={
  spin:{name:'Whirl',cost:20,cd:4,desc:'Spin, hitting everything around you.'},
  charge:{name:'Charge',cost:15,cd:6,desc:'Dash forward through enemies.'},
@@ -318,29 +327,32 @@ const STAT={
  crit:['Critical chance','pct',.01,.02],critDmg:['Critical damage','pct',.05,.12],armor:['Armor','int',2,5],
  lifeSteal:['Life steal','pct',.005,.015],moveSpd:['Move speed','pct',.01,.03],cdr:['Cooldown reduction','pct',.01,.03],
  ultCharge:['Ultimate charge','pct',.03,.07],gf:['Gold find','pct',.03,.08],mf:['Magic find','pct',.02,.06],block:['Block chance','pct',0,0],
+ str:['Strength','int',1,4],dex:['Dexterity','int',1,4],int:['Intelligence','int',1,4],vit:['Vitality','int',1,4],
  // immunity affixes: only on Legendary+ trinkets, only as the first affix (see IMMUNITY below)
  immPoison:['Immunity: Poison','flag',0,0],immBurn:['Immunity: Burning','flag',0,0],immCold:['Immunity: Chilled and Frozen','flag',0,0]};
 // Status effects a trinket can grant immunity to. When a new crowd-control effect is added, decide whether it joins this table.
 const IMMUNITY=['immPoison','immBurn','immCold'],IMMUNE_CHANCE={4:.15,5:.2,6:.25};
 const CAPS={
- main:{dmg:[3,8],dmgPct:[.08,.25],atkSpd:[.05,.12],crit:[.02,.04],critDmg:[.1,.25],lifeSteal:[.01,.03]},
+ main:{str:[2,6],dex:[2,6],int:[2,6],vit:[2,6],dmg:[3,8],dmgPct:[.08,.25],atkSpd:[.05,.12],crit:[.02,.04],critDmg:[.1,.25],lifeSteal:[.01,.03]},
  off:{hp:[10,22],armor:[4,10],mana:[8,20]},
- chest:{hp:[12,30],hpPct:[.08,.25],armor:[5,12]},
+ chest:{str:[2,6],dex:[2,6],int:[2,6],vit:[2,6],hp:[12,30],hpPct:[.08,.25],armor:[5,12]},
  head:{armor:[6,16],cdr:[.03,.07]},legs:{armor:[3,7]},hands:{atkSpd:[.08,.2]},feet:{moveSpd:[.05,.12]},
  ring:{crit:[.02,.05],critDmg:[.12,.3],dmg:[2,5],gf:[.06,.18],mf:[.05,.15]},
- amulet:{crit:[.04,.1],critDmg:[.2,.5],dmg:[2,6],dmgPct:[.05,.15],mana:[8,20],mreg:[.6,1.8],cdr:[.03,.07],lifeSteal:[.01,.025],gf:[.06,.18],mf:[.05,.15]},
+ amulet:{str:[2,6],dex:[2,6],int:[2,6],vit:[2,6],crit:[.04,.1],critDmg:[.2,.5],dmg:[2,6],dmgPct:[.05,.15],mana:[8,20],mreg:[.6,1.8],cdr:[.03,.07],lifeSteal:[.01,.025],gf:[.06,.18],mf:[.05,.15]},
  trinket:{ultCharge:[.06,.15],gf:[.06,.18],mf:[.05,.15]}};
 const statRange=(k,type)=>(CAPS[type]&&CAPS[type][k])||[STAT[k][2],STAT[k][3]];
 const AFFIX_COUNT=[0,2,3,4,5,5,6];// common, magic, rare, epic, legendary, mythic, celestial
-const FLAT=new Set(['hp','mana','dmg','armor']);
+const FLAT=new Set(['hp','mana','dmg','armor','str','dex','int','vit']);
+// affixes that only roll on some item types (KRA): magic find and gold find are for jewelry and trinkets
+const ONLY_ON={gf:['ring','amulet','trinket'],mf:['ring','amulet','trinket']},canRoll=(k,type)=>!ONLY_ON[k]||ONLY_ON[k].includes(type);
 // ---------- name pools ----------
 // Plain names per item type (every rarity). Each type has its own list so names always match the item
 // (Cowl only on face-hiding hoods, Aegis only on heater shields, and so on).
 const BNAME={sword:['Sword','Blade','Longsword','Sabre','Falchion','Broadsword'],axe:['Axe','Hatchet','Hand Axe','Bearded Axe','Cleaver'],dblaxe:['Double Axe','War Axe','Labrys','Great Axe','Battleaxe'],greatsword:['Greatsword','Claymore','Zweihander','Greatblade'],dagger:['Dagger','Dirk','Stiletto','Kris','Shiv'],bow:['Bow','Longbow','Shortbow','Recurve','Warbow'],crossbow:['Crossbow','Arbalest','Repeater','Heavy Crossbow'],wand:['Wand','Rod','Scepter'],staff:['Staff','Stave','Quarterstaff','Warstaff','Crozier'],shield:['Shield','Heater','Heater Shield'],buckler:['Buckler','Targe','Round Shield','Parma','Roundel'],orb:['Orb','Focus','Sphere','Globe'],quiver:['Quiver','Arrow Case','Bolt Pouch'],helm:['Helm','Great Helm','Crusader Helm','Greathelm','Warhelm'],hood:['Hood','Cowl'],archood:['Ranger Hood','Shadow Hood','Stalker Hood','Hunter Hood'],hat:['Pointed Hat','Wizard Hat','Hat'],plate:['Breastplate','Cuirass','Chestplate','Plate'],leather:['Jerkin','Leathers','Hide Vest','Tunic'],chain:['Chainmail','Mail Shirt','Hauberk','Byrnie','Ringmail'],fullplate:['Full Plate','Warplate','Plate Harness','Battle Plate'],robe:['Robe','Vestments','Raiment','Garb'],cloak:['Cloak','Mantle','Cape'],gloves:['Gloves','Gauntlets','Grips','Handwraps'],greaves:['Greaves','Leggings','Tassets','Chausses','Legguards'],boots:['Boots','Sabatons','Treads','Striders'],ring:['Ring','Band','Loop','Signet'],amulet:['Amulet','Pendant','Talisman','Torc','Locket','Medallion'],trinket:['Trinket','Idol','Totem','Charm','Fetish','Relic']};
 // Extra flavour nouns per type, used only by invented names (Mythic and Celestial).
 const FLAV={sword:['Edge','Fang','Brand','Razor'],axe:['Bite','Hewer','Chopper'],dblaxe:['Reaver','Splitter','Headsman'],greatsword:['Executioner','Ender','Sunderer'],dagger:['Needle','Sting','Fang','Kiss'],bow:['Song','Howl','Whisper'],crossbow:['Windlass','Bolter'],wand:['Spindle','Switch'],shield:['Aegis','Bulwark','Bastion','Rampart','Ward'],orb:['Eye'],helm:['Visage'],hood:['Shade'],archood:['Cowl'],plate:['Carapace','Shell'],chain:['Scales'],leather:['Hide','Skin'],fullplate:['Bastion','Carapace'],robe:['Shroud'],cloak:['Pall','Wrap'],gloves:['Grasp'],boots:['Walkers'],ring:['Coil','Seal'],amulet:['Heart','Tear'],trinket:['Token','Bauble','Omen']};
-const PRE={hp:['Sturdy','Hale','Hearty','Robust'],hpPct:['Stalwart','Vigorous','Enduring'],mana:['Arcane','Mystic','Eldritch'],mreg:['Flowing','Tidal','Welling'],dmg:['Sharp','Jagged','Vicious','Cruel'],dmgPct:['Mighty','Savage','Brutal'],atkSpd:['Swift','Quick','Hasty','Nimble'],crit:['Keen','Precise','Deadly'],critDmg:['Rending','Ruthless','Grievous'],armor:['Reinforced','Plated','Bulwark','Hardened'],lifeSteal:['Vampiric','Leeching','Thirsting'],moveSpd:['Fleet','Light','Windborne'],cdr:['Focused','Attuned','Patient'],ultCharge:['Wrathful','Furious','Seething'],gf:['Gilded','Golden','Greedy'],mf:['Lucky','Fortunate','Charmed']};
-const SUF={hp:['the Bear','the Ox','Vitality'],hpPct:['the Mountain','Endurance','the Oak'],mana:['the Magi','Sorcery','the Mind'],mreg:['the Spring','Renewal','the Tide'],dmg:['Slaying','the Wolf','Carnage'],dmgPct:['Might','the Titan','Ruin'],atkSpd:['Haste','the Hawk','Fury'],crit:['Precision','the Viper','the Eagle'],critDmg:['Slaughter','Butchery','the Executioner'],armor:['the Turtle','Warding','the Wall'],lifeSteal:['the Leech','the Bat','Thirst'],moveSpd:['the Fox','the Wind','Speed'],cdr:['Focus','Clarity','the Sage'],ultCharge:['Wrath','Vengeance','the Storm'],gf:['Greed','Plunder','the Miser'],mf:['Fortune','the Magpie','Luck']};
+const PRE={hp:['Sturdy','Hale','Hearty','Robust'],hpPct:['Stalwart','Vigorous','Enduring'],mana:['Arcane','Mystic','Eldritch'],mreg:['Flowing','Tidal','Welling'],dmg:['Sharp','Jagged','Vicious','Cruel'],dmgPct:['Mighty','Savage','Brutal'],atkSpd:['Swift','Quick','Hasty','Nimble'],crit:['Keen','Precise','Deadly'],critDmg:['Rending','Ruthless','Grievous'],armor:['Reinforced','Plated','Bulwark','Hardened'],lifeSteal:['Vampiric','Leeching','Thirsting'],moveSpd:['Fleet','Light','Windborne'],cdr:['Focused','Attuned','Patient'],ultCharge:['Wrathful','Furious','Seething'],gf:['Gilded','Golden','Greedy'],mf:['Lucky','Fortunate','Charmed'],str:['Strong','Burly','Forceful'],dex:['Agile','Deft','Lithe'],int:['Clever','Learned','Erudite'],vit:['Vital','Hardy','Stout']};
+const SUF={hp:['the Bear','the Ox','Health'],hpPct:['the Mountain','Endurance','the Oak'],mana:['the Magi','Sorcery','the Mind'],mreg:['the Spring','Renewal','the Tide'],dmg:['Slaying','the Wolf','Carnage'],dmgPct:['Might','the Titan','Ruin'],atkSpd:['Haste','the Hawk','Fury'],crit:['Precision','the Viper','the Eagle'],critDmg:['Slaughter','Butchery','the Executioner'],armor:['the Turtle','Warding','the Wall'],lifeSteal:['the Leech','the Bat','Thirst'],moveSpd:['the Fox','the Wind','Speed'],cdr:['Focus','Clarity','the Sage'],ultCharge:['Wrath','Vengeance','the Storm'],gf:['Greed','Plunder','the Miser'],mf:['Fortune','the Magpie','Luck'],str:['Strength','the Giant','the Gorilla'],dex:['Dexterity','the Cat','Agility'],int:['Intellect','the Scholar','the Owl'],vit:['Vitality','the Boar','Life']};
 const W1=['Grim','Dread','Ashen','Hollow','Bleak','Storm','Blood','Bone','Rune','Shadow','Doom','Ember','Frost','Iron','Wraith','Grave','Plague','Corpse','Gloom','Hate','Soul','Skull','Night','Rot','Cinder','Viper','Raven','Carrion','Pale','Black','Crimson','Wither','Ghoul','Hex','Sorrow','Chain','Thorn','Mire','Vile','Dusk','Grief','Bane','Ruin','Spite','Venom','Fell','Wyrm','Crypt'];
 const W3=['the Deep','the Abyss','Ruin','the Forgotten King','Endless Night','the Hollow Sun','the Last Torch','the Drowned God','Ten Thousand Graves','the Black Pit','the Pale Court','Ash and Bone','the Crimson Choir','the Sunken Vault','the Weeping Saint','the Iron Crypt','Broken Oaths','the Silent Bell','Seven Plagues','the Burning Throne','the Witch Queen','the Nameless','the Bone Orchard','the Ninth Circle','Lost Kings'];
 const MYTH=['Vorath','Ilmaren','Kharzul','Seraphine','Morgrath','Azhul','Nyx','Thalgor','Belkaris','Oruun','Velkyn','Zarathos','Ysolde','Draemor','Kaelith','Mournhal','Sathrek','Varuun'];
@@ -366,7 +378,7 @@ function rollRarity(q){const w=[60/(1+q*1.5),28/(1+q*.5),9*(1+q*1.5),2.5*(1+q*3)
 function genItem(ilvl,o={}){const bk=o.base||rand(Object.keys(BASES).filter(k=>!BASES[k].quest)),B=BASES[bk];
  const r=o.rar!=null?o.rar:rollRarity((o.q||0)+ilvl*.04),sc=1+.12*(ilvl-1),qmin=[0,0,.2,.4,.7,.85,.95][r],roll=()=>qmin+(1-qmin)*Math.random();
  const imp={};for(const k in B.imp){const[lo,hi]=B.imp[k];imp[k]=rnd(k,(lo+(hi-lo)*roll())*(FLAT.has(k)?sc:1)*[1,1,1,1,1.3,1.55,1.85][r])}
- const pool=Object.keys(STAT).filter(k=>k!=='block'&&!IMMUNITY.includes(k));
+ const pool=Object.keys(STAT).filter(k=>k!=='block'&&!IMMUNITY.includes(k)&&canRoll(k,B.type));
  const aff=[];if(B.type==='trinket'&&IMMUNE_CHANCE[r]&&Math.random()<IMMUNE_CHANCE[r])aff.push([rand(IMMUNITY),1]);
  while(aff.length<AFFIX_COUNT[r]){const k=pool.splice(Math.floor(Math.random()*pool.length),1)[0];const[lo,hi]=statRange(k,B.type);aff.push([k,rnd(k,(lo+(hi-lo)*roll())*(FLAT.has(k)?sc:1))])}
  // Names: Common = plain name; Magic to Legendary = descriptive "Prefix Name of Suffix" from two affixes;
@@ -392,7 +404,7 @@ let hadSave=false;
 try{const s=JSON.parse(localStorage.getItem(SKEY));if(s){hadSave=true;save=Object.assign(save,s);save.up=Object.assign({vit:0,mig:0,spd:0,mag:0,cdr:0,gf:0,mf:0},s.up||{});if((s.upV||0)<2){for(const k in save.up)save.up[k]=0}save.upV=2;save.bag=Object.assign({hpot:0,mpot:0,scroll:0},s.bag||{});if(s.scrolls)save.bag.scroll=Math.min(3,save.bag.scroll+s.scrolls);delete save.scrolls}}catch(e){}
 save.stashCap=Math.max(STASH_BASE,save.stashCap||0);save.opt=Object.assign({autoPick:true,gore:true,landscape:false},save.opt||{});save.test=Object.assign({pathfinder:false,glyphs:false},save.test||{});save.camp=Object.assign({glyphs:[0,0,0,0,0,0,0],portal:false,met:false},save.camp||{});save.graves=save.graves||[];save.graveN=save.graveN||0;/* TESTING toggles: remove before release */save.way=save.way||{};
 for(const k in CLASSES){save.lv[k]=Object.assign({l:1,x:0},save.lv[k]||{});save.gear[k]=save.gear[k]||{}}
-save.sk=save.sk||{};save.skRef=save.skRef||{};save.boons=save.boons||{};save.bag.reveal=save.bag.reveal||0;for(const k in CLASSES)save.boons[k]=save.boons[k]||[];for(const k in CLASSES)save.sk[k]=save.sk[k]||{};
+save.sk=save.sk||{};save.skRef=save.skRef||{};save.boons=save.boons||{};save.attr=save.attr||{};for(const k in CLASSES)save.attr[k]=save.attr[k]||{};save.bag.reveal=save.bag.reveal||0;for(const k in CLASSES)save.boons[k]=save.boons[k]||[];for(const k in CLASSES)save.sk[k]=save.sk[k]||{};
 if(save.v<3){save.v=3;save.stash=save.stash||[];
  const names={sword:'Rusty Sword',bow:'Short Bow',wand:'Gnarled Wand'};
  for(const k in CLASSES){const b=CLASSES[k].starter;if(!save.gear[k].main)save.gear[k].main=genItem(1,{base:b,rar:0,name:names[b]})}
@@ -400,7 +412,7 @@ if(save.v<3){save.v=3;save.stash=save.stash||[];
 /* v84 characters: save.chars=[{id,cls,d:{lv,gear,way,sk,skRef,boons}}]. The active one (save.char) is played through the
    per-class fields (save.lv[cls], save.gear[cls], ...); persist() copies those back into its record. */
 const CHAR_SLOTS=6,slotsFull=()=>save.chars.length>=CHAR_SLOTS;// six character slots (KRA); a save with more keeps them all
-const CHF=['lv','gear','way','sk','skRef','boons'],STARTER={sword:'Rusty Sword',bow:'Short Bow',wand:'Gnarled Wand'};
+const CHF=['lv','gear','way','sk','skRef','boons','attr'],STARTER={sword:'Rusty Sword',bow:'Short Bow',wand:'Gnarled Wand'};
 const activeChar=()=>save.chars.find(c=>c.id===save.char)||null;
 /* Hardcore (KRA): a hero with hc:1 owns everything in POOL (c.pool). While one is active, save.gold, save.stash... are theirs
    and the shared set used by all standard heroes waits in save.shared. Death removes the hero and their pool for good. */
@@ -413,14 +425,14 @@ const SKULL='<svg class="skull" viewBox="0 0 9 9" role="img" aria-label="Hardcor
 const heroName=c=>c&&(c.n||CLASSES[c.cls].name)||'Hero';// plain text: wrap in esc() for HTML. Heroes made before names existed go by their class
 const NAME_MAX=16,cleanName=t=>String(t||'').replace(/\s+/g,' ').trim().slice(0,NAME_MAX).trim();
 function syncChar(){const c=activeChar();if(c){c.cls=save.cls;c.d={};for(const f of CHF)c.d[f]=save[f][save.cls];if(c.hc)c.pool=takePool()}}
-function loadChar(c){usePool(c);c.at=Date.now();save.char=c.id;save.cls=c.cls;const D={lv:{l:1,x:0},gear:{},way:0,sk:{},skRef:0,boons:[]};for(const f of CHF)save[f][c.cls]=c.d[f]==null?D[f]:c.d[f]}
+function loadChar(c){usePool(c);c.at=Date.now();save.char=c.id;save.cls=c.cls;const D={lv:{l:1,x:0},gear:{},way:0,sk:{},skRef:0,boons:[],attr:{}};for(const f of CHF)save[f][c.cls]=c.d[f]==null?D[f]:c.d[f]}
 function readRun(){try{const c=JSON.parse(localStorage.getItem(RKEY));return c&&CLASSES[c.cls]&&c.depth>0?c:null}catch(e){return null}}
 function selectChar(id){const c=save.chars.find(q=>q.id===id),o=activeChar();if(!c||c===o)return;syncChar();loadChar(c);persist()}
 function createChar(cls,name,hc){if(slotsFull())return false;const b=CLASSES[cls].starter,c={id:save.charN++,cls,d:{lv:{l:1,x:0},gear:{main:genItem(1,{base:b,rar:0,name:STARTER[b]})},way:0,sk:{},skRef:0,boons:[]}};if(name)c.n=name;
  if(hc){c.hc=1;c.pool={gold:0,stash:[],stashCap:STASH_BASE,up:{vit:0,mig:0,spd:0,mag:0,cdr:0,gf:0,mf:0},bag:{hpot:1,mpot:0,scroll:0,reveal:0},shop:[],camp:{glyphs:[0,0,0,0,0,0,0],portal:false,met:!!save.camp.met}}}
  save.chars.push(c);selectChar(c.id);if(hc){restockShop();persist()}return true}
 // Take a hero out of their slot (hardcore death or Delete). A hardcore hero's own stash, gold and upgrades go with them; the last played survivor becomes active.
-function dropChar(c){save.chars=save.chars.filter(q=>q!==c);if(save.char!==c.id)return;for(const f of CHF)delete save[f][c.cls];save.lv[c.cls]={l:1,x:0};save.gear[c.cls]={};save.sk[c.cls]={};save.boons[c.cls]=[];
+function dropChar(c){save.chars=save.chars.filter(q=>q!==c);if(save.char!==c.id)return;for(const f of CHF)delete save[f][c.cls];save.lv[c.cls]={l:1,x:0};save.gear[c.cls]={};save.sk[c.cls]={};save.boons[c.cls]=[];save.attr[c.cls]={};
  const nx=save.chars.slice().sort((a,b)=>(b.at||0)-(a.at||0))[0];if(nx)loadChar(nx);else{usePool(null);save.char=0}}
 function loseHero(){const c=activeChar();if(!c||!c.hc)return;if(c.n)save.fallen=(save.fallen||[]).concat(c.n.toLowerCase());dropChar(c)}
 const RKEY='descent_run_v1';
@@ -432,10 +444,15 @@ persist();
 function restockShop(){const lv=save.lv[save.cls]?save.lv[save.cls].l:1,il=Math.max(1,lv);
  save.shop=[genItem(il,{base:CLASSES[save.cls].starter,rar:0})].concat(Array.from({length:6},()=>genItem(il,{rar:Math.random()<.3?1:0}))).map(it=>({it,price:itemValue(it)*3}))}
 const HC_XP=1.2,HC_MF=.2;// hardcore reward (KRA): 20% more experience and +20% magic find
+// attribute points: spent ones live in save.attr[cls]; unspent = ATTR_PTS per level gained minus spent, so older heroes get theirs too
+const atSpent=k=>Object.values(save.attr[k]||{}).reduce((a,b)=>a+b,0),atPoints=k=>Math.max(0,ATTR_PTS*(save.lv[k].l-1)-atSpent(k));
+// what v points of attribute a give class k, by stat key
+function attrGives(k,a,v){const o={},d=ATTR_DMG[k][a];if(d)o.dmg=d*v;for(const s in ATTR_PER[a])o[s]=Math.min(ATTR_CAP[s]||Infinity,ATTR_PER[a][s]*v);return o}
 function heroStats(k){const c=CLASSES[k],L=save.lv[k].l,u=save.up,g=save.gear[k];
  const s={};for(const key in STAT)s[key]=0;
  for(const sl in g){const it=g[sl];if(!it)continue;for(const a in it.imp)s[a]+=it.imp[a];for(const[a,v]of it.aff)s[a]+=v}
- const o={maxhp:Math.round((c.hp*(1+.06*(L-1))+s.hp)*(1+UP_PER.vit*u.vit)*(1+s.hpPct)),
+ const attr={};for(const a in ATTRS){attr[a]=c.attr[a]+((save.attr[k]||{})[a]||0)+s[a];const gv=attrGives(k,a,attr[a]);for(const q in gv)s[q]+=gv[q]}
+ const o={attr,maxhp:Math.round((c.hp*(1+.06*(L-1))+s.hp)*(1+UP_PER.vit*u.vit)*(1+s.hpPct)),
   dmg:(c.dmg*(1+.05*(L-1))+s.dmg)*(1+UP_PER.mig*u.mig)*(1+s.dmgPct),
   mana:Math.round(c.mana+4*(L-1)+s.mana),mreg:c.mreg*(1+.03*(L-1))+s.mreg,
   spd:c.spd*(1+UP_PER.spd*u.spd)*(1+Math.min(.4,s.moveSpd)),atkSpd:Math.max(-.5,s.atkSpd),crit:Math.min(.6,.05+s.crit),critMult:1.5+s.critDmg,
@@ -810,7 +827,7 @@ function endRun(kind){const r=run,p=r.players[0];if(r.ended)return;r.ended=true;
 
 function gainXP(amt){if(isHC())amt*=HC_XP;for(const p of run.players){if(!p.alive)continue;const s=save.lv[p.cls];s.x+=amt;
  while(s.x>=xpNeed(s.l)){s.x-=xpNeed(s.l);s.l++;applyStats(p);p.hp=p.maxhp;p.mana=p.maxmana;
-  toast(`Level ${s.l}! +1 skill point`,'#8fd36a');fx({kind:'ring',x:p.x,y:p.y,col:'#8fd36a',t:.8,max:.8,rad:2});persist()}}}
+  toast(`Level ${s.l}! +1 skill point, +${ATTR_PTS} attribute points`,'#8fd36a');fx({kind:'ring',x:p.x,y:p.y,col:'#8fd36a',t:.8,max:.8,rad:2});persist()}}}
 
 function heal(p,amt){if(p.burn)amt*=.5;p.hp=Math.min(p.maxhp,p.hp+amt);return amt}// burning halves all healing
 function killPlayer(p){if(p.alive&&hasBoon(p.cls,'phoenix')){phoenixRise(p);return}p.hp=0;p.alive=false;p.poison=[];p.burn=null;p.chill=[];p.frozen=0;fx({kind:'corpse',key:p.sprK||p.cls,x:p.x,y:p.y,r:p.r*.95,flip:(p.fx||1)<0,t:1.6,max:1.6});fx({kind:'ring',x:p.x,y:p.y,col:'#ff4030',t:.8,max:.8});if(run.players.every(q=>!q.alive)){run.over=1.8;checkpoint()}}
@@ -1961,6 +1978,23 @@ function itemCard(it,note,vs){const B=BASES[it.b];
 function statRows(st){const pc=v=>Math.round(v*100)+'%';
  return[['Health',st.maxhp],['Mana',st.mana],['Damage',Math.round(st.dmg)],['Armor',`${Math.round(st.armor)} (${pc(st.dr!=null?st.dr:armorDR(st.armor))})`],['Crit chance',pc(st.crit)],['Crit damage',pc(st.critMult)],['Attack speed',(st.atkSpd>=0?'+':'')+pc(st.atkSpd)],['Move speed',st.spd.toFixed(1)],['Block',pc(st.block)],['Life steal',pc(st.lifeSteal)],['Cooldowns',(st.cdr?'−':'')+pc(st.cdr)],['Magic find','+'+pc(st.mf)]].concat(st.immPoison||st.immBurn||st.immCold?[['Immune to',[st.immPoison&&'Poison',st.immBurn&&'Burning',st.immCold&&'Cold'].filter(Boolean).join(', ')]]:[])
   .map(([a,b])=>`<span>${a}<b>${b}</b></span>`).join('')}
+/* Attribute panel: + and - only stage points (atPend); nothing is spent until Confirm, because spent points stay spent. */
+let atPend={},atFor=null;const atStaged=()=>Object.values(atPend).reduce((a,b)=>a+b,0);
+const fmtGives=o=>Object.entries(o).map(([s,v])=>s==='dmg'||s==='armor'?`+${v.toFixed(1)} ${s==='dmg'?'§':'armor'}`:STAT[s][1]==='pct'?`+${(v*100).toFixed(1)}% ${STAT[s][0].toLowerCase()}`:`+${Math.round(v)} ${STAT[s][0].toLowerCase()}`).join(', ');
+const givesText=(k,a,v)=>fmtGives(attrGives(k,a,v)).replace('§',DMG_KIND[k]+' damage');
+function attrHTML(cls){if(atFor!==save.char){atFor=save.char;atPend={}}
+ const cur=heroStats(cls).attr,left=atPoints(cls)-atStaged();
+ return`<div class="skhead athead"><h3>Attributes</h3><div class="skpts"><b>${left}</b><small>point${left===1?'':'s'} to spend</small></div></div>
+ <div class="atlist">${Object.entries(ATTRS).map(([a,n])=>{const q=atPend[a]||0,v=cur[a]+q;return`<div class="atrow"><div class="n"><b>${n}</b><small>${givesText(cls,a,v)}</small></div><button data-atm="${a}" aria-label="Take back a point of ${n}" ${q?'':'disabled'}>−</button><b class="atv${q?' stg':''}">${v}</b><button data-atp="${a}" aria-label="Add a point of ${n}" ${left>0?'':'disabled'}>+</button></div>`}).join('')}</div>
+ ${atStaged()?`<div class="row atgo"><button data-atno="1">Undo</button><button class="pri" data-atok="1">Confirm ${atStaged()} point${atStaged()===1?'':'s'}</button></div>`:''}
+ <p class="help" style="margin-top:6px">${ATTR_PTS} points per level. Confirmed points are permanent.</p>`}
+function attrClick(t,cls){const d=t.dataset;
+ if(d.atp){if(atPoints(cls)>atStaged())atPend[d.atp]=(atPend[d.atp]||0)+1;return true}
+ if(d.atm){if(atPend[d.atm])atPend[d.atm]--;return true}
+ if(d.atno){atPend={};return true}
+ if(d.atok){if(atStaged()<=atPoints(cls)){const s=save.attr[cls];for(const a in atPend)if(atPend[a])s[a]=(s[a]||0)+atPend[a]}atPend={};persist();if(run&&G.mode==='play'&&run.players[0])applyStats(run.players[0]);return true}
+ return false}
+const attrSpans=o=>Object.entries(ATTRS).map(([a,n])=>`<span>${n}<b>${o[a]}</b></span>`).join('');
 function selItem(ctx){if(!sel)return null;return sel.from==='g'||sel.from==='slot'?save.gear[save.cls][sel.key]:ctx.list[sel.key]}
 function gearHTML(ctx,only,dollOnly){const cls=save.cls,g=save.gear[cls],st=heroStats(cls),si=selItem(ctx);ctx.dollOnly=!!dollOnly;if(!si&&!(sel&&sel.from==='slot'))sel=null;
  const slot=s=>{const it=g[s],ok=si&&sel.from!=='slot'&&(sel.from==='l'?fits(si,s):(s!==sel.key&&slotsFor(si).includes(s))),pk=sel&&(sel.from==='g'||sel.from==='slot')&&sel.key===s,nfit=dollOnly?ctx.list.filter(x=>fits(x,s)).length:0,big=['main','off','chest','legs'].includes(s);
@@ -2084,7 +2118,8 @@ let invTab='inv';
 function statsHTML(cls){const st=heroStats(cls),L=save.lv[cls];
  return`<div class="inv statsview"><div class="herohead hbig"><img class="pix heroprev" draggable="false" src="${heroURL(cls)}" alt="${CLASSES[cls].name} in current gear">
  <div><b class="sname">${CLASSES[cls].name}</b><div class="help" style="margin:2px 0 6px">Level ${L.l} · ${Math.floor(L.x)} / ${xpNeed(L.l)} XP</div><div class="xpb wide"><i style="width:${Math.round(100*L.x/xpNeed(L.l))}%"></i></div></div></div>
- <h3>Attributes</h3><div class="statgrid">${statRows(st)}</div>
+ ${attrHTML(cls)}
+ <h3>Stats</h3><div class="statgrid">${statRows(st)}</div>
  ${boonsHTML(cls)}
  <h3>Skills</h3><div class="kit">${CLASSES[cls].skills.map(k=>`<div><b>${SKILLS[k].name}</b>${SKILLS[k].desc} ${SKILLS[k].cost} mana.</div>`).join('')}<div class="u"><b>${ULTS[CLASSES[cls].ult].name}</b>${ULTS[CLASSES[cls].ult].desc}</div></div></div>`}
 /* ----- Skills (Diablo II style): each class has its own tree of 3 paths. Each path runs downward through 6 tiers,
@@ -2109,11 +2144,11 @@ function skillsHTML(cls){const pts=skPoints(cls),tree=SKTREES[cls],path=tree[skP
  <div class="skfoot"><button data-skrefund="1" ${!sp||save.gold<cost?'disabled':''}>${skConfirm?'Tap again to confirm':`Refund all points · ${cost?cost.toLocaleString()+' g':'free'}`}</button></div>
  <p class="help">${cost?`Your free refund for this class is used. Each refund now costs ${SK_REFUND.toLocaleString()} gold.`:'Your first refund for this class is free. After that, each one costs 100,000 gold.'} The tree is empty for now. Skills arrive in a later update, and the points you earn until then are kept.</p></div>`}
 let testCampArm=false;// TESTING ONLY: in-run button that exits to camp like an escape, without setting a waypoint. Remove before release.
-function renderInv(){const land=LAND();invEl.classList.toggle('land',land);invEl.innerHTML=`<button id="invClose" class="invx" aria-label="Close inventory"></button><div class="panel"><div class="invhead"><div class="tabs inv-tabs" role="tablist"><button role="tab" aria-selected="${invTab==='inv'}" class="${invTab==='inv'?'on':''}" data-itab="inv">Inventory</button><button role="tab" aria-selected="${invTab==='stats'}" class="${invTab==='stats'?'on':''}" data-itab="stats">Stats</button><button role="tab" aria-selected="${invTab==='skills'}" class="${invTab==='skills'?'on':''}" data-itab="skills">Skills</button></div></div>
+function renderInv(){const land=LAND();invEl.classList.toggle('land',land);invEl.innerHTML=`<button id="invClose" class="invx" aria-label="Close inventory"></button><div class="panel"><div class="invhead"><div class="tabs inv-tabs" role="tablist"><button role="tab" aria-selected="${invTab==='inv'}" class="${invTab==='inv'?'on':''}" data-itab="inv">Inventory</button><button role="tab" aria-selected="${invTab==='stats'}" class="${invTab==='stats'?'on':''}" data-itab="stats">Stats${atPoints(run.players[0].cls)?` <i class="ptdot" aria-label="attribute points to spend"></i>`:''}</button><button role="tab" aria-selected="${invTab==='skills'}" class="${invTab==='skills'?'on':''}" data-itab="skills">Skills</button></div></div>
  <button id="testCamp" class="testcamp">${testCampArm?'Tap again to return to camp':'Testing: return to camp (keeps loot)'}</button>
  ${invTab==='inv'?gearHTML(invCtx):invTab==='skills'?skillsHTML(run.players[0].cls):statsHTML(run.players[0].cls)}</div>`}
-function closeInv(){testCampArm=false;G.inv=false;G.paused=false;sel=null;multi=null;invEl.classList.add('hidden')}
-invEl.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;if(t.id==='testCamp'){if(testCampArm){testCampArm=false;endRun('test')}else{testCampArm=true;renderInv()}return}testCampArm=false;if(skClick(t,run.players[0].cls)){renderInv();return}if(t.id==='invClose'){closeInv();return}if(t.dataset.itab){invTab=t.dataset.itab;sel=null;multi=null;renderInv();return}handleGearClick(e,t,invCtx)});
+function closeInv(){testCampArm=false;atPend={};G.inv=false;G.paused=false;sel=null;multi=null;invEl.classList.add('hidden')}
+invEl.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;if(t.id==='testCamp'){if(testCampArm){testCampArm=false;endRun('test')}else{testCampArm=true;renderInv()}return}testCampArm=false;if(skClick(t,run.players[0].cls)||attrClick(t,run.players[0].cls)){const y=invEl.scrollTop;renderInv();invEl.scrollTop=y;return}if(t.id==='invClose'){closeInv();return}if(t.dataset.itab){invTab=t.dataset.itab;sel=null;multi=null;renderInv();return}handleGearClick(e,t,invCtx)});
 
 /* ================= Camp (HTML) ================= */
 const campEl=document.getElementById('camp');let testFloor=1,newCls=null,campTab='hero',campMsg='',campCls='',confirmJunk=null;
@@ -2128,7 +2163,7 @@ function cryptHTML(){const N=crypt.length,pages=Math.max(1,Math.ceil(N/CRYPT_PAG
  let pg='',last=0;for(let p=1;p<=pages;p++){const near=Math.max(3,Math.min(pages-2,cryptPg));if(p!==1&&p!==pages&&Math.abs(p-near)>1)continue;if(p-last>1)pg+='<span aria-hidden="true">…</span>';last=p;pg+=`<button data-cpage="${p}" class="${p===cryptPg?'on':''}" aria-label="Page ${p}"${p===cryptPg?' aria-current="page"':''}>${p}</button>`}
  return`<h3>${N} fallen hero${N===1?'':'es'}</h3><div class="classes">${cells.join('')}</div>${pages>1?`<div class="pager">${pg}</div>`:''}<p class="help" style="text-align:center">${N?'Tap a hero to see their stats.':'Hardcore heroes who die are remembered here.'}</p>`}
 const cap1=t=>(t=t.replace(/^was /,''))[0].toUpperCase()+t.slice(1),tombURL=h=>heroURL(h.cls,h.look||{main:{b:CLASSES[h.cls].starter,r:0}});
-function showTomb(h){const C=CLASSES[h.cls];sheetEl.innerHTML=`<div class="backdrop" data-close="1"></div><div class="sheet"><h2>${esc(h.n||C.name)}</h2><p class="help" style="margin-top:4px">Level ${h.lv} ${C.name}. ${esc(cap1(fate(h.by,h.floor)))}, ${new Date(h.t).toLocaleDateString()}.</p>${h.st?`<div class="statgrid">${statRows(h.st)}</div>`:'<p class="help">Their stats were not recorded.</p>'}<div class="row"><button data-close="1">Close</button></div></div>`;sheetEl.classList.remove('hidden')}
+function showTomb(h){const C=CLASSES[h.cls];sheetEl.innerHTML=`<div class="backdrop" data-close="1"></div><div class="sheet"><h2>${esc(h.n||C.name)}</h2><p class="help" style="margin-top:4px">Level ${h.lv} ${C.name}. ${esc(cap1(fate(h.by,h.floor)))}, ${new Date(h.t).toLocaleDateString()}.</p>${h.st?`<div class="statgrid">${h.st.attr?attrSpans(h.st.attr):''}${statRows(h.st)}</div>`:'<p class="help">Their stats were not recorded.</p>'}<div class="row"><button data-close="1">Close</button></div></div>`;sheetEl.classList.remove('hidden')}
 function showCamp(summary,cls){if(summary!==undefined){campMsg=summary;campCls=cls||''}campEl.classList.remove('hidden');newCls=null;syncChar();
  if(!activeChar()){campEl.innerHTML=`<div class="panel"><h1>DESCENT</h1>${heroTabs()}${heroTab==='crypt'?cryptHTML():`<h3>Choose your hero · 0 of ${CHAR_SLOTS} slots</h3><div class="classes">${EMPTY_SLOT.repeat(CHAR_SLOTS)}</div>`}<button id="tomenu" style="width:100%;margin-top:14px">Main menu</button></div>`;return}// no living heroes
  const sel=CLASSES[save.cls],tabs=[['hero','Hero'],['gear','Gear'],['skills','Skills'],['stash','Stash'],['vendor','Vendor'],['upgrades','Upgrades']];
@@ -2141,6 +2176,7 @@ function showCamp(summary,cls){if(summary!==undefined){campMsg=summary;campCls=c
   <div class="classes">${save.chars.map(ch=>{const k=ch.cls,d=ch.d,L=d.lv,n=Object.keys(d.gear).length,on=ch.id===save.char;return`<button class="cls ${on?'sel':''}${ch.hc?' hc':''}" data-char="${ch.id}"><img class="pix clsprev" src="${heroURL(k,d.gear)}" alt=""><b>${esc(heroName(ch))}${ch.hc?SKULL:''}</b><span class="lv">Level ${L.l}${ch.n?` ${CLASSES[k].name}`:''}</span><span class="xpb"><i style="width:${Math.round(100*L.x/xpNeed(L.l))}%"></i></span><small>${n} item${n===1?'':'s'} worn${d.way>1?` · waypoint ${d.way}`:''}</small></button>`}).join('')}${EMPTY_SLOT.repeat(Math.max(0,CHAR_SLOTS-save.chars.length))}</div>
   <button id="delChar" style="width:100%;margin-top:8px;color:#e08a78;border-color:#5a2a20">Delete ${esc(heroName(activeChar()))}, level ${save.lv[save.cls].l}</button>
   <div class="kit">${sel.skills.map(k=>`<div><b>${SKILLS[k].name}</b>${SKILLS[k].desc} ${SKILLS[k].cost} mana.</div>`).join('')}<div class="u"><b>${ULTS[sel.ult].name}</b>${ULTS[sel.ult].desc}</div></div>
+  ${attrHTML(save.cls)}
   <h3>${sel.name} stats</h3><div class="herohead"><img class="pix heroprev" draggable="false" src="${heroURL(save.cls)}" alt="${sel.name} in current gear"><div class="statgrid" style="flex:1">${statRows(heroStats(save.cls))}</div></div>
   ${(save.boons[save.cls]||[]).length?boonsHTML(save.cls):''}
   <div class="help">${isHC()?'<b>Hardcore hero.</b> Death is permanent: this hero is gone, with their levels, gear, stash, gold and upgrades. Their stash, gold, supplies and upgrades are not shared with your other heroes. They earn 20% more experience and have +20% magic find.':'<b>When you die.</b> Dying loses everything you carried: gold found, looted items, your equipped gear and supplies. Only the stash, banked gold and class levels are safe.'} Escape with a scroll (channelled; moving or getting hit interrupts it) or a portal. Bosses seal the stairs every 5 to 10 floors and drop a boss chest. Deeper floors have rarer exits, less healing and better loot. Cursed floors are harder and pay more.</div>`}
@@ -2222,6 +2258,7 @@ const resetNew=()=>{newName='';newHC=newHCok=false};
 function showNew(cls){newCls=cls;const c=CLASSES[cls];campEl.classList.remove('hidden');campEl.innerHTML=`<div class="panel"><h1 style="font-size:32px">New Game</h1><div class="sub">Choose a class for your new hero</div>
  <div class="classes" style="margin-top:14px">${Object.entries(CLASSES).map(([k,q])=>`<button class="cls ${k===cls?'sel':''}" data-newcls="${k}" aria-pressed="${k===cls}"><img class="pix clsprev" src="${heroURL(k,{main:{b:q.starter,r:0}})}" alt=""><b>${q.name}</b><small>${q.desc}</small></button>`).join('')}</div>
  <div class="kit">${c.skills.map(k=>`<div><b>${SKILLS[k].name}</b>${SKILLS[k].desc} ${SKILLS[k].cost} mana.</div>`).join('')}<div class="u"><b>${ULTS[c.ult].name}</b>${ULTS[c.ult].desc}</div></div>
+ <h3>Starting attributes</h3><div class="statgrid">${attrSpans(c.attr)}</div>
  <h3><label for="newName">Name</label></h3><input id="newName" class="namefld" type="text" maxlength="${NAME_MAX}" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="Name your hero" value="${esc(newName)}">
  <div id="hcBox">${hcBoxHTML()}</div>
  <p id="newErr" class="formerr" role="alert"></p>
@@ -2241,7 +2278,7 @@ campEl.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)ret
  if(t.id==='newGo'){const n=cleanName(newName),err=!n?'Give your hero a name first.':(save.fallen||[]).includes(n.toLowerCase())?`${n} died a hardcore death. Choose a new name.`:newHC&&!newHCok?'Confirm hardcore first, or untick the box.':'';
   if(err){document.getElementById('newErr').textContent=err;return}
   if(!createChar(newCls,n,newHC)){showFull();return}newCls=null;resetNew();campTab='hero';intoCamp();return}
- if((t.id==='tocamp'||t.id==='gotest')&&save.opt.landscape)tryLandscape();if(skClick(t,save.cls)){showCamp();return}
+ if((t.id==='tocamp'||t.id==='gotest')&&save.opt.landscape)tryLandscape();if(skClick(t,save.cls)||attrClick(t,save.cls)){const y=campEl.scrollTop;showCamp();campEl.scrollTop=y;return}
  if(t.id==='setBtn'){setTab='gen';showSettings();return}
  if(t.id==='testBtn'){showTesting();return}
  if(t.dataset.tab){campTab=t.dataset.tab;heroTab='live';sel=null;multi=null;mConfirm=false;confirmJunk=null;showCamp();return}
