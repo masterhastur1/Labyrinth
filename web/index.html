@@ -160,7 +160,7 @@ img.pix{-webkit-user-drag:none;user-select:none;pointer-events:none;image-render
 #pause .panel{text-align:center;max-width:320px}
 #pause button{width:100%;margin-top:10px}
 </style>
-<div id="camp" class="ov"></div>
+<div id="camp" class="ov hidden"></div>
 <div id="inv" class="ov hidden"></div>
 <div id="sheet" class="sheetwrap hidden"></div>
 <div id="peek" class="hidden"></div>
@@ -1072,7 +1072,7 @@ C.addEventListener('pointerdown',e=>{if(G.mode==='town'&&!needRotate()){e.preven
  else if(input.atk===null&&y<L.joyTop)input.atk=e.pointerId;
  try{C.setPointerCapture(e.pointerId)}catch(_){}});
 /* A tap on the bag or pause opens a menu on pointerdown; stop that same touch from also clicking whatever button now sits under the finger. */
-C.addEventListener('touchend',e=>{if(G.inv||G.paused)e.preventDefault()},{passive:false});
+C.addEventListener('touchend',e=>{if(G.inv||G.paused||G.mode==='title'||G.mode==='camp')e.preventDefault()},{passive:false});
 C.addEventListener('pointermove',e=>{if(input.joy&&input.joy.id===e.pointerId){input.joy.x=e.clientX;input.joy.y=e.clientY}});
 const up=e=>{if(input.joy&&input.joy.id===e.pointerId)input.joy=null;if(input.atk===e.pointerId)input.atk=null};
 C.addEventListener('pointerup',up);C.addEventListener('pointercancel',up);
@@ -1616,6 +1616,7 @@ function blit(img,x,y,sc,flip,rot){const w=img.width*sc,h=img.height*sc;X.save()
 function render(){
  X.fillStyle='#050403';X.fillRect(0,0,W,H);
  if(input.peek&&(G.mode!=='play'||!run||G.paused))hidePeek();
+ if(G.mode==='title'){TITLESCR.render();return}
  if(G.mode==='town'){TOWN.render();return}
  if(G.mode!=='play'||!run)return;
  const r=run,fl=r.fl,p=r.players[0],px1=TS/16;explore();X.imageSmoothingEnabled=false;
@@ -2826,18 +2827,94 @@ function hud(){const L=layout(),cls=save.cls,lv=save.lv[cls],c=CLASSES[cls],w=sa
  // context button: no attacking in camp, it uses whatever is near
  const b=L.atk,q=st.cur;circle(b.x,b.y,b.r,q?'rgba(90,70,140,.55)':'rgba(0,0,0,.3)',q?'rgba(255,230,190,.6)':'rgba(255,230,190,.2)',2);
  X.font='800 13px Cinzel,serif';X.fillStyle=q?'#fff':'rgba(255,255,255,.3)';X.fillText(q?q.label:'·',b.x,b.y+5)}
-return{enter,step,render,pointer,click,testGlyphs,pageIcon,use:()=>{if(st.cur)use(st.cur)},_st:st,_S:STONES};
+return{enter,step,render,pointer,click,flame,testGlyphs,pageIcon,use:()=>{if(st.cur)use(st.cur)},_st:st,_S:STONES};
 })();
+
+/* ================= Title screen (v83) =================
+   Shown once when the app opens: black screen, DESCENT fades in (white), then a much smaller INTO THE, then LABYRINTH
+   (gray cracked stone laid in courses like the dungeon walls) while two braziers catch fire. Holds TITLE_HOLD seconds
+   once everything is showing, fades out, then the character select opens (or the saved run resumes).
+   Drawn at art resolution on a small canvas and scaled up, so every pixel matches the game's pixel art. */
+const TITLE_HOLD=4;
+const TITLESCR=(()=>{
+// word shapes: [width in pixels, one hex number per row, leftmost pixel = top bit]
+const WORDS={des:[147,'fffc00001c01ff8007fe0000e08007f8e000e 7e3f00fffc07ef801fdf87ffe0c007f0ffffe 7e0fc0fc0c0f81807e0387e060e003f0c1f06 7e07e0fc040f0080fc0187e020f003f081f02 7e03f0fc001f0000f80087e000f803f081f02 7e03f0fc001f8001f80087e000fc03f001f00 7e03f8fc001fc001f80007e000fe03f001f00 7e01f8fc001ff003f00007e000ff83f001f00 7e01f8fc080ffe03f00007e040ffc3f001f00 7e01f8fc180fff83f00007e0c0fde3f001f00 7e01f8fff807ffc3f00007ffc0fcf3f001f00 7e01f8fff801ffc3f00007ffc0fc7bf001f00 7e01f8fc18007fe3f00007e0c0fc3ff001f00 7e03f8fc08001fe3f00047e040fc1ff001f00 7e03f0fc000807e1f800c7e000fc0ff001f00 7e03f0fc011803e1f800c7e008fc07f001f00 7e07e0fc011803e0f800c7e008fc01f001f00 7e0fc0fc021c03c0fc01c7e010fc00f001f00 7e3f00fc061e03807e0387e030fc007001f00 fffc00fffe0fdf001fff07fff0fc003003f80 000001fffe03fc0007fc0ffff1fe001007fc0'],into:[67,'c839fe3f00ff39cfc cc383061801830ce0 ce3830e1c01830ce0 cf3830e1c01830ce0 cfb830c0c0183fcfc cef830e1c01830ce0 ce7830e1c01830ce0 ce383061801830ce2 ce18303f001831cfe'],lab:[200,'ffc000000007ffe0ffe03f3fffc00ff88003fe70001cff81ff 7f0000030003fffc3fc01c1ffff007f0c001fc7ffffc7f00fe 7f0000030003f8fe1fc0381fc3f807f0e001fc70fe1c7f00fe 7f0000038003f8fe1fe0381fc3f807f0f001fc40fe047f00fe 7f0000078003f87e0fe0701fc1fc07f0f801fc40fe047f00fe 7f000007c003f87e07f0601fc1fc07f0fe01fc40fe047f00fe 7f00000fc003f87e07f0e01fc1fc07f0ff01fc00fe007f00fe 7f00000fe003f87e03f9c01fc1fc07f0ff81fc00fe007f00fe 7f00001fe003f8fe01f9801fc3f807f0ffc1fc00fe007f00fe 7f00001ff003f9f801ff801fc3f807f0ffe1fc00fe007f00fe 7f00003ff003f9fc00ff001fc7f007f0fef1fc00fe007ffffe 7f000033f803f8fe00fe001fdfc007f0fe79fc00fe007ffffe 7f000033f803f87f007e001fcfc007f0fe3dfc00fe007f00fe 7f000071fc03f87f807e001fc7e007f0fe1ffc00fe007f00fe 7f000061fc03f83f807e001fc7f007f0fe0ffc00fe007f00fe 7f0020e1fc03f83f807e001fc7f807f0fe07fc00fe007f00fe 7f0020fffe03f83f807e001fc7fc07f0fe03fc00fe007f00fe 7f0061fffe03f87f807e001fc3fc07f0fe00fc00fe007f00fe 7f00c1c07f03f87f007e001fc3fe07f0fe007c00fe007f00fe 7f01c3807f03f8ff007e001fc1ff07f0fe003c00fe007f00fe 7fffc3807f83fffc00fe001fc0ff07f0fe001c00fe007f00fe ffffc7803fc7fff001ff803ff03fcff8fe000c00fe00ff81ff 00000f807fe000000000000000000001ff000401ff00000000']};
+// timeline in seconds: [start, length] of each fade
+const T0={des:[.4,1.3],into:[1.9,.9],lab:[3,2]},FULL=T0.lab[0]+T0.lab[1],OUT=.7,END=FULL+TITLE_HOLD+OUT;
+const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+const ease=u=>{u=Math.max(0,Math.min(1,u));return u*u*(3-2*u)},fade=k=>ease((t-T0[k][0])/T0[k][1]);
+let t=0,done=null,des=null,into=null,lab=null,buf=null;
+function bits([w,s]){return s.split(' ').map(r=>{let b='';for(const ch of r)b+=parseInt(ch,16).toString(2).padStart(4,'0');return Array.from(b.slice(0,w),c=>c==='1')})}
+function plain(def,shade){const g=bits(def),h=g.length,c=mk(def[0],h),x=c.getContext('2d');g.forEach((r,y)=>r.forEach((on,i)=>{if(on){x.fillStyle=shade(y/h);x.fillRect(i,y,1,1)}}));return c}
+function stone(def){const g=bits(def),w=def[0],h=g.length,R=rng(4177),D=3,c=mk(w+2,h+D+2),x=c.getContext('2d'),P=(a,b,col)=>{x.fillStyle=col;x.fillRect(a+1,b+1,1,1)};
+ const on=(a,b)=>b>=0&&b<h&&a>=0&&a<w&&g[b][a];
+ // chipped edges: small bites out of the outline
+ const edge=[];for(let y=0;y<h;y++)for(let i=0;i<w;i++)if(on(i,y)&&(!on(i-1,y)||!on(i+1,y)||!on(i,y-1)||!on(i,y+1)))edge.push([i,y]);
+ for(let n=0;n<34;n++){const[a,b]=edge[Math.floor(R()*edge.length)];g[b][a]=false;if(R()<.4&&on(a+1,b))g[b][a+1]=false;if(R()<.3&&on(a,b+1))g[b+1][a]=false}
+ // dark outline and the letter's thickness underneath
+ for(let y=-1;y<=h+D;y++)for(let i=-1;i<=w;i++){let near=false;for(let d=0;d<=D&&!near;d++)for(let a=-1;a<=1&&!near;a++)for(let b=-1;b<=1;b++)if(on(i+a,y-d+b)){near=true;break}if(near)P(i,y,'#0d0c0f')}
+ for(let d=D;d>=1;d--)for(let y=0;y<h;y++)for(let i=0;i<w;i++)if(on(i,y)&&!on(i,y+1))P(i,y+d,d===D?'#26252a':'#3a383e');
+ // stone courses, the same running bond as the dungeon walls
+ const CH=6,BW=11,tone=['#85838a','#7b7980','#8f8d94','#747279','#88858a'],pickT={};
+ for(let y=0;y<h;y++)for(let i=0;i<w;i++){if(!on(i,y))continue;const row=Math.floor(y/CH),o=row%2?5:0,bx=Math.floor((i+o)/BW),k=row+','+bx,seam=y%CH===CH-1||(i+o)%BW===BW-1;
+  if(!pickT[k])pickT[k]=tone[Math.floor(R()*tone.length)];
+  let col=seam?'#4b494f':y%CH===0?'#a3a1a8':pickT[k];
+  if(!seam&&R()<.10)col=R()<.5?'#6a686f':'#989690';
+  if(!on(i,y-1))col='#c2c0c6';else if(!on(i-1,y)&&!seam)col='#a9a7ae';else if(!on(i+1,y)||!on(i,y+1))col='#5a585e';
+  P(i,y,col)}
+ // cracks: dark splits that wander down through the letters with a pale chipped lip
+ for(let n=0;n<26;n++){let a=Math.floor((n+R())*w/26),b=Math.floor(R()*9),L=7+Math.floor(R()*12),dir=R()<.5?-1:1;
+  for(let j=0;j<L;j++){if(on(a,b)){P(a,b,'#17151a');if(on(a+1,b)&&R()<.45)P(a+1,b,'#b4b2b8');if(R()<.12&&on(a-dir,b))P(a-dir,b,'#17151a')}
+   b+=R()<.75?1:0;if(R()<.55)a+=dir;if(R()<.15)dir=-dir}}
+ return c}
+function build(){des=plain(WORDS.des,v=>v<.55?'#ffffff':v<.85?'#f1f0f4':'#dcdae2');into=plain(WORDS.into,()=>'#b9b6c0');lab=stone(WORDS.lab)}
+// iron brazier: flame g=0..1 grows as it catches
+const BRW=30,BRH=62;
+function brazier(x,bx,by,seed,g){const F=(a,b,w,h,c)=>{x.fillStyle=c;x.fillRect(bx+a,by+b,w,h)};
+ F(3,32,24,3,'#0d0b0e');F(4,35,22,4,'#0d0b0e');F(6,39,18,3,'#0d0b0e');F(13,42,4,14,'#0d0b0e');
+ F(4,33,22,1,'#6a6872');F(5,34,20,3,'#3c3a42');F(7,37,16,3,'#2e2c34');F(9,40,12,1,'#232127');for(let i=0;i<5;i++)F(6+i*4,35,1,1,'#77757f');
+ F(14,42,2,14,'#34323a');F(14,42,1,14,'#55535d');F(12,47,6,2,'#0d0b0e');F(13,47,4,1,'#4a4852');
+ for(let i=0;i<6;i++){F(12-i*1.5|0,54+i,3,2,'#0d0b0e');F(15+i*1.5|0,54+i,3,2,'#0d0b0e');F(13-i*1.5|0,54+i,1,1,'#4a4852');F(16+i*1.5|0,54+i,1,1,'#34323a')}
+ if(g<=0)return;const ft=Math.floor(t*14)/14;x.globalAlpha=Math.min(1,g*2);F(6,32,18,1,'#ff6a1a');
+ const fh=Math.max(4,Math.round(31*g));
+ x.drawImage(TOWN.flame(11,Math.max(3,Math.round(fh*.6)),ft+1.3,seed+4),bx+4,by+33-Math.round(fh*.6));x.drawImage(TOWN.flame(11,Math.max(3,Math.round(fh*.66)),ft+2.1,seed+9),bx+15,by+33-Math.round(fh*.66));
+ x.drawImage(TOWN.flame(17,fh,ft,seed),bx+7,by+33-fh);x.globalAlpha=1;
+ // crackle: sparks thrown up out of the coals
+ for(let i=0;i<7;i++){const per=.9+i*.17,q=t/per+i*.37+seed*.21,u=q%1,R=rng(Math.floor(q)*31+i*7+seed*101);if(R()>.7*g)continue;const vx=(R()-.5)*20,hi=20+R()*26;
+  x.globalAlpha=1-u*u;x.fillStyle=u<.35?'#ffe08a':u<.7?'#ff9a3a':'#c8481a';x.fillRect(Math.round(bx+15+vx*u+Math.sin(u*9+i)*1.5),Math.round(by+28-hi*u),1,1)}
+ x.globalAlpha=1}
+function glow(x,gx,gy,r,a){const g=x.createRadialGradient(gx,gy,0,gx,gy,r);g.addColorStop(0,`rgba(255,140,50,${a})`);g.addColorStop(.5,`rgba(255,110,40,${a*.35})`);g.addColorStop(1,'rgba(255,100,30,0)');x.fillStyle=g;x.fillRect(gx-r,gy-r,r*2,r*2)}
+function render(){if(!lab)build();
+ const land=W>H,gap=land?9:13,LW=lab.width,textH=des.height+into.height+lab.height+gap*2;
+ // art-pixel size in half steps so it stays crisp on phone screens
+ const fit=Math.min(W*(land?.66:.86)/LW,H*(land?.8:.6)/textH),s=Math.max(1,Math.floor(fit*2)/2),aw=Math.ceil(W/s),ah=Math.ceil(H/s);
+ if(!buf||buf.width!==aw||buf.height!==ah)buf=mk(aw,ah);const x=buf.getContext('2d');x.globalAlpha=1;x.globalCompositeOperation='source-over';x.fillStyle='#000';x.fillRect(0,0,aw,ah);
+ const side=(aw-LW)/2,beside=side>=BRW+6,below=!beside&&ah>=textH+BRH+30,cx=aw/2,top=Math.round((ah-textH-(below?BRH+20:0))/2);
+ const yI=top+des.height+gap,yL=yI+into.height+gap,g=ease((t-T0.lab[0]-.3)/1.5);
+ const by=beside?Math.round(yL+lab.height-BRH+4):yL+lab.height+20,bl=beside?Math.round(side/2-BRW/2):Math.round(cx-LW*.36-BRW/2),brs=[[bl,by,3],[aw-bl-BRW,by,8]];
+ const flick=k=>.85+.1*Math.sin(t*11+k)+.05*Math.sin(t*23+k*2);
+ const put=(img,y,a)=>{if(a>0){x.globalAlpha=a;x.drawImage(img,Math.round(cx-img.width/2),y);x.globalAlpha=1}};
+ put(des,top,fade('des'));put(into,yI,fade('into'));put(lab,yL,fade('lab'));
+ if(beside||below){const a=ease((t-T0.lab[0]+.4)/1);
+  // firelight only catches what is already there (multiply-style warm tint), then a soft glow in the air
+  if(g>0){x.globalCompositeOperation='overlay';for(const[a0,b0,k]of brs)glow(x,a0+BRW/2,b0+20,100,.75*g*flick(k));x.globalCompositeOperation='lighter';for(const[a0,b0,k]of brs)glow(x,a0+BRW/2,b0+20,46,.26*g*flick(k));x.globalCompositeOperation='source-over'}
+  if(a>0){x.save();const lay=mk(aw,ah),lx=lay.getContext('2d');for(const[a0,b0,k]of brs)brazier(lx,a0,b0,k,g);x.globalAlpha=a;x.drawImage(lay,0,0);x.restore()}}
+ const o=ease((t-FULL-TITLE_HOLD)/OUT);if(o>0){x.globalAlpha=o;x.fillStyle='#000';x.fillRect(0,0,aw,ah);x.globalAlpha=1}
+ X.imageSmoothingEnabled=false;X.drawImage(buf,Math.round((W-aw*s)/2*2)/2,Math.round((H-ah*s)/2*2)/2,aw*s,ah*s)}
+function step(dt){t+=dt;if(t>=END&&done){const f=done;done=null;f()}}
+function start(then){t=0;done=then;G.mode='title';campEl.classList.add('hidden')}
+return{start,step,render}})();
 
 /* ================= Main loop (fixed 60 Hz simulation) ================= */
 let last=performance.now(),acc=0;const STEP=1/60;
 function frame(now){const dt=Math.min(.1,(now-last)/1000);last=now;
- if(G.mode==='play'&&!G.paused&&!needRotate()){acc+=dt;while(acc>=STEP&&G.mode==='play'){step(STEP,{0:readInput()});acc-=STEP}}else if(G.mode==='town'&&!needRotate())TOWN.step(dt);else acc=0;
+ if(G.mode==='play'&&!G.paused&&!needRotate()){acc+=dt;while(acc>=STEP&&G.mode==='play'){step(STEP,{0:readInput()});acc-=STEP}}else if(G.mode==='town'&&!needRotate())TOWN.step(dt);else{acc=0;if(G.mode==='title')TITLESCR.step(dt)}
  render();if(needRotate())rotatePrompt();requestAnimationFrame(frame)}
 function rotatePrompt(){X.fillStyle='rgba(5,4,3,.92)';X.fillRect(0,0,W,H);const cx=W/2,cy=H/2-30;X.save();X.translate(cx,cy);X.rotate(-Math.PI/2*Math.min(1,(performance.now()/1000%2.4)/1.2));X.strokeStyle='#f0c070';X.lineWidth=3;X.strokeRect(-22,-38,44,76);X.fillStyle='#f0c070';X.fillRect(-6,28,12,3);X.restore();
  X.textAlign='center';X.font='800 20px Cinzel,serif';X.fillStyle='#f0c070';X.fillText('Turn your phone sideways',cx,cy+80);X.font='14px Inter,sans-serif';X.fillStyle='#cbb8a0';X.fillText('Landscape mode is on. Turn it off in camp Settings.',cx,cy+106);X.fillText('The game is paused.',cx,cy+126)}
 let cp=null;try{cp=JSON.parse(localStorage.getItem(RKEY))}catch(e){}
-if(cp&&CLASSES[cp.cls]&&cp.depth>0)resumeRun(cp);else showCamp();
+// the title always plays first; then a run in progress resumes, otherwise the character select opens
+TITLESCR.start(()=>{if(cp&&CLASSES[cp.cls]&&cp.depth>0)resumeRun(cp);else{G.mode='camp';showCamp();if(campEl.animate)campEl.animate([{opacity:0},{opacity:1}],500)}});
 requestAnimationFrame(frame);
 }
 </script>
