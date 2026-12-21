@@ -59,6 +59,8 @@ button:disabled{opacity:.4;cursor:default}
 .namefld{width:100%;box-sizing:border-box;font:16px Inter,sans-serif;padding:10px 12px;border-radius:10px;border:1px solid #4a3828;background:#120d09;color:var(--ink);min-height:44px;user-select:text;-webkit-user-select:text}
 .hcbox{margin-top:12px;border:1px solid #4a3828;border-radius:12px;background:#1c140e}.hcbox.on{border-color:#e0342a;background:#2a0c0a}.hcrow{display:flex;gap:12px;align-items:center;padding:10px 12px;min-height:44px;cursor:pointer;font-weight:700}.hcrow input{flex:none;width:24px;height:24px;margin:0;accent-color:#c8452a}
 .hcinfo{padding:0 12px 12px}.hcinfo p{margin:0 0 10px;font-size:14px}.hcinfo button{width:100%;border-color:#e0342a;background:#4a1410;font-weight:700}.hcinfo button:disabled{opacity:1;background:none;color:#ff9a88}
+.tomb{justify-content:flex-start;border:2px solid #6a2a22;background:#1a1412}.tomb img{filter:grayscale(1) brightness(.8)}.tomb small{color:#e08a78}.tomb.none{border:1px dashed #4a3828;background:none;justify-content:center;min-height:140px;color:var(--quiet);border-radius:12px;font-size:13px}
+.pager{display:flex;justify-content:center;align-items:center;gap:4px;margin-top:12px;color:var(--quiet)}.pager button{min-width:40px;min-height:40px;padding:4px;border-radius:8px;font-size:13px;font-weight:600}.pager button.on{border-color:var(--gold);color:var(--gold);background:#3a2814}
 .formerr{color:#ff7a66;font-size:14px;text-align:center;margin:10px 0 0}.formerr:empty{display:none}
 .cls .lv{color:var(--gold);font-size:13px;font-weight:600}
 .xpb{width:80%;height:5px;background:#3a2c20;border-radius:3px;overflow:hidden}.xpb i{display:block;height:100%;background:#8fd36a}
@@ -733,7 +735,7 @@ function newRun(startAt){startAt=Math.max(1,startAt||1);const p=makePlayer(save.
  run=baseRun({players:[p],depth:startAt-1,nextBoss:startAt+4+Math.floor(Math.random()*6)});nextFloor()}
 // Run record: what the hero is carrying, saved on every new floor, every 10 s and when the app goes to the background.
 // If the app closes mid-run the hero is back in camp next time with what is recorded here; a hero who had died stays dead.
-function checkpoint(){if(window.__xfer)return;const r=run,p=r.players[0];persist();try{localStorage.setItem(RKEY,JSON.stringify({depth:r.depth,gold:r.gold,pack:r.pack,cls:p.cls,char:save.char,bag:p.bag,dead:!p.alive}))}catch(e){}}
+function checkpoint(){if(window.__xfer)return;const r=run,p=r.players[0];persist();try{localStorage.setItem(RKEY,JSON.stringify({depth:r.depth,gold:r.gold,pack:r.pack,cls:p.cls,char:save.char,bag:p.bag,dead:!p.alive,by:p.alive?'':p.by||''}))}catch(e){}}
 function clearCheckpoint(){if(window.__xfer)return;try{localStorage.removeItem(RKEY)}catch(e){}}
 const saveRun=()=>{if(G.mode==='play'&&run&&!run.ended)checkpoint()};
 setInterval(saveRun,10000);
@@ -742,11 +744,22 @@ function bankRun(gold,pack,bag){save.gold+=gold;for(const k in SUPPLY)save.bag[k
  let sold=0;for(const it of pack){if(save.stash.length<save.stashCap||it.b==='glyph')save.stash.push(it);else{save.gold+=itemValue(it);sold++}}return sold}
 // death: worn gear, waypoint and boons are gone and a grave appears; returns how many items were worn
 function buryHero(cls,depth){const ch=activeChar(),worn=Object.keys(save.gear[cls]).length;save.gear[cls]={};save.graves.push({cls,lv:save.lv[cls].l,floor:depth,t:Date.now(),p:save.graveN++%21,...(ch&&ch.n?{n:ch.n}:{}),...(ch&&ch.hc?{hc:1}:{})});if(save.graves.length>21)save.graves.shift();delete save.way[cls];save.boons[cls]=[];return worn}
+/* Crypt of the Fallen (KRA): every hardcore death, newest last, up to 999. Kept under its own key because it is only written on a death. */
+const CKEY='descent_crypt_v1',CRYPT_MAX=999;
+let crypt=null;try{crypt=JSON.parse(localStorage.getItem(CKEY))}catch(e){}
+if(!Array.isArray(crypt))crypt=save.graves.filter(g=>g.hc).map(g=>({n:g.n,cls:g.cls,lv:g.lv,floor:g.floor,t:g.t}));// deaths from before the crypt existed: no stats or killer
+function saveCrypt(){if(window.__xfer)return;try{localStorage.setItem(CKEY,JSON.stringify(crypt))}catch(e){}}
+saveCrypt();
+// call before buryHero, while the worn gear still counts
+function entomb(cls,depth,by){const c=activeChar(),g=save.gear[cls],st=heroStats(cls),look={};for(const k of['head','chest','main'])if(g[k])look[k]={b:g[k].b,r:g[k].r};
+ st.dr=st.armor/(st.armor+60+DIFF.armor*depth);for(const k in st)if(typeof st[k]==='number')st[k]=+st[k].toFixed(3);
+ crypt.push({n:heroName(c),cls,lv:save.lv[cls].l,floor:depth,t:Date.now(),by:by||'',look,st});if(crypt.length>CRYPT_MAX)crypt.splice(0,crypt.length-CRYPT_MAX);saveCrypt()}
+const fate=(by,depth)=>by==='abandoned'?`abandoned the run on floor ${depth}`:by?`was killed by ${by} on floor ${depth}`:`died on floor ${depth}`;
 let backMsg=null;// shown once on the next walk into camp
-function hcEpitaph(name,cls,lv,depth){return`<b>${esc(name)}</b>, level ${lv} ${CLASSES[cls].name}, died on floor ${depth} and is gone for good, along with their gear, stash, gold and upgrades.<br><small>A gravestone in camp bears their name.</small>`}
+function hcEpitaph(name,cls,lv,depth,by){return`<b>${esc(name)}</b>, level ${lv} ${CLASSES[cls].name}, ${fate(by,depth)} and is gone for good, along with their gear, stash, gold and upgrades.<br><small>They rest in the Crypt of the Fallen, and a gravestone in camp bears their name.</small>`}
 function deadSheet(t){sheetEl.innerHTML=`<div class="backdrop"></div><div class="sheet"><h2>Your hero is dead</h2><div class="summary dead">${t}</div><div class="row"><button data-close="1">Continue</button></div></div>`;sheetEl.classList.remove('hidden')}
 function settleRun(){const c=readRun();if(!c||c.char!=null&&c.char!==save.char){clearCheckpoint();return}
- if(c.dead&&isHC()){const s=hcEpitaph(heroName(activeChar()),c.cls,save.lv[c.cls].l,c.depth);buryHero(c.cls,c.depth);loseHero();backMsg={s,cls:'dead',hc:1};clearCheckpoint();persist();return}
+ if(c.dead&&isHC()){const s=hcEpitaph(heroName(activeChar()),c.cls,save.lv[c.cls].l,c.depth,c.by);entomb(c.cls,c.depth,c.by);buryHero(c.cls,c.depth);loseHero();backMsg={s,cls:'dead',hc:1};clearCheckpoint();persist();return}
  if(c.dead){buryHero(c.cls,c.depth);backMsg={s:`You died on floor ${c.depth}. Everything you carried was lost.`,cls:'dead'}}
  else{const n=(c.pack||[]).length,sold=bankRun(c.gold||0,c.pack||[],c.bag||{});backMsg={s:`The game closed while you were on floor ${c.depth}. You are safe in camp with <b>${c.gold||0}</b> gold and <b>${n}</b> item${n===1?'':'s'} from the run.${sold?` The stash was full, so ${sold} were sold.`:''}`,cls:''}}
  restockShop();clearCheckpoint();persist()}
@@ -787,8 +800,8 @@ function endRun(kind){const r=run,p=r.players[0];if(r.ended)return;r.ended=true;
  if(G.inv)closeInv();
  if(kind==='escape'||kind==='test'){if(kind==='escape')save.way[p.cls]=Math.max(save.way[p.cls]||0,r.depth);const sold=bankRun(r.gold,r.pack,p.bag);
   s=`${kind==='test'?'Test exit from':'You escaped from'} floor ${r.depth} with <b>${r.gold}</b> gold and <b>${r.pack.length}</b> items.${sold?` The stash was full, so ${sold} were sold.`:''}`}
- else if(isHC()){s=hcEpitaph(heroName(activeChar()),p.cls,lv,r.depth)+`<br><small>${r.kills} kills · ${r.chests} chests · ${r.bosses} bosses</small>`;
-  buryHero(p.cls,r.depth);loseHero();clearCheckpoint();persist();G.paused=false;document.getElementById('pause').classList.add('hidden');campTab='hero';campMsg='';sel=null;multi=null;G.mode='camp';showCamp();campEl.scrollTop=0;deadSheet(s);return}
+ else if(isHC()){const by=p.alive?'abandoned':p.by;s=hcEpitaph(heroName(activeChar()),p.cls,lv,r.depth,by)+`<br><small>${r.kills} kills · ${r.chests} chests · ${r.bosses} bosses</small>`;
+  entomb(p.cls,r.depth,by);buryHero(p.cls,r.depth);loseHero();clearCheckpoint();persist();G.paused=false;document.getElementById('pause').classList.add('hidden');campTab='hero';heroTab='live';campMsg='';sel=null;multi=null;G.mode='camp';showCamp();campEl.scrollTop=0;deadSheet(s);return}
  else{const worn=buryHero(p.cls,r.depth);cls='dead';
   s=`You died on floor ${r.depth}. Lost everything you carried: <b>${r.gold}</b> gold, <b>${r.pack.length}</b> looted items, <b>${worn}</b> equipped items and your supplies.`}
  s+=`<br><small>${r.kills} kills · ${r.chests} chests · ${r.bosses} bosses · ${CLASSES[p.cls].name} is level ${lv}</small>`;
@@ -800,14 +813,19 @@ function gainXP(amt){for(const p of run.players){if(!p.alive)continue;const s=sa
 
 function heal(p,amt){if(p.burn)amt*=.5;p.hp=Math.min(p.maxhp,p.hp+amt);return amt}// burning halves all healing
 function killPlayer(p){if(p.alive&&hasBoon(p.cls,'phoenix')){phoenixRise(p);return}p.hp=0;p.alive=false;p.poison=[];p.burn=null;p.chill=[];p.frozen=0;fx({kind:'corpse',key:p.sprK||p.cls,x:p.x,y:p.y,r:p.r*.95,flip:(p.fx||1)<0,t:1.6,max:1.6});fx({kind:'ring',x:p.x,y:p.y,col:'#ff4030',t:.8,max:.8});if(run.players.every(q=>!q.alive)){run.over=1.8;checkpoint()}}
-function hurtPlayer(p,amt,src,magic){if(p.ifr>0||!p.alive||p.sanct)return;
+// what gets the blame when a hero dies (shown in the crypt)
+const FOE={grunt:'Grunt',bat:'Bat',skel:'Skeleton',brute:'Brute',imp:'Imp',hound:'Hellhound',eye:'Watcher Eye',slime:'Magma Slime',slimelet:'Magma Slimelet',wisp:'Wisp',golem:'Magma Golem',knight:'Dark Knight',warlock:'Warlock'};
+function foeName(e){if(!e)return'';if(e.boss)return/^The /.test(e.name)?e.name.replace('The','the'):'the '+e.name;if(e.cond)return e.cond+', a Condemned '+(FOE[e.type]||'champion');
+ const n=(e.elite?'elite ':'')+(FOE[e.type]||'monster');return(/^[aeiou]/i.test(n)?'an ':'a ')+n}
+function hurtPlayer(p,amt,src,magic,by){if(p.ifr>0||!p.alive||p.sanct)return;
  if(hasBoon(p.cls,'guardian'))amt*=magic?.75:.75;// physical and magic cuts are both 25% for now; kept apart for later tuning
  if(p.block>0&&Math.random()<p.block){fx({kind:'txt',x:p.x,y:p.y-.5,txt:'Block',col:'#cfd6e0'});p.ifr=.2;return}
+ p.by=by||foeName(src);
  amt*=1-armorDR(p.armor);p.hp-=amt;p.ifr=.45;p.flash=.15;run.shake=.25;
  if(p.channel){p.channel=null;toast('Escape interrupted','#ff6b5b')}
  if(src&&src.vamp&&src.hp>0)src.hp=Math.min(src.maxhp,src.hp+amt);
- if(src){if(src.poison&&!p.immPoison)p.poison.push({dps:amt*.4/10,t:10});
-  if(src.flaming&&!p.immBurn)p.burn={t:3,dps:Math.max(amt*.3/3,p.burn?p.burn.dps:0)};
+ if(src){if(src.poison&&!p.immPoison){p.poison.push({dps:amt*.4/10,t:10});p.poisonBy=p.by}
+  if(src.flaming&&!p.immBurn)p.burn={t:3,dps:Math.max(amt*.3/3,p.burn?p.burn.dps:0),by:p.by};
   if(src.frozen&&!p.immCold){p.chill.push(1);if(p.chill.length>5)p.chill.shift();if(p.frozen<=0&&p.frozenImm<=0&&Math.random()<.02){p.frozen=2;toast('Frozen solid!','#9ad8ff')}}}
  fx({kind:'txt',x:p.x,y:p.y-.5,txt:'-'+Math.round(amt),col:'#ff6b5b'});
  if(p.hp<=0)killPlayer(p)}
@@ -927,7 +945,7 @@ function enemyBeh(e,tp,td,see,dt,spd){const r=run,dx=tp.x-e.x,dy=tp.y-e.y,d=td||
   const want=td<4?-1:td>6?1:0;e.wob+=dt*2;const sx=-dy/d*Math.sin(e.wob)*.6,sy=dx/d*Math.sin(e.wob)*.6;move(e,(dx/d*want+sx)*spd*dt,(dy/d*want+sy)*spd*dt);return true}
  if(e.beh==='kamikaze'){// wisp: drifts in and bursts into ghostfire
   if(td>10||!see)return false;e.wob+=dt*7;const vx=dx/d+Math.cos(e.wob)*.6,vy=dy/d+Math.sin(e.wob)*.6,m=hyp(vx,vy)||1;move(e,vx/m*spd*dt,vy/m*spd*dt);
-  if(td<e.r+tp.r+.15){fx({kind:'ring',x:e.x,y:e.y,col:'#a8f0ff',t:.4,max:.4,rad:1.3});for(const p of r.players)if(p.alive&&hyp(p.x-e.x,p.y-e.y)<1.3+p.r)hurtPlayer(p,e.dmg,{flaming:true,hp:0},true);e.hp=0}return true}
+  if(td<e.r+tp.r+.15){fx({kind:'ring',x:e.x,y:e.y,col:'#a8f0ff',t:.4,max:.4,rad:1.3});for(const p of r.players)if(p.alive&&hyp(p.x-e.x,p.y-e.y)<1.3+p.r)hurtPlayer(p,e.dmg,{flaming:true,hp:0},true,foeName(e));e.hp=0}return true}
  if(e.beh==='charge'){// golem: plants its feet, then barrels down a straight line until it hits a wall
   if(e.chg){const c=e.chg;if(c.wind>0){c.wind-=dt;return true}
    c.t-=dt;const ox=e.x,oy=e.y;move(e,c.dx*8.5*dt,c.dy*8.5*dt);if(!c.hit&&td<e.r+tp.r+.2){c.hit=true;c.t=Math.min(c.t,.08);hurtPlayer(tp,e.dmg*1.3,e);r.shake=Math.max(r.shake,.3)}
@@ -953,7 +971,7 @@ function bossThink(e,tp,td,dt){const r=run,B=BOSSES[e.bt];
  if(e.charge){const c=e.charge;move(e,c.vx*dt,c.vy*dt);c.t-=dt;if(!c.hit&&td<e.r+tp.r+.15){c.hit=true;hurtPlayer(tp,e.dmg*1.2,e)}if(c.t<=0)e.charge=null;return}
  e.mcd-=dt;
  if(e.mcd<=0){e.mcd=enr?1.8:2.7;const mv=rand(B.moves);
-  if(mv==='slam'){const n=enr?3:1;for(let i=0;i<n;i++){const a=Math.random()*TAU,d=i?1.5+Math.random():0;r.tele.push({x:tp.x+Math.cos(a)*d,y:tp.y+Math.sin(a)*d,rad:1.8,t:.9,max:.9,dmg:e.dmg*1.3})}}
+  if(mv==='slam'){const n=enr?3:1;for(let i=0;i<n;i++){const a=Math.random()*TAU,d=i?1.5+Math.random():0;r.tele.push({x:tp.x+Math.cos(a)*d,y:tp.y+Math.sin(a)*d,rad:1.8,t:.9,max:.9,dmg:e.dmg*1.3,by:foeName(e)})}}
   else if(mv==='summon'){if(e.count<8)for(let i=0;i<3;i++){const a=i/3*TAU+Math.random(),x=e.x+Math.cos(a)*1.5,y=e.y+Math.sin(a)*1.5;if(!blocked(x,y,.35)){r.enemies.push(makeEnemy(B.add,x,y,e,null));e.count++;fx({kind:'ring',x,y,col:'#b04040',t:.3,max:.3,rad:.5})}}}
   else if(mv==='charge'){const d=td||1;e.charge={vx:(tp.x-e.x)/d*9,vy:(tp.y-e.y)/d*9,t:.55,hit:false};fx({kind:'ring',x:e.x,y:e.y,col:'#ff6b5b',t:.3,max:.3,rad:1.2})}
   else if(mv==='nova'){const n=enr?16:12,o=Math.random();for(let i=0;i<n;i++){const a=i/n*TAU+o;r.proj.push({owner:'e',kind:'bolt',src:e,x:e.x,y:e.y,vx:Math.cos(a)*5,vy:Math.sin(a)*5,r:.18,dmg:e.dmg*.6,life:2.5})}}}
@@ -976,7 +994,7 @@ function step(dt,cmds){const r=run;if(r.ended)return;r.time+=dt;r.shake=Math.max
   if(p.frozen>0){p.frozen-=dt;if(p.frozen<=0)p.frozenImm=4}else p.frozenImm-=dt;
   p.lsBudget=Math.min(p.maxhp*.1,p.lsBudget+p.maxhp*.1*dt);
   if(p.sanct)dot=0;else if(hasBoon(p.cls,'guardian'))dot*=.75;
-  if(dot>0){p.hp-=dot*dt;p.dotAcc=(p.dotAcc||0)+dot*dt;p.dotT=(p.dotT||0)-dt;if(p.dotT<=0){p.dotT=.5;if(p.dotAcc>=1)fx({kind:'txt',x:p.x+.3,y:p.y-.6,txt:'-'+Math.round(p.dotAcc),col:p.burn?'#ff9a3a':'#7be07b'});p.dotAcc=0}if(p.hp<=0){killPlayer(p);continue}}
+  if(dot>0){p.hp-=dot*dt;p.dotAcc=(p.dotAcc||0)+dot*dt;p.dotT=(p.dotT||0)-dt;if(p.dotT<=0){p.dotT=.5;if(p.dotAcc>=1)fx({kind:'txt',x:p.x+.3,y:p.y-.6,txt:'-'+Math.round(p.dotAcc),col:p.burn?'#ff9a3a':'#7be07b'});p.dotAcc=0}if(p.hp<=0){p.by=p.burn?'burns from '+(p.burn.by||'the fire'):'poison from '+(p.poisonBy||'the dark');killPlayer(p);continue}}
   const fz=p.frozen>0;
   if(p.hp<=p.maxhp*.3&&p.bag.hpot>0&&p.pcd.hpot<=0){useItem(p,'hpot');fx({kind:'txt',x:p.x,y:p.y-.9,txt:'Auto potion',col:'#ff8a7a'})}
   let mx=c.mx||0,my=c.my||0,m=hyp(mx,my);
@@ -1016,7 +1034,7 @@ function step(dt,cmds){const r=run;if(r.ended)return;r.time+=dt;r.shake=Math.max
  r.pickups=r.pickups.filter(k=>!k.taken);
  // meteors and boss slams land
  for(const h of r.haz){h.t-=dt;if(h.t<=0){h.dead=true;explode(h.x,h.y,h.rad,h.dmg,h.p,'#ff7a2a');r.shake=Math.max(r.shake,.12)}}r.haz=r.haz.filter(h=>!h.dead);
- for(const t of r.tele){t.t-=dt;if(t.t<=0){t.dead=true;fx({kind:'ring',x:t.x,y:t.y,col:'#ff3a2a',t:.35,max:.35,rad:t.rad});r.shake=Math.max(r.shake,.2);for(const p of r.players)if(p.alive&&hyp(p.x-t.x,p.y-t.y)<t.rad+p.r)hurtPlayer(p,t.dmg,null,true)}}r.tele=r.tele.filter(t=>!t.dead);
+ for(const t of r.tele){t.t-=dt;if(t.t<=0){t.dead=true;fx({kind:'ring',x:t.x,y:t.y,col:'#ff3a2a',t:.35,max:.35,rad:t.rad});r.shake=Math.max(r.shake,.2);for(const p of r.players)if(p.alive&&hyp(p.x-t.x,p.y-t.y)<t.rad+p.r)hurtPlayer(p,t.dmg,null,true,t.by)}}r.tele=r.tele.filter(t=>!t.dead);
  // flow field toward players, refreshed 4x a second
  r.flowT-=dt;if(r.flowT<=0){r.flowT=.25;r.flow=bfs(r.fl,r.players.filter(p=>p.alive&&!p.sanct).map(p=>[Math.floor(p.x),Math.floor(p.y)]),30)}
  // enemies
@@ -1044,7 +1062,7 @@ function step(dt,cmds){const r=run;if(r.ended)return;r.time+=dt;r.shake=Math.max
   if(!e.ranged&&e.beh!=='guard'&&td<e.r+tp.r+.1&&e.cd<=0){hurtPlayer(tp,e.dmg,e);e.cd=.8;e.atkT=.18}
   if(td<e.r+tp.r&&td>0){const k=(e.r+tp.r-td)/td;move(e,(e.x-tp.x)*k,(e.y-tp.y)*k)}}
  // unstable corpses: 3 s of warning, then they blow
- for(const b of r.bombs){b.t-=dt;if(b.t<=0){b.dead=true;fx({kind:'ring',x:b.x,y:b.y,col:'#ff7a2a',t:.5,max:.5,rad:b.rad});r.shake=Math.max(r.shake,.35);for(const p of r.players)if(p.alive&&hyp(p.x-b.x,p.y-b.y)<b.rad+p.r)hurtPlayer(p,b.dmg,null)}}r.bombs=r.bombs.filter(b=>!b.dead);
+ for(const b of r.bombs){b.t-=dt;if(b.t<=0){b.dead=true;fx({kind:'ring',x:b.x,y:b.y,col:'#ff7a2a',t:.5,max:.5,rad:b.rad});r.shake=Math.max(r.shake,.35);for(const p of r.players)if(p.alive&&hyp(p.x-b.x,p.y-b.y)<b.rad+p.r)hurtPlayer(p,b.dmg,null,false,b.by)}}r.bombs=r.bombs.filter(b=>!b.dead);
  // keep monsters from stacking
  for(let i=0;i<es.length;i++){const a=es[i];if(a.spawner||a.boss)continue;for(let j=i+1;j<es.length;j++){const b=es[j];if(b.spawner||b.boss)continue;
   const dx=b.x-a.x,dy=b.y-a.y,d=hyp(dx,dy),mm=a.r+b.r;if(d>0&&d<mm){const k=(mm-d)/2/d;move(a,-dx*k,-dy*k);move(b,dx*k,dy*k)}}}
@@ -1060,7 +1078,7 @@ function step(dt,cmds){const r=run;if(r.ended)return;r.time+=dt;r.shake=Math.max
   if(e.src)e.src.count--;r.kills++;gainXP(e.xp);
   gore(e,e.unstable?1.8:1);
   if(e.split&&!e.minion)for(let q=0;q<2;q++){const a=Math.random()*TAU,nx=e.x+Math.cos(a)*.5,ny=e.y+Math.sin(a)*.5;if(!blocked(nx,ny,.22))es.push(makeEnemy(e.split,nx,ny,null,null))}
-  if(e.unstable)r.bombs.push({x:e.x,y:e.y,t:3,max:3,rad:2.5,dmg:e.dmg*3,key:sprKey(e),r:e.r,flip:r.players[0].x<e.x});else fx({kind:'corpse',key:sprKey(e),x:e.x,y:e.y,r:e.spawner?e.r*1.15:e.r*.95,big:!!e.boss,flip:r.players[0].x<e.x,t:.5,max:.5});
+  if(e.unstable)r.bombs.push({x:e.x,y:e.y,t:3,max:3,rad:2.5,dmg:e.dmg*3,by:'the exploding corpse of '+foeName(e),key:sprKey(e),r:e.r,flip:r.players[0].x<e.x});else fx({kind:'corpse',key:sprKey(e),x:e.x,y:e.y,r:e.spawner?e.r*1.15:e.r*.95,big:!!e.boss,flip:r.players[0].x<e.x,t:.5,max:.5});
   for(const p of r.players)if(p.alive)p.ult=Math.min(100,p.ult+(e.boss?25:e.elite?4:e.spawner?2:.6)*(1+p.ultCharge));
   if(e.boss){r.pickups.push({kind:'gold',x:e.x,y:e.y,v:Math.round(e.gold*gm)});bossDefeated(e)}
   else if(e.spawner){r.pickups.push({kind:'gold',x:e.x,y:e.y,v:Math.round(e.gold*gm)});if(Math.random()<.05)dropItem(e.x,e.y,.1);fx({kind:'ring',x:e.x,y:e.y,col:'#d9a441',t:.5,max:.5,rad:1.2});if(!r.spawnMet&&r.spawnTot&&!spawnLock()){r.spawnMet=true;toast(r.fl.bossDoor?'Half the spawners are destroyed · the boss lair unlocks':'Half the spawners are destroyed · the stairs unlock','#8fd36a')}}
@@ -1940,7 +1958,7 @@ function itemCard(it,note,vs){const B=BASES[it.b];
  return`<div class="card${vs?' cmp':''}"><div class="ihead">${iconSVG(it)}<div><b class="rc${it.r}">${it.n}</b><small>${RN[it.r]} ${B.name}${B.type==='main'?(B.hand===2?(QUIVER_OK.has(it.b)?' · two-handed, quiver allowed':' · two-handed'):' · one-handed'):''} · ${(()=>{const ok=save.lv[save.cls].l>=itemReq(it);return`<span style="color:${ok?'inherit':'#ff6b5b'}">level ${it.l}${ok?'':' required'}</span>`})()}${B.cls?' · '+B.cls.map(c=>CLASSES[c].name).join(' or '):''}</small>${note||''}</div></div>
  <ul>${Object.entries(it.imp).map(([k,v])=>`<li class="imp">${fmtStat(k,v)}${triFor(vs,'i',k)}</li>`).join('')}${it.aff.map(([k,v])=>`<li${IMMUNITY.includes(k)?' class="immu"':''}>${fmtStat(k,v)}${triFor(vs,'a',k)}</li>`).join('')}</ul></div>`}
 function statRows(st){const pc=v=>Math.round(v*100)+'%';
- return[['Health',st.maxhp],['Mana',st.mana],['Damage',Math.round(st.dmg)],['Armor',`${Math.round(st.armor)} (${pc(armorDR(st.armor))})`],['Crit chance',pc(st.crit)],['Crit damage',pc(st.critMult)],['Attack speed',(st.atkSpd>=0?'+':'')+pc(st.atkSpd)],['Move speed',st.spd.toFixed(1)],['Block',pc(st.block)],['Life steal',pc(st.lifeSteal)],['Cooldowns',(st.cdr?'−':'')+pc(st.cdr)],['Magic find','+'+pc(st.mf)]].concat(st.immPoison||st.immBurn||st.immCold?[['Immune to',[st.immPoison&&'Poison',st.immBurn&&'Burning',st.immCold&&'Cold'].filter(Boolean).join(', ')]]:[])
+ return[['Health',st.maxhp],['Mana',st.mana],['Damage',Math.round(st.dmg)],['Armor',`${Math.round(st.armor)} (${pc(st.dr!=null?st.dr:armorDR(st.armor))})`],['Crit chance',pc(st.crit)],['Crit damage',pc(st.critMult)],['Attack speed',(st.atkSpd>=0?'+':'')+pc(st.atkSpd)],['Move speed',st.spd.toFixed(1)],['Block',pc(st.block)],['Life steal',pc(st.lifeSteal)],['Cooldowns',(st.cdr?'−':'')+pc(st.cdr)],['Magic find','+'+pc(st.mf)]].concat(st.immPoison||st.immBurn||st.immCold?[['Immune to',[st.immPoison&&'Poison',st.immBurn&&'Burning',st.immCold&&'Cold'].filter(Boolean).join(', ')]]:[])
   .map(([a,b])=>`<span>${a}<b>${b}</b></span>`).join('')}
 function selItem(ctx){if(!sel)return null;return sel.from==='g'||sel.from==='slot'?save.gear[save.cls][sel.key]:ctx.list[sel.key]}
 function gearHTML(ctx,only,dollOnly){const cls=save.cls,g=save.gear[cls],st=heroStats(cls),si=selItem(ctx);ctx.dollOnly=!!dollOnly;if(!si&&!(sel&&sel.from==='slot'))sel=null;
@@ -2099,12 +2117,24 @@ invEl.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)retu
 /* ================= Camp (HTML) ================= */
 const campEl=document.getElementById('camp');let testFloor=1,newCls=null,campTab='hero',campMsg='',campCls='',confirmJunk=null;
 const EMPTY_SLOT='<button class="cls open" data-newchar="1"><b>Empty slot</b><small>New hero</small></button>';
+/* Character Select sub-tabs: living heroes, and the crypt of dead hardcore heroes */
+let heroTab='live',cryptPg=1;const CRYPT_PAGE=6;
+const heroTabs=()=>`<div class="tabs" role="tablist" style="position:static;background:none;margin:4px 0 0">${[['live','Heroes'],['crypt','Crypt of the Fallen']].map(([k,n])=>`<button role="tab" aria-selected="${heroTab===k}" class="${heroTab===k?'on':''}" data-htab="${k}">${n}</button>`).join('')}</div>`;
+// six to a page like the hero slots, newest first; page buttons appear once a page has someone in it (first, last and the ones around the current page)
+function cryptHTML(){const N=crypt.length,pages=Math.max(1,Math.ceil(N/CRYPT_PAGE));cryptPg=Math.max(1,Math.min(pages,cryptPg));const a=(cryptPg-1)*CRYPT_PAGE,cells=[];
+ for(let k=a;k<a+CRYPT_PAGE;k++){const i=N-1-k,h=crypt[i];if(!h){cells.push('<div class="cls tomb none">Empty grave</div>');continue}
+  cells.push(`<button class="cls tomb" data-tomb="${i}"><img class="pix clsprev" src="${tombURL(h)}" alt=""><b>${esc(h.n||CLASSES[h.cls].name)}${SKULL}</b><span class="lv">Level ${h.lv} ${CLASSES[h.cls].name}</span><small>${esc(cap1(fate(h.by,h.floor)))}</small></button>`)}
+ let pg='',last=0;for(let p=1;p<=pages;p++){const near=Math.max(3,Math.min(pages-2,cryptPg));if(p!==1&&p!==pages&&Math.abs(p-near)>1)continue;if(p-last>1)pg+='<span aria-hidden="true">…</span>';last=p;pg+=`<button data-cpage="${p}" class="${p===cryptPg?'on':''}" aria-label="Page ${p}"${p===cryptPg?' aria-current="page"':''}>${p}</button>`}
+ return`<h3>${N} fallen hero${N===1?'':'es'}</h3><div class="classes">${cells.join('')}</div>${pages>1?`<div class="pager">${pg}</div>`:''}<p class="help" style="text-align:center">${N?'Tap a hero to see their stats.':'Hardcore heroes who die are remembered here.'}</p>`}
+const cap1=t=>(t=t.replace(/^was /,''))[0].toUpperCase()+t.slice(1),tombURL=h=>heroURL(h.cls,h.look||{main:{b:CLASSES[h.cls].starter,r:0}});
+function showTomb(h){const C=CLASSES[h.cls];sheetEl.innerHTML=`<div class="backdrop" data-close="1"></div><div class="sheet"><h2>${esc(h.n||C.name)}</h2><p class="help" style="margin-top:4px">Level ${h.lv} ${C.name}. ${esc(cap1(fate(h.by,h.floor)))}, ${new Date(h.t).toLocaleDateString()}.</p>${h.st?`<div class="statgrid">${statRows(h.st)}</div>`:'<p class="help">Their stats were not recorded.</p>'}<div class="row"><button data-close="1">Close</button></div></div>`;sheetEl.classList.remove('hidden')}
 function showCamp(summary,cls){if(summary!==undefined){campMsg=summary;campCls=cls||''}campEl.classList.remove('hidden');newCls=null;syncChar();
- if(!activeChar()){campEl.innerHTML=`<div class="panel"><h1>DESCENT</h1><h3>Choose your hero · 0 of ${CHAR_SLOTS} slots</h3><div class="classes">${EMPTY_SLOT.repeat(CHAR_SLOTS)}</div><button id="tomenu" style="width:100%;margin-top:14px">Main menu</button></div>`;return}// the only hero died a hardcore death
+ if(!activeChar()){campEl.innerHTML=`<div class="panel"><h1>DESCENT</h1>${heroTabs()}${heroTab==='crypt'?cryptHTML():`<h3>Choose your hero · 0 of ${CHAR_SLOTS} slots</h3><div class="classes">${EMPTY_SLOT.repeat(CHAR_SLOTS)}</div>`}<button id="tomenu" style="width:100%;margin-top:14px">Main menu</button></div>`;return}// no living heroes
  const sel=CLASSES[save.cls],tabs=[['hero','Hero'],['gear','Gear'],['skills','Skills'],['stash','Stash'],['vendor','Vendor'],['upgrades','Upgrades']];
  let body='';
- if(campTab==='hero'){
-  body=`${campMsg?`<div class="summary ${campCls}">${campMsg}</div>`:''}
+ if(campTab==='hero'&&heroTab==='crypt')body=heroTabs()+cryptHTML();
+ else if(campTab==='hero'){
+  body=heroTabs()+`${campMsg?`<div class="summary ${campCls}">${campMsg}</div>`:''}
   <div class="stats"><span>Gold <b>${save.gold}</b></span><span>Deepest floor <b>${save.best}</b></span></div>
   <h3>Choose your hero · ${save.chars.length} of ${CHAR_SLOTS} slots</h3>
   <div class="classes">${save.chars.map(ch=>{const k=ch.cls,d=ch.d,L=d.lv,n=Object.keys(d.gear).length,on=ch.id===save.char;return`<button class="cls ${on?'sel':''}${ch.hc?' hc':''}" data-char="${ch.id}"><img class="pix clsprev" src="${heroURL(k,d.gear)}" alt=""><b>${esc(heroName(ch))}${ch.hc?SKULL:''}</b><span class="lv">Level ${L.l}${ch.n?` ${CLASSES[k].name}`:''}</span><span class="xpb"><i style="width:${Math.round(100*L.x/xpNeed(L.l))}%"></i></span><small>${n} item${n===1?'':'s'} worn${d.way>1?` · waypoint ${d.way}`:''}</small></button>`}).join('')}${EMPTY_SLOT.repeat(Math.max(0,CHAR_SLOTS-save.chars.length))}</div>
@@ -2153,8 +2183,8 @@ function showSettings(){const o=save.opt;const ST=[['gen','General'],['disp','Di
  <div class="row"><button data-close="1">Close</button></div></div>`;sheetEl.classList.remove('hidden')}
 /* v59 save transfer: the code holds both localStorage keys (profile + run checkpoint) as base64 JSON. */
 let xferArm=false;
-function saveCode(){const d={v:1,s:localStorage.getItem(SKEY),r:localStorage.getItem(RKEY)};return 'DESCENT1:'+btoa(unescape(encodeURIComponent(JSON.stringify(d))))}
-function readCode(t){t=(t||'').replace(/\s+/g,'');if(t.indexOf('DESCENT1:')!==0)return null;try{const d=JSON.parse(decodeURIComponent(escape(atob(t.slice(9)))));const s=d&&d.s&&JSON.parse(d.s);if(!s||typeof s!=='object')return null;if(d.r)JSON.parse(d.r);return d}catch(e){return null}}
+function saveCode(){const d={v:1,s:localStorage.getItem(SKEY),r:localStorage.getItem(RKEY),c:localStorage.getItem(CKEY)};return 'DESCENT1:'+btoa(unescape(encodeURIComponent(JSON.stringify(d))))}
+function readCode(t){t=(t||'').replace(/\s+/g,'');if(t.indexOf('DESCENT1:')!==0)return null;try{const d=JSON.parse(decodeURIComponent(escape(atob(t.slice(9)))));const s=d&&d.s&&JSON.parse(d.s);if(!s||typeof s!=='object')return null;if(d.r)JSON.parse(d.r);if(d.c)JSON.parse(d.c);return d}catch(e){return null}}
 function showTransfer(msg){xferArm=false;sheetEl.innerHTML=`<div class="backdrop" data-close="1"></div><div class="sheet"><h2>Move save</h2>
  <h3>Copy from this device</h3><p class="help">Your heroes, stash, gold, upgrades and settings${localStorage.getItem(RKEY)?', plus what your hero is carrying in the current run (they will be back in camp)':''}.</p>
  <textarea id="xOut" readonly rows="3" style="width:100%;box-sizing:border-box;font:11px monospace;background:#0b0705;color:#d8cfc0;border:1px solid #4a3828;border-radius:6px;padding:6px">${saveCode()}</textarea>
@@ -2172,7 +2202,7 @@ function xferClick(e){const m=document.getElementById('xMsg');
  if(e.target.closest('[data-ximp]')){const d=readCode(document.getElementById('xIn').value);
   if(!d){xferArm=false;m.textContent='That is not a valid save code. Copy the whole code and try again.';return true}
   if(!xferArm){xferArm=true;m.textContent='Tap "Load this save" again to replace this device\'s save.';return true}
-  window.__xfer=true;try{localStorage.setItem(SKEY,d.s);if(d.r)localStorage.setItem(RKEY,d.r);else localStorage.removeItem(RKEY)}catch(_){m.textContent='Could not save on this device.';return true}
+  window.__xfer=true;try{localStorage.setItem(SKEY,d.s);if(d.r)localStorage.setItem(RKEY,d.r);else localStorage.removeItem(RKEY);if(d.c)localStorage.setItem(CKEY,d.c);else localStorage.removeItem(CKEY)}catch(_){m.textContent='Could not save on this device.';return true}
   location.reload();return true}
  return false}
 function skClick(t,cls){if(t.dataset.skpath){skPath=+t.dataset.skpath;skConfirm=false;return true}
@@ -2201,6 +2231,9 @@ campEl.addEventListener('keydown',e=>{if(e.target.id==='newName'&&e.key==='Enter
 campEl.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
  if(t.id==='tomenu'){campMsg='';sel=null;multi=null;campEl.classList.add('hidden');showMenu();return}
  if(t.dataset.newcls){showNew(t.dataset.newcls);return}
+ if(t.dataset.htab){heroTab=t.dataset.htab;cryptPg=1;showCamp();return}
+ if(t.dataset.cpage){cryptPg=+t.dataset.cpage;const y=campEl.scrollTop;showCamp();campEl.scrollTop=y;return}
+ if(t.dataset.tomb){showTomb(crypt[+t.dataset.tomb]);return}
  if(t.id==='delChar'){askDelete();return}
  if(t.dataset.newchar){resetNew();showNew(save.cls);return}
  if(t.id==='hcOk'){newHCok=true;drawHC();return}
@@ -2210,7 +2243,7 @@ campEl.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)ret
  if((t.id==='tocamp'||t.id==='gotest')&&save.opt.landscape)tryLandscape();if(skClick(t,save.cls)){showCamp();return}
  if(t.id==='setBtn'){setTab='gen';showSettings();return}
  if(t.id==='testBtn'){showTesting();return}
- if(t.dataset.tab){campTab=t.dataset.tab;sel=null;multi=null;mConfirm=false;confirmJunk=null;showCamp();return}
+ if(t.dataset.tab){campTab=t.dataset.tab;heroTab='live';sel=null;multi=null;mConfirm=false;confirmJunk=null;showCamp();return}
  if(t.dataset.expand){const c=expandCost();if(save.gold>=c&&save.stashCap<STASH_TOP){save.gold-=c;save.stashCap+=10;persist();showCamp();uiNote(`Stash expanded to ${save.stashCap} slots`)}return}
  if(t.dataset.sort){const order=Object.keys(BASES);save.stash.sort((a,b)=>b.r-a.r||order.indexOf(a.b)-order.indexOf(b.b)||b.l-a.l);sel=null;persist();showCamp();return}
  if(t.dataset.junk!=null){const r=+t.dataset.junk;if(confirmJunk!==r){confirmJunk=r;showCamp();return}
@@ -2781,7 +2814,7 @@ function use(t){if(busy()||st.rit)return;
  else if(t.k==='stone')touchStone(t.i);
  else if(t.k==='portal')uiNote('The portal hums, but it leads nowhere. Not yet.');
  else if(t.k==='grave'){const g=t.g,c=CLASSES[g.cls];sheet(`<h2>Here lies ${g.n?esc(g.n):`a ${c?c.name:'hero'}`}</h2><p class="help" style="font-style:italic">${g.hc?'Hardcore. ':''}Level ${g.lv}${g.n&&c?` ${c.name}`:''}. Fell on floor ${g.floor}${g.t?`, ${new Date(g.t).toLocaleDateString()}`:''}.</p><p class="help">${g.hc?'They had one life, and it ended here.':'Everything they carried was lost.'}</p><div class="row"><button data-close="1">Leave them be</button></div>`)}}
-function openMenu(tab){input.joy=null;st.go=null;closeSheet();G.mode='camp';campTab=tab;sel=null;multi=null;mConfirm=false;confirmJunk=null;campMsg='';showCamp()}
+function openMenu(tab){input.joy=null;st.go=null;closeSheet();G.mode='camp';campTab=tab;heroTab='live';sel=null;multi=null;mConfirm=false;confirmJunk=null;campMsg='';showCamp()}
 function askEnter(){const cls=save.cls,c=CLASSES[cls],w=save.way[cls]||0;
  sheet(`<h2>Enter the Labyrinth?</h2><p class="help">${esc(heroName(activeChar()))}, level ${save.lv[cls].l}. ${isHC()?'<b style="color:#ff7a66">Hardcore: if you die below, this hero is gone for good.</b>':'Dying below loses everything you carry.'}</p>
  ${w>1?`<button class="big" data-town="way" style="margin-top:8px">Return to floor ${w}</button><button data-town="d1" style="width:100%;margin-top:8px">Start again from floor 1</button><p class="help" style="text-align:center">${esc(heroName(activeChar()))}'s waypoint is the deepest floor they escaped from. It is lost if they die.</p>`:`<button class="big" data-town="d1" style="margin-top:8px">Descend</button>`}
@@ -3006,13 +3039,13 @@ function rotatePrompt(){X.fillStyle='rgba(5,4,3,.92)';X.fillRect(0,0,W,H);const 
 // title (tap skips) -> main menu -> Continue / New Game / Character Select / Settings
 const menuEl=document.getElementById('menu'),fadeIn=el=>{if(el.animate)el.animate([{opacity:0},{opacity:1}],500)};
 function showMenu(){TITLESCR.menu();const ch=activeChar(),b=menuEl.querySelector('[data-menu=cont]');
- b.disabled=!ch;b.innerHTML='Continue'+(ch?`<small>${esc(heroName(ch))}, level ${save.lv[ch.cls].l}${ch.hc?' · Hardcore':''}</small>`:'');menuEl.querySelector('[data-menu=chars]').disabled=!ch;menuEl.classList.remove('hidden');fadeIn(menuEl);
+ b.disabled=!ch;b.innerHTML='Continue'+(ch?`<small>${esc(heroName(ch))}, level ${save.lv[ch.cls].l}${ch.hc?' · Hardcore':''}</small>`:'');menuEl.querySelector('[data-menu=chars]').disabled=!ch&&!crypt.length;menuEl.classList.remove('hidden');fadeIn(menuEl);
  if(backMsg&&backMsg.hc){const m=backMsg;backMsg=null;deadSheet(m.s)}}
 // Continue always starts in camp, even if the app was closed or crashed mid-run (KRA): see settleRun
 function intoCamp(){if(save.opt.landscape)tryLandscape();const m=backMsg;backMsg=null;TOWN.enter('menu',m&&m.s,m&&m.cls)}
 menuEl.addEventListener('click',e=>{const t=e.target.closest('[data-menu]');if(!t||t.disabled)return;const a=t.dataset.menu;if(a==='set'){setTab='gen';showSettings();return}if(a==='new'&&slotsFull()){showFull();return}
  menuEl.classList.add('hidden');if(a==='cont'){intoCamp();return}
- G.mode='camp';if(a==='new'){resetNew();showNew(save.cls)}else{campTab='hero';campMsg='';showCamp()}fadeIn(campEl)});
+ G.mode='camp';if(a==='new'){resetNew();showNew(save.cls)}else{campTab='hero';heroTab='live';campMsg='';showCamp()}fadeIn(campEl)});
 settleRun();
 TITLESCR.start(showMenu);
 requestAnimationFrame(frame);
