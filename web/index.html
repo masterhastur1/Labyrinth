@@ -1980,8 +1980,8 @@ function statRows(st){const pc=v=>Math.round(v*100)+'%';
   .map(([a,b])=>`<span>${a}<b>${b}</b></span>`).join('')}
 /* Attribute panel: + and - only stage points (atPend); nothing is spent until Confirm.
    Refund (KRA): takes back every spent point. Separate from the skill tree's refund: its own free first one per hero
-   (count in save.attrRef[cls]), then ATTR_REFUND gold each, tap twice. Starting values and gear are not touched. */
-const ATTR_REFUND=100000,atRefCost=cls=>(save.attrRef[cls]||0)?ATTR_REFUND:0;
+   (count in save.attrRef[cls]), then 100,000 gold, then 1 million each (ATTR_REFUND; the last price repeats), tap twice. Starting values and gear are not touched. */
+const ATTR_REFUND=[0,100000,1000000],atRefPrice=n=>ATTR_REFUND[Math.min(n,ATTR_REFUND.length-1)],atRefCost=cls=>atRefPrice(save.attrRef[cls]||0);
 let atPend={},atFor=null,atRefArm=false;const atStaged=()=>Object.values(atPend).reduce((a,b)=>a+b,0);
 const fmtGives=o=>Object.entries(o).map(([s,v])=>s==='dmg'||s==='armor'?`+${v.toFixed(1)} ${s==='dmg'?'§':'armor'}`:STAT[s][1]==='pct'?`+${(v*100).toFixed(1)}% ${STAT[s][0].toLowerCase()}`:`+${Math.round(v)} ${STAT[s][0].toLowerCase()}`).join(', ');
 const givesText=(k,a,v)=>fmtGives(attrGives(k,a,v)).replace('§',DMG_KIND[k]+' damage');
@@ -1992,7 +1992,7 @@ function attrHTML(cls){if(atFor!==save.char){atFor=save.char;atPend={};atRefArm=
  ${atStaged()?`<div class="row atgo"><button data-atno="1">Undo</button><button class="pri" data-atok="1">Confirm ${atStaged()} point${atStaged()===1?'':'s'}</button></div>`:''}
  <p class="help" style="margin-top:6px">${ATTR_PTS} points per level, separate from skill points.</p>
  <button data-atref="1" class="atref" ${!sp||save.gold<cost?'disabled':''}>${atRefArm?'Tap again to confirm':`Refund ${sp} spent attribute point${sp===1?'':'s'} · ${cost?cost.toLocaleString()+' g':'free'}`}</button>
- <p class="help" style="margin-top:6px">${cost?`This hero's free attribute refund is used. Each one now costs ${ATTR_REFUND.toLocaleString()} gold from camp.`:'The first attribute refund for this hero is free. After that, each one costs 100,000 gold.'}</p>`}
+ <p class="help" style="margin-top:6px">${(n=>`${n?`This hero's next attribute refund costs ${cost.toLocaleString()} gold from camp.`:'The first attribute refund for this hero is free.'} ${atRefPrice(n+1)>cost?`The one after that costs ${atRefPrice(n+1).toLocaleString()} gold.`:'Later ones cost the same.'}`)(save.attrRef[cls]||0)}</p>`}
 function atRefund(cls){const n=atSpent(cls),c=atRefCost(cls);if(!n||save.gold<c)return;save.gold-=c;save.attr[cls]={};save.attrRef[cls]=(save.attrRef[cls]||0)+1;atPend={};persist();if(run&&G.mode==='play'&&run.players[0])applyStats(run.players[0]);uiNote(`Refunded ${n} attribute point${n===1?'':'s'}`)}
 function attrClick(t,cls){const d=t.dataset;
  if(d.atref){if(atRefArm){atRefArm=false;atRefund(cls)}else atRefArm=true;return true}
