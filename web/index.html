@@ -55,6 +55,11 @@ button:disabled{opacity:.4;cursor:default}
 .cls{display:flex;flex-direction:column;align-items:center;gap:3px;padding:12px 6px}
 .cls.open{justify-content:center;border-style:dashed;background:none;color:var(--quiet);min-height:140px}
 .cls small{color:var(--quiet);font-size:12px;line-height:1.3}
+.cls b,.cls .lv{overflow-wrap:anywhere}.cls.hc,.cls.hc.sel{border:2px solid #e0342a}.skull{display:inline-block;width:14px;height:14px;vertical-align:-2px;margin-left:5px;shape-rendering:crispEdges}.skullring{flex:none;display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;border:2px solid #e0342a;background:#1a0807}.skullring .skull{width:20px;height:20px;margin:0}
+.namefld{width:100%;box-sizing:border-box;font:16px Inter,sans-serif;padding:10px 12px;border-radius:10px;border:1px solid #4a3828;background:#120d09;color:var(--ink);min-height:44px;user-select:text;-webkit-user-select:text}
+.hcbox{margin-top:12px;border:1px solid #4a3828;border-radius:12px;background:#1c140e}.hcbox.on{border-color:#e0342a;background:#2a0c0a}.hcrow{display:flex;gap:12px;align-items:center;padding:10px 12px;min-height:44px;cursor:pointer;font-weight:700}.hcrow input{flex:none;width:24px;height:24px;margin:0;accent-color:#c8452a}
+.hcinfo{padding:0 12px 12px}.hcinfo p{margin:0 0 10px;font-size:14px}.hcinfo button{width:100%;border-color:#e0342a;background:#4a1410;font-weight:700}.hcinfo button:disabled{opacity:1;background:none;color:#ff9a88}
+.formerr{color:#ff7a66;font-size:14px;text-align:center;margin:10px 0 0}.formerr:empty{display:none}
 .cls .lv{color:var(--gold);font-size:13px;font-weight:600}
 .xpb{width:80%;height:5px;background:#3a2c20;border-radius:3px;overflow:hidden}.xpb i{display:block;height:100%;background:#8fd36a}
 .cls.sel{border-color:var(--gold);background:#3a2814;box-shadow:0 0 0 1px var(--gold)}
@@ -395,11 +400,27 @@ if(save.v<3){save.v=3;save.stash=save.stash||[];
 const CHAR_SLOTS=6,slotsFull=()=>save.chars.length>=CHAR_SLOTS;// six character slots (KRA); a save with more keeps them all
 const CHF=['lv','gear','way','sk','skRef','boons'],STARTER={sword:'Rusty Sword',bow:'Short Bow',wand:'Gnarled Wand'};
 const activeChar=()=>save.chars.find(c=>c.id===save.char)||null;
-function syncChar(){const c=activeChar();if(c){c.cls=save.cls;c.d={};for(const f of CHF)c.d[f]=save[f][save.cls]}}
-function loadChar(c){save.char=c.id;save.cls=c.cls;const D={lv:{l:1,x:0},gear:{},way:0,sk:{},skRef:0,boons:[]};for(const f of CHF)save[f][c.cls]=c.d[f]==null?D[f]:c.d[f]}
+/* Hardcore (KRA): a hero with hc:1 owns everything in POOL (c.pool). While one is active, save.gold, save.stash... are theirs
+   and the shared set used by all standard heroes waits in save.shared. Death removes the hero and their pool for good. */
+const POOL=['gold','stash','stashCap','up','bag','shop','camp'];
+const takePool=()=>{const o={};for(const f of POOL)o[f]=save[f];return o};
+function usePool(c){if(c&&c.hc){if(!save.shared)save.shared=takePool();Object.assign(save,c.pool)}else if(save.shared){Object.assign(save,save.shared);delete save.shared}}
+const isHC=()=>{const c=activeChar();return !!(c&&c.hc)};
+const esc=t=>String(t).replace(/[&<>"']/g,m=>'&#'+m.charCodeAt(0)+';');
+const SKULL='<svg class="skull" viewBox="0 0 9 9" role="img" aria-label="Hardcore"><path fill="#f0e6d4" d="M2 0h5v1h1v1h1v3h-1v1h-1v3h-5v-3h-1v-1h-1v-3h1v-1h1z"/><path fill="#1a0807" d="M2 3h2v2h-2zM5 3h2v2h-2zM4 5h1v1h-1zM3 7h1v2h-1zM5 7h1v2h-1z"/></svg>';
+const heroName=c=>c&&(c.n||CLASSES[c.cls].name)||'Hero';// plain text: wrap in esc() for HTML. Heroes made before names existed go by their class
+const NAME_MAX=16,cleanName=t=>String(t||'').replace(/\s+/g,' ').trim().slice(0,NAME_MAX).trim();
+function syncChar(){const c=activeChar();if(c){c.cls=save.cls;c.d={};for(const f of CHF)c.d[f]=save[f][save.cls];if(c.hc)c.pool=takePool()}}
+function loadChar(c){usePool(c);c.at=Date.now();save.char=c.id;save.cls=c.cls;const D={lv:{l:1,x:0},gear:{},way:0,sk:{},skRef:0,boons:[]};for(const f of CHF)save[f][c.cls]=c.d[f]==null?D[f]:c.d[f]}
 function readRun(){try{const c=JSON.parse(localStorage.getItem(RKEY));return c&&CLASSES[c.cls]&&c.depth>0?c:null}catch(e){return null}}
 function selectChar(id){const c=save.chars.find(q=>q.id===id),o=activeChar();if(!c||c===o)return;syncChar();loadChar(c);persist()}
-function createChar(cls){if(slotsFull())return false;const b=CLASSES[cls].starter,c={id:save.charN++,cls,d:{lv:{l:1,x:0},gear:{main:genItem(1,{base:b,rar:0,name:STARTER[b]})},way:0,sk:{},skRef:0,boons:[]}};save.chars.push(c);selectChar(c.id);return true}
+function createChar(cls,name,hc){if(slotsFull())return false;const b=CLASSES[cls].starter,c={id:save.charN++,cls,d:{lv:{l:1,x:0},gear:{main:genItem(1,{base:b,rar:0,name:STARTER[b]})},way:0,sk:{},skRef:0,boons:[]}};if(name)c.n=name;
+ if(hc){c.hc=1;c.pool={gold:0,stash:[],stashCap:STASH_BASE,up:{vit:0,mig:0,spd:0,mag:0,cdr:0,gf:0,mf:0},bag:{hpot:1,mpot:0,scroll:0,reveal:0},shop:[],camp:{glyphs:[0,0,0,0,0,0,0],portal:false,met:!!save.camp.met}}}
+ save.chars.push(c);selectChar(c.id);if(hc){restockShop();persist()}return true}
+// Take a hero out of their slot (hardcore death or Delete). A hardcore hero's own stash, gold and upgrades go with them; the last played survivor becomes active.
+function dropChar(c){save.chars=save.chars.filter(q=>q!==c);if(save.char!==c.id)return;for(const f of CHF)delete save[f][c.cls];save.lv[c.cls]={l:1,x:0};save.gear[c.cls]={};save.sk[c.cls]={};save.boons[c.cls]=[];
+ const nx=save.chars.slice().sort((a,b)=>(b.at||0)-(a.at||0))[0];if(nx)loadChar(nx);else{usePool(null);save.char=0}}
+function loseHero(){const c=activeChar();if(!c||!c.hc)return;if(c.n)save.fallen=(save.fallen||[]).concat(c.n.toLowerCase());dropChar(c)}
 const RKEY='descent_run_v1';
 if(!save.chars){save.chars=[];save.charN=1;save.char=0;// first launch with characters: an existing save keeps its three heroes, a new player starts with none
  if(hadSave){const rn=readRun();if(rn)save.cls=rn.cls;for(const k in CLASSES){const d={};for(const f of CHF)d[f]=save[f][k];const c={id:save.charN++,cls:k,d};save.chars.push(c);if(k===save.cls)save.char=c.id}}}
@@ -712,7 +733,7 @@ function newRun(startAt){startAt=Math.max(1,startAt||1);const p=makePlayer(save.
  run=baseRun({players:[p],depth:startAt-1,nextBoss:startAt+4+Math.floor(Math.random()*6)});nextFloor()}
 // Run record: what the hero is carrying, saved on every new floor, every 10 s and when the app goes to the background.
 // If the app closes mid-run the hero is back in camp next time with what is recorded here; a hero who had died stays dead.
-function checkpoint(){if(window.__xfer)return;const r=run,p=r.players[0];persist();try{localStorage.setItem(RKEY,JSON.stringify({depth:r.depth,gold:r.gold,pack:r.pack,cls:p.cls,bag:p.bag,dead:!p.alive}))}catch(e){}}
+function checkpoint(){if(window.__xfer)return;const r=run,p=r.players[0];persist();try{localStorage.setItem(RKEY,JSON.stringify({depth:r.depth,gold:r.gold,pack:r.pack,cls:p.cls,char:save.char,bag:p.bag,dead:!p.alive}))}catch(e){}}
 function clearCheckpoint(){if(window.__xfer)return;try{localStorage.removeItem(RKEY)}catch(e){}}
 const saveRun=()=>{if(G.mode==='play'&&run&&!run.ended)checkpoint()};
 setInterval(saveRun,10000);
@@ -720,9 +741,12 @@ setInterval(saveRun,10000);
 function bankRun(gold,pack,bag){save.gold+=gold;for(const k in SUPPLY)save.bag[k]=Math.min(SUPPLY[k].max,(save.bag[k]||0)+(bag[k]||0));
  let sold=0;for(const it of pack){if(save.stash.length<save.stashCap||it.b==='glyph')save.stash.push(it);else{save.gold+=itemValue(it);sold++}}return sold}
 // death: worn gear, waypoint and boons are gone and a grave appears; returns how many items were worn
-function buryHero(cls,depth){const worn=Object.keys(save.gear[cls]).length;save.gear[cls]={};save.graves.push({cls,lv:save.lv[cls].l,floor:depth,t:Date.now(),p:save.graveN++%21});if(save.graves.length>21)save.graves.shift();delete save.way[cls];save.boons[cls]=[];return worn}
+function buryHero(cls,depth){const ch=activeChar(),worn=Object.keys(save.gear[cls]).length;save.gear[cls]={};save.graves.push({cls,lv:save.lv[cls].l,floor:depth,t:Date.now(),p:save.graveN++%21,...(ch&&ch.n?{n:ch.n}:{}),...(ch&&ch.hc?{hc:1}:{})});if(save.graves.length>21)save.graves.shift();delete save.way[cls];save.boons[cls]=[];return worn}
 let backMsg=null;// shown once on the next walk into camp
-function settleRun(){const c=readRun();if(!c){clearCheckpoint();return}
+function hcEpitaph(name,cls,lv,depth){return`<b>${esc(name)}</b>, level ${lv} ${CLASSES[cls].name}, died on floor ${depth} and is gone for good, along with their gear, stash, gold and upgrades.<br><small>A gravestone in camp bears their name.</small>`}
+function deadSheet(t){sheetEl.innerHTML=`<div class="backdrop"></div><div class="sheet"><h2>Your hero is dead</h2><div class="summary dead">${t}</div><div class="row"><button data-close="1">Continue</button></div></div>`;sheetEl.classList.remove('hidden')}
+function settleRun(){const c=readRun();if(!c||c.char!=null&&c.char!==save.char){clearCheckpoint();return}
+ if(c.dead&&isHC()){const s=hcEpitaph(heroName(activeChar()),c.cls,save.lv[c.cls].l,c.depth);buryHero(c.cls,c.depth);loseHero();backMsg={s,cls:'dead',hc:1};clearCheckpoint();persist();return}
  if(c.dead){buryHero(c.cls,c.depth);backMsg={s:`You died on floor ${c.depth}. Everything you carried was lost.`,cls:'dead'}}
  else{const n=(c.pack||[]).length,sold=bankRun(c.gold||0,c.pack||[],c.bag||{});backMsg={s:`The game closed while you were on floor ${c.depth}. You are safe in camp with <b>${c.gold||0}</b> gold and <b>${n}</b> item${n===1?'':'s'} from the run.${sold?` The stash was full, so ${sold} were sold.`:''}`,cls:''}}
  restockShop();clearCheckpoint();persist()}
@@ -763,6 +787,8 @@ function endRun(kind){const r=run,p=r.players[0];if(r.ended)return;r.ended=true;
  if(G.inv)closeInv();
  if(kind==='escape'||kind==='test'){if(kind==='escape')save.way[p.cls]=Math.max(save.way[p.cls]||0,r.depth);const sold=bankRun(r.gold,r.pack,p.bag);
   s=`${kind==='test'?'Test exit from':'You escaped from'} floor ${r.depth} with <b>${r.gold}</b> gold and <b>${r.pack.length}</b> items.${sold?` The stash was full, so ${sold} were sold.`:''}`}
+ else if(isHC()){s=hcEpitaph(heroName(activeChar()),p.cls,lv,r.depth)+`<br><small>${r.kills} kills · ${r.chests} chests · ${r.bosses} bosses</small>`;
+  buryHero(p.cls,r.depth);loseHero();clearCheckpoint();persist();G.paused=false;document.getElementById('pause').classList.add('hidden');campTab='hero';campMsg='';sel=null;multi=null;G.mode='camp';showCamp();campEl.scrollTop=0;deadSheet(s);return}
  else{const worn=buryHero(p.cls,r.depth);cls='dead';
   s=`You died on floor ${r.depth}. Lost everything you carried: <b>${r.gold}</b> gold, <b>${r.pack.length}</b> looted items, <b>${worn}</b> equipped items and your supplies.`}
  s+=`<br><small>${r.kills} kills · ${r.chests} chests · ${r.bosses} bosses · ${CLASSES[p.cls].name} is level ${lv}</small>`;
@@ -1822,7 +1848,7 @@ function mapRect(L){return{x:W-L.ms-14,y:6,w:L.ms+8,h:L.ms+8}}
 function hud(){const r=run,p=r.players[0],L=layout(),lv=save.lv[p.cls];
  const cur=r.fl.curse,bh=(cur?76:58)+18;
  X.fillStyle='rgba(0,0,0,.5)';X.fillRect(10,10,190,bh);
- X.font='700 14px Cinzel,serif';X.textAlign='left';X.fillStyle=p.col;X.fillText(`${CLASSES[p.cls].name} · Lv ${lv.l}`,18,30);
+ X.font='700 14px Cinzel,serif';X.textAlign='left';X.fillStyle=p.col;X.fillText(`${heroName(activeChar())} · Lv ${lv.l}`,18,30,174);
  X.fillStyle='#2a2016';X.fillRect(18,37,174,6);X.fillStyle='#8fd36a';X.fillRect(18,37,174*lv.x/xpNeed(lv.l),6);
  X.font='600 13px Inter,sans-serif';X.fillStyle='#efe2cc';X.fillText(`Floor ${r.depth}`,18,60);X.fillStyle='#f0c070';X.fillText(`Gold ${r.gold}`,96,60);
  if(cur){X.fillStyle='#c890ff';X.fillText(`Cursed: ${CURSES[cur].name}`,18,78)}
@@ -2072,19 +2098,21 @@ invEl.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)retu
 
 /* ================= Camp (HTML) ================= */
 const campEl=document.getElementById('camp');let testFloor=1,newCls=null,campTab='hero',campMsg='',campCls='',confirmJunk=null;
+const EMPTY_SLOT='<button class="cls open" data-newchar="1"><b>Empty slot</b><small>New hero</small></button>';
 function showCamp(summary,cls){if(summary!==undefined){campMsg=summary;campCls=cls||''}campEl.classList.remove('hidden');newCls=null;syncChar();
+ if(!activeChar()){campEl.innerHTML=`<div class="panel"><h1>DESCENT</h1><h3>Choose your hero · 0 of ${CHAR_SLOTS} slots</h3><div class="classes">${EMPTY_SLOT.repeat(CHAR_SLOTS)}</div><button id="tomenu" style="width:100%;margin-top:14px">Main menu</button></div>`;return}// the only hero died a hardcore death
  const sel=CLASSES[save.cls],tabs=[['hero','Hero'],['gear','Gear'],['skills','Skills'],['stash','Stash'],['vendor','Vendor'],['upgrades','Upgrades']];
  let body='';
  if(campTab==='hero'){
   body=`${campMsg?`<div class="summary ${campCls}">${campMsg}</div>`:''}
   <div class="stats"><span>Gold <b>${save.gold}</b></span><span>Deepest floor <b>${save.best}</b></span></div>
   <h3>Choose your hero · ${save.chars.length} of ${CHAR_SLOTS} slots</h3>
-  <div class="classes">${save.chars.map(ch=>{const k=ch.cls,d=ch.d,L=d.lv,n=Object.keys(d.gear).length,on=ch.id===save.char;return`<button class="cls ${on?'sel':''}" data-char="${ch.id}"><img class="pix clsprev" src="${heroURL(k,d.gear)}" alt=""><b>${CLASSES[k].name}</b><span class="lv">Level ${L.l}</span><span class="xpb"><i style="width:${Math.round(100*L.x/xpNeed(L.l))}%"></i></span><small>${n} item${n===1?'':'s'} worn${d.way>1?` · waypoint ${d.way}`:''}</small></button>`}).join('')}${Array.from({length:Math.max(0,CHAR_SLOTS-save.chars.length)},()=>'<button class="cls open" data-newchar="1"><b>Empty slot</b><small>New hero</small></button>').join('')}</div>
-  <button id="delChar" style="width:100%;margin-top:8px;color:#e08a78;border-color:#5a2a20">Delete ${sel.name}, level ${save.lv[save.cls].l}</button>
+  <div class="classes">${save.chars.map(ch=>{const k=ch.cls,d=ch.d,L=d.lv,n=Object.keys(d.gear).length,on=ch.id===save.char;return`<button class="cls ${on?'sel':''}${ch.hc?' hc':''}" data-char="${ch.id}"><img class="pix clsprev" src="${heroURL(k,d.gear)}" alt=""><b>${esc(heroName(ch))}${ch.hc?SKULL:''}</b><span class="lv">Level ${L.l}${ch.n?` ${CLASSES[k].name}`:''}</span><span class="xpb"><i style="width:${Math.round(100*L.x/xpNeed(L.l))}%"></i></span><small>${n} item${n===1?'':'s'} worn${d.way>1?` · waypoint ${d.way}`:''}</small></button>`}).join('')}${EMPTY_SLOT.repeat(Math.max(0,CHAR_SLOTS-save.chars.length))}</div>
+  <button id="delChar" style="width:100%;margin-top:8px;color:#e08a78;border-color:#5a2a20">Delete ${esc(heroName(activeChar()))}, level ${save.lv[save.cls].l}</button>
   <div class="kit">${sel.skills.map(k=>`<div><b>${SKILLS[k].name}</b>${SKILLS[k].desc} ${SKILLS[k].cost} mana.</div>`).join('')}<div class="u"><b>${ULTS[sel.ult].name}</b>${ULTS[sel.ult].desc}</div></div>
   <h3>${sel.name} stats</h3><div class="herohead"><img class="pix heroprev" draggable="false" src="${heroURL(save.cls)}" alt="${sel.name} in current gear"><div class="statgrid" style="flex:1">${statRows(heroStats(save.cls))}</div></div>
   ${(save.boons[save.cls]||[]).length?boonsHTML(save.cls):''}
-  <div class="help"><b>Hardcore rules.</b> Dying loses everything you carried: gold found, looted items, your equipped gear and supplies. Only the stash, banked gold and class levels are safe. Escape with a scroll (channelled; moving or getting hit interrupts it) or a portal. Bosses seal the stairs every 5 to 10 floors and drop a boss chest. Deeper floors have rarer exits, less healing and better loot. Cursed floors are harder and pay more.</div>`}
+  <div class="help">${isHC()?'<b>Hardcore hero.</b> Death is permanent: this hero is gone, with their levels, gear, stash, gold and upgrades. Their stash, gold, supplies and upgrades are not shared with your other heroes.':'<b>When you die.</b> Dying loses everything you carried: gold found, looted items, your equipped gear and supplies. Only the stash, banked gold and class levels are safe.'} Escape with a scroll (channelled; moving or getting hit interrupts it) or a portal. Bosses seal the stairs every 5 to 10 floors and drop a boss chest. Deeper floors have rarer exits, less healing and better loot. Cursed floors are harder and pay more.</div>`}
  else if(campTab==='gear'){body=gearHTML(campCtx,null,true)}
  else if(campTab==='skills'){body=skillsHTML(save.cls)}
  else if(campTab==='stash'){const cnt=RN.map((n,i)=>[n,save.stash.filter(it=>it.r===i).length]).filter(x=>x[1]);
@@ -2101,7 +2129,7 @@ function showCamp(summary,cls){if(summary!==undefined){campMsg=summary;campCls=c
  campEl.innerHTML=`<div class="panel">
  <svg class="fire" viewBox="0 0 90 90" aria-hidden="true"><ellipse cx="45" cy="80" rx="30" ry="6" fill="#2a1a10"/><rect x="18" y="70" width="54" height="8" rx="4" fill="#5a3a22" transform="rotate(-12 45 74)"/><rect x="18" y="70" width="54" height="8" rx="4" fill="#6a4428" transform="rotate(12 45 74)"/><path d="M45 14C56 32 64 42 60 58C57 70 33 70 30 58C27 46 36 40 38 30C42 40 46 38 45 14Z" fill="#e8542a"/><path d="M45 36C52 46 54 52 52 60C50 66 40 66 38 60C36 54 42 50 45 36Z" fill="#ffc44a"/></svg>
  <button id="testBtn" class="setbtn testbtn" aria-label="Testing">Testing</button><button id="setBtn" class="setbtn" aria-label="Settings"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M7 1h2l.4 2 1.3.6 1.7-1.2 1.4 1.4-1.2 1.7.6 1.3 2 .4v2l-2 .4-.6 1.3 1.2 1.7-1.4 1.4-1.7-1.2-1.3.6L9 15H7l-.4-2-1.3-.6-1.7 1.2-1.4-1.4 1.2-1.7L2.8 9.4 1 9V7l2-.4.6-1.3-1.2-1.7 1.4-1.4 1.7 1.2L6.6 3zM8 5.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5z"/></svg>Settings</button>
- <h1>DESCENT</h1><div class="sub">Camp · ${sel.name}, level ${save.lv[save.cls].l}</div>
+ <h1>DESCENT</h1><div class="sub">Camp · ${esc(heroName(activeChar()))}, level ${save.lv[save.cls].l}${isHC()?' · Hardcore':''}</div>
  <div class="tabs" role="tablist">${tabs.map(([k,n])=>`<button role="tab" aria-selected="${campTab===k}" class="${campTab===k?'on':''}" data-tab="${k}">${n}</button>`).join('')}</div>
  ${body}
  <button id="tocamp" class="big">Go to camp</button><p class="help" style="text-align:center">Walk to the labyrinth entrance in camp to descend${(save.way[save.cls]||0)>1?` or return to floor ${save.way[save.cls]}`:''}.</p>
@@ -2150,22 +2178,35 @@ function xferClick(e){const m=document.getElementById('xMsg');
 function skClick(t,cls){if(t.dataset.skpath){skPath=+t.dataset.skpath;skConfirm=false;return true}
  if(t.dataset.skrefund){if(skConfirm)skRefund(cls);else skConfirm=true;return true}return false}
 /* New Game: pick a class; adds a level 1 character and walks into camp. Existing characters, stash and gold are untouched. */
-/* Delete a hero (KRA): the selected hero, after a confirm sheet. Worn gear goes with them; stash, gold and other heroes stay. */
-function askDelete(){const c=activeChar();if(!c)return;syncChar();const n=Object.keys(c.d.gear).length,nm=CLASSES[c.cls].name;
- sheetEl.innerHTML=`<div class="backdrop" data-close="1"></div><div class="sheet"><h2>Delete this hero?</h2><p class="help"><b>${nm}, level ${c.d.lv.l}</b>, will be gone for good, with their levels, skills${n?` and the ${n===1?'item':n+' items'} they are wearing`:''}. This cannot be undone.</p><p class="help">Your stash, gold and other heroes are kept.</p><div class="row"><button data-close="1">Keep hero</button><button data-delchar="${c.id}" style="background:#6a1a12;border-color:#d65a3a;color:#fff">Delete forever</button></div></div>`;sheetEl.classList.remove('hidden')}
-function deleteChar(id){save.chars=save.chars.filter(c=>c.id!==id);if(save.char===id){const nx=save.chars[0];if(nx)loadChar(nx);else save.char=0}persist();sel=null;closeSheet();if(save.chars.length)showCamp();else{campEl.classList.add('hidden');showMenu()}}
+/* Delete a hero (KRA): the selected hero, after a confirm sheet. Worn gear goes with them; stash, gold and other heroes stay (a hardcore hero's own stash and gold go too). */
+function askDelete(){const c=activeChar();if(!c)return;syncChar();const n=Object.keys(c.d.gear).length,nm=esc(heroName(c));
+ sheetEl.innerHTML=`<div class="backdrop" data-close="1"></div><div class="sheet"><h2>Delete this hero?</h2><p class="help"><b>${nm}, level ${c.d.lv.l}${c.n?` ${CLASSES[c.cls].name}`:''}</b>, will be gone for good, with their levels, skills${n?` and the ${n===1?'item':n+' items'} they are wearing`:''}. This cannot be undone.</p><p class="help">${c.hc?'This hardcore hero\'s own stash, gold, supplies and upgrades are deleted too. Your other heroes and the stash they share are kept.':'Your stash, gold and other heroes are kept.'}</p><div class="row"><button data-close="1">Keep hero</button><button data-delchar="${c.id}" style="background:#6a1a12;border-color:#d65a3a;color:#fff">Delete forever</button></div></div>`;sheetEl.classList.remove('hidden')}
+function deleteChar(id){const c=save.chars.find(q=>q.id===id);if(c)dropChar(c);persist();sel=null;closeSheet();if(save.chars.length)showCamp();else{campEl.classList.add('hidden');showMenu()}}
 function showFull(){sheetEl.innerHTML=`<div class="backdrop" data-close="1"></div><div class="sheet"><h2>All ${CHAR_SLOTS} character slots are full</h2><p class="help">Delete a hero on Character Select to free a slot. Nobody is overwritten.</p><div class="row"><button data-close="1">OK</button></div></div>`;sheetEl.classList.remove('hidden')}
+let newName='',newHC=false,newHCok=false;// kept while the class is being picked
+// Hardcore (KRA): ticking the box opens the warning with its own confirm button; the hero can't begin until it is confirmed
+function hcBoxHTML(){return`<div class="hcbox${newHC?' on':''}"><label class="hcrow"><input id="newHC" type="checkbox" ${newHC?'checked':''}><span class="skullring">${SKULL}</span><span>Hardcore</span></label>${newHC?`<div class="hcinfo"><p>This character loses everything upon death: all of their levels, and every item in their inventory and stash. Their gold and upgrades go too, and nothing is shared with your other heroes.</p><button id="hcOk" ${newHCok?'disabled':''}>${newHCok?'Hardcore confirmed':'Confirm hardcore'}</button></div>`:''}</div>`}
+const drawHC=()=>{document.getElementById('hcBox').innerHTML=hcBoxHTML();document.getElementById('newErr').textContent=''};
+const resetNew=()=>{newName='';newHC=newHCok=false};
 function showNew(cls){newCls=cls;const c=CLASSES[cls];campEl.classList.remove('hidden');campEl.innerHTML=`<div class="panel"><h1 style="font-size:32px">New Game</h1><div class="sub">Choose a class for your new hero</div>
  <div class="classes" style="margin-top:14px">${Object.entries(CLASSES).map(([k,q])=>`<button class="cls ${k===cls?'sel':''}" data-newcls="${k}" aria-pressed="${k===cls}"><img class="pix clsprev" src="${heroURL(k,{main:{b:q.starter,r:0}})}" alt=""><b>${q.name}</b><small>${q.desc}</small></button>`).join('')}</div>
  <div class="kit">${c.skills.map(k=>`<div><b>${SKILLS[k].name}</b>${SKILLS[k].desc} ${SKILLS[k].cost} mana.</div>`).join('')}<div class="u"><b>${ULTS[c.ult].name}</b>${ULTS[c.ult].desc}</div></div>
+ <h3><label for="newName">Name</label></h3><input id="newName" class="namefld" type="text" maxlength="${NAME_MAX}" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="Name your hero" value="${esc(newName)}">
+ <div id="hcBox">${hcBoxHTML()}</div>
+ <p id="newErr" class="formerr" role="alert"></p>
  <button id="newGo" class="big">Begin as ${c.name}</button><p class="help" style="text-align:center">Starts at level 1 with a ${STARTER[c.starter]}.${save.chars.length?' Your other heroes, stash and gold are kept.':''}</p>
  <button id="tomenu" style="width:100%;margin-top:4px">Main menu</button></div>`;campEl.scrollTop=0}
+campEl.addEventListener('input',e=>{if(e.target.id==='newName'){newName=e.target.value;document.getElementById('newErr').textContent=''}else if(e.target.id==='newHC'){newHC=e.target.checked;newHCok=false;drawHC();document.getElementById('newHC').focus()}});
+campEl.addEventListener('keydown',e=>{if(e.target.id==='newName'&&e.key==='Enter')e.target.blur()});
 campEl.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
  if(t.id==='tomenu'){campMsg='';sel=null;multi=null;campEl.classList.add('hidden');showMenu();return}
  if(t.dataset.newcls){showNew(t.dataset.newcls);return}
  if(t.id==='delChar'){askDelete();return}
- if(t.dataset.newchar){showNew(save.cls);return}
- if(t.id==='newGo'){if(!createChar(newCls)){showFull();return}newCls=null;campTab='hero';intoCamp();return}
+ if(t.dataset.newchar){resetNew();showNew(save.cls);return}
+ if(t.id==='hcOk'){newHCok=true;drawHC();return}
+ if(t.id==='newGo'){const n=cleanName(newName),err=!n?'Give your hero a name first.':(save.fallen||[]).includes(n.toLowerCase())?`${n} died a hardcore death. Choose a new name.`:newHC&&!newHCok?'Confirm hardcore first, or untick the box.':'';
+  if(err){document.getElementById('newErr').textContent=err;return}
+  if(!createChar(newCls,n,newHC)){showFull();return}newCls=null;resetNew();campTab='hero';intoCamp();return}
  if((t.id==='tocamp'||t.id==='gotest')&&save.opt.landscape)tryLandscape();if(skClick(t,save.cls)){showCamp();return}
  if(t.id==='setBtn'){setTab='gen';showSettings();return}
  if(t.id==='testBtn'){showTesting();return}
@@ -2188,10 +2229,12 @@ function askPortal(){G.paused=true;input.joy=null;input.atk=null;const r=run;doc
 document.getElementById('portalGo').addEventListener('click',()=>{portalEl.classList.add('hidden');G.paused=false;endRun('escape')});
 document.getElementById('portalStay').addEventListener('click',()=>{portalEl.classList.add('hidden');G.paused=false});
 const pauseEl=document.getElementById('pause');
-function setPause(v){G.paused=v;pauseEl.classList.toggle('hidden',!v);input.joy=null;input.atk=null}
+let abandonArm=false;
+function setPause(v){G.paused=v;abandonArm=false;abandonText();pauseEl.classList.toggle('hidden',!v);input.joy=null;input.atk=null}
 document.getElementById('resume').addEventListener('click',()=>setPause(false));
 document.getElementById('xferP').addEventListener('click',()=>showTransfer());
-document.getElementById('abandon').addEventListener('click',()=>{setPause(false);endRun('death')});
+function abandonText(){document.getElementById('abandon').textContent=!isHC()?'Abandon run (counts as death)':abandonArm?'Tap again: this hero dies for good':'Abandon run (this hero dies for good)'}
+document.getElementById('abandon').addEventListener('click',()=>{if(isHC()&&!abandonArm){abandonArm=true;abandonText();return}setPause(false);endRun('death')});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)saveRun();if(document.hidden&&G.mode==='play'&&!G.inv)setPause(true)});
 
 /* ================= Camp town (v72) =================
@@ -2737,24 +2780,24 @@ function use(t){if(busy()||st.rit)return;
  else if(t.k==='gate')askEnter();
  else if(t.k==='stone')touchStone(t.i);
  else if(t.k==='portal')uiNote('The portal hums, but it leads nowhere. Not yet.');
- else if(t.k==='grave'){const g=t.g,c=CLASSES[g.cls];sheet(`<h2>Here lies a ${c?c.name:'hero'}</h2><p class="help" style="font-style:italic">Level ${g.lv}. Fell on floor ${g.floor}${g.t?`, ${new Date(g.t).toLocaleDateString()}`:''}.</p><p class="help">Everything they carried was lost.</p><div class="row"><button data-close="1">Leave them be</button></div>`)}}
+ else if(t.k==='grave'){const g=t.g,c=CLASSES[g.cls];sheet(`<h2>Here lies ${g.n?esc(g.n):`a ${c?c.name:'hero'}`}</h2><p class="help" style="font-style:italic">${g.hc?'Hardcore. ':''}Level ${g.lv}${g.n&&c?` ${c.name}`:''}. Fell on floor ${g.floor}${g.t?`, ${new Date(g.t).toLocaleDateString()}`:''}.</p><p class="help">${g.hc?'They had one life, and it ended here.':'Everything they carried was lost.'}</p><div class="row"><button data-close="1">Leave them be</button></div>`)}}
 function openMenu(tab){input.joy=null;st.go=null;closeSheet();G.mode='camp';campTab=tab;sel=null;multi=null;mConfirm=false;confirmJunk=null;campMsg='';showCamp()}
 function askEnter(){const cls=save.cls,c=CLASSES[cls],w=save.way[cls]||0;
- sheet(`<h2>Enter the Labyrinth?</h2><p class="help">${c.name}, level ${save.lv[cls].l}. Dying below loses everything you carry.</p>
- ${w>1?`<button class="big" data-town="way" style="margin-top:8px">Return to floor ${w}</button><button data-town="d1" style="width:100%;margin-top:8px">Start again from floor 1</button><p class="help" style="text-align:center">${c.name}'s waypoint is the deepest floor they escaped from. It is lost if they die.</p>`:`<button class="big" data-town="d1" style="margin-top:8px">Descend</button>`}
+ sheet(`<h2>Enter the Labyrinth?</h2><p class="help">${esc(heroName(activeChar()))}, level ${save.lv[cls].l}. ${isHC()?'<b style="color:#ff7a66">Hardcore: if you die below, this hero is gone for good.</b>':'Dying below loses everything you carry.'}</p>
+ ${w>1?`<button class="big" data-town="way" style="margin-top:8px">Return to floor ${w}</button><button data-town="d1" style="width:100%;margin-top:8px">Start again from floor 1</button><p class="help" style="text-align:center">${esc(heroName(activeChar()))}'s waypoint is the deepest floor they escaped from. It is lost if they die.</p>`:`<button class="big" data-town="d1" style="margin-top:8px">Descend</button>`}
  <button data-close="1" style="width:100%;margin-top:8px">Not yet</button>`)}
 const ELDER=[['who','Who are you?','“Someone who stayed. I keep the fire and the graves. Names wear thin down here, so call me Elder. The others did.”'],
  ['place','What is this place?','“The last camp above the dark. Folk came to dig beneath the hill. Something below dug back. These ruins are what is left of them.”'],
  ['stones','What are the standing stones?','“Seven stones, seven marks, and a circle drawn in old blood. The pages that wake them were torn from a book and scattered below. Find one, bring it to its stone.”'],
  ['graves','Whose graves are those?','“Every soul who falls below gets a stone out there. I tend them. Try not to give me more work.”'],
  ['help','Remind me how things work','TUT']];
-const TUT=`<p class="help">Drag on the left of the screen to walk. Tap anything to walk over and use it, or press the round button when you are close.</p>
+const TUT=()=>`<p class="help">Drag on the left of the screen to walk. Tap anything to walk over and use it, or press the round button when you are close.</p>
 <p class="help">The smith trades gear and supplies. Your stash chest keeps what you bring back. The stairs in the old mound lead down into the Labyrinth.</p>
-<p class="help">Die below and you lose everything you carried. Only the stash, banked gold and your hero's levels are safe. Escape with a scroll or through a portal.</p>`;
+<p class="help">${isHC()?'You have one life. Die below and it is over: levels, gear, stash and gold all go with you.':"Die below and you lose everything you carried. Only the stash, banked gold and your hero's levels are safe."} Escape with a scroll or through a portal.</p>`;
 function talk(q){const first=!save.camp.met;
- if(first){save.camp.met=true;persist();sheet(`<h2>The Elder</h2><p class="help" style="font-style:italic">“Another one walks out of the dark. Sit, warm your hands. Listen.”</p>${TUT}<div class="row"><button class="pri" data-close="1">I will remember</button></div>`);return}
+ if(first){save.camp.met=true;persist();sheet(`<h2>The Elder</h2><p class="help" style="font-style:italic">“Another one walks out of the dark. Sit, warm your hands. Listen.”</p>${TUT()}<div class="row"><button class="pri" data-close="1">I will remember</button></div>`);return}
  const a=q?ELDER.find(e=>e[0]===q):null;
- sheet(`<h2>The Elder</h2>${a?(a[2]==='TUT'?TUT:`<p class="help" style="font-style:italic">${a[2]}</p>`):`<p class="help" style="font-style:italic">“The fire is warm. Ask, if you must.”</p>`}
+ sheet(`<h2>The Elder</h2>${a?(a[2]==='TUT'?TUT():`<p class="help" style="font-style:italic">${a[2]}</p>`):`<p class="help" style="font-style:italic">“The fire is warm. Ask, if you must.”</p>`}
  <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">${ELDER.filter(e=>!a||e[0]!==a[0]).map(e=>`<button data-town="ask" data-q="${e[0]}">${e[1]}</button>`).join('')}<button data-close="1">Farewell</button></div>`)}
 function touchStone(k){const g=save.camp.glyphs;
  if(save.camp.portal){uiNote('The glyph burns cold and steady');return}
@@ -2855,7 +2898,7 @@ function render(){if(!built)return;const s=TS/WP,f=Math.floor(st.t*FPS)%NF,t=st.
  for(const q of TGT){if(!q.name||dist(q)>6)continue;const x=ox+q.hx*TS,y=oy+(q.hy-q.hr-.15)*TS,w=X.measureText(q.name).width+10;X.fillStyle='rgba(0,0,0,.55)';X.fillRect(x-w/2,y-9,w,15);X.fillStyle=st.cur===q?'#ffe9b0':'#efe2cc';X.fillText(q.name,x,y+2)}
  hud()}
 function hud(){const L=layout(),cls=save.cls,lv=save.lv[cls],c=CLASSES[cls],w=save.way[cls]||0;
- X.fillStyle='rgba(0,0,0,.5)';X.fillRect(10,10,190,76);X.font='700 14px Cinzel,serif';X.textAlign='left';X.fillStyle=c.col||'#d9a441';X.fillText(`${c.name} · Lv ${lv.l}`,18,30);
+ X.fillStyle='rgba(0,0,0,.5)';X.fillRect(10,10,190,76);X.font='700 14px Cinzel,serif';X.textAlign='left';X.fillStyle=c.col||'#d9a441';X.fillText(`${heroName(activeChar())} · Lv ${lv.l}`,18,30,174);
  X.fillStyle='#2a2016';X.fillRect(18,37,174,6);X.fillStyle='#8fd36a';X.fillRect(18,37,174*lv.x/xpNeed(lv.l),6);
  X.font='600 13px Inter,sans-serif';X.fillStyle='#efe2cc';X.fillText('The Camp',18,60);X.fillStyle='#f0c070';X.fillText(`Gold ${save.gold}`,96,60);
  X.font='600 11px Inter,sans-serif';X.fillStyle='#b8a890';X.fillText(w>1?`Waypoint: floor ${w}`:'No waypoint yet',18,78);
@@ -2963,12 +3006,13 @@ function rotatePrompt(){X.fillStyle='rgba(5,4,3,.92)';X.fillRect(0,0,W,H);const 
 // title (tap skips) -> main menu -> Continue / New Game / Character Select / Settings
 const menuEl=document.getElementById('menu'),fadeIn=el=>{if(el.animate)el.animate([{opacity:0},{opacity:1}],500)};
 function showMenu(){TITLESCR.menu();const ch=activeChar(),b=menuEl.querySelector('[data-menu=cont]');
- b.disabled=!ch;b.innerHTML='Continue'+(ch?`<small>${CLASSES[ch.cls].name}, level ${save.lv[ch.cls].l}</small>`:'');menuEl.querySelector('[data-menu=chars]').disabled=!ch;menuEl.classList.remove('hidden');fadeIn(menuEl)}
+ b.disabled=!ch;b.innerHTML='Continue'+(ch?`<small>${esc(heroName(ch))}, level ${save.lv[ch.cls].l}${ch.hc?' · Hardcore':''}</small>`:'');menuEl.querySelector('[data-menu=chars]').disabled=!ch;menuEl.classList.remove('hidden');fadeIn(menuEl);
+ if(backMsg&&backMsg.hc){const m=backMsg;backMsg=null;deadSheet(m.s)}}
 // Continue always starts in camp, even if the app was closed or crashed mid-run (KRA): see settleRun
 function intoCamp(){if(save.opt.landscape)tryLandscape();const m=backMsg;backMsg=null;TOWN.enter('menu',m&&m.s,m&&m.cls)}
 menuEl.addEventListener('click',e=>{const t=e.target.closest('[data-menu]');if(!t||t.disabled)return;const a=t.dataset.menu;if(a==='set'){setTab='gen';showSettings();return}if(a==='new'&&slotsFull()){showFull();return}
  menuEl.classList.add('hidden');if(a==='cont'){intoCamp();return}
- G.mode='camp';if(a==='new')showNew(save.cls);else{campTab='hero';campMsg='';showCamp()}fadeIn(campEl)});
+ G.mode='camp';if(a==='new'){resetNew();showNew(save.cls)}else{campTab='hero';campMsg='';showCamp()}fadeIn(campEl)});
 settleRun();
 TITLESCR.start(showMenu);
 requestAnimationFrame(frame);
