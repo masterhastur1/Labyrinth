@@ -60,7 +60,7 @@ button:disabled{opacity:.4;cursor:default}
 .hcbox{margin-top:12px;border:1px solid #4a3828;border-radius:12px;background:#1c140e}.hcbox.on{border-color:#e0342a;background:#2a0c0a}.hcrow{display:flex;gap:12px;align-items:center;padding:10px 12px;min-height:44px;cursor:pointer;font-weight:700}.hcrow input{flex:none;width:24px;height:24px;margin:0;accent-color:#c8452a}
 .hcinfo{padding:0 12px 12px}.hcinfo p{margin:0 0 10px;font-size:14px}.hcinfo .hcxp{color:#8fd36a;font-weight:600}.hcinfo button{width:100%;border-color:#e0342a;background:#4a1410;font-weight:700}.hcinfo button:disabled{opacity:1;background:none;color:#ff9a88}
 .tomb{justify-content:flex-start;border:2px solid #6a2a22;background:#1a1412}.tomb img{filter:grayscale(1) brightness(.8)}.tomb small{color:#e08a78}.tomb.none{border:1px dashed #4a3828;background:none;justify-content:center;min-height:140px;color:var(--quiet);border-radius:12px;font-size:13px}
-.athead{margin:16px 0 8px}.athead h3{margin:0}.atrow{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #2a2016}.atrow .n{flex:1}.atrow .n small{display:block;color:var(--quiet);font-size:12px;line-height:1.35}.atrow button{width:44px;height:44px;padding:0;font-size:22px;line-height:1;flex:none}.atv{min-width:34px;text-align:center;font-size:17px}.atv.stg{color:#8fd36a}.atref{width:100%;margin-top:10px}.atgo{display:flex;gap:8px;margin-top:10px}.atgo button{flex:1}.atgo .pri{background:#6a4a18;border-color:var(--gold)}.ptdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--gold);vertical-align:middle;margin-left:3px}
+.athead{margin:16px 0 8px}.athead h3{margin:0}.atrow{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #2a2016}.atrow .n{flex:1}.atrow .n small{display:block;color:var(--quiet);font-size:12px;line-height:1.35}.atrow button{width:44px;height:44px;padding:0;font-size:22px;line-height:1;flex:none}.atv{min-width:34px;text-align:center;font-size:17px}.atv.stg{color:#8fd36a}.atref{width:100%;margin-top:10px}.atref.arm{background:#6a1a12;border-color:#d65a3a;color:#fff}.atgo{display:flex;gap:8px;margin-top:10px}.atgo button{flex:1}.atgo .pri{background:#6a4a18;border-color:var(--gold)}.ptdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--gold);vertical-align:middle;margin-left:3px}
 .pager{display:flex;justify-content:center;align-items:center;gap:4px;margin-top:12px;color:var(--quiet)}.pager button{min-width:40px;min-height:40px;padding:4px;border-radius:8px;font-size:13px;font-weight:600}.pager button.on{border-color:var(--gold);color:var(--gold);background:#3a2814}
 .formerr{color:#ff7a66;font-size:14px;text-align:center;margin:10px 0 0}.formerr:empty{display:none}
 .cls .lv{color:var(--gold);font-size:13px;font-weight:600}
@@ -1979,21 +1979,21 @@ function statRows(st){const pc=v=>Math.round(v*100)+'%';
  return[['Health',st.maxhp],['Mana',st.mana],['Damage',Math.round(st.dmg)],['Armor',`${Math.round(st.armor)} (${pc(st.dr!=null?st.dr:armorDR(st.armor))})`],['Crit chance',pc(st.crit)],['Crit damage',pc(st.critMult)],['Attack speed',(st.atkSpd>=0?'+':'')+pc(st.atkSpd)],['Move speed',st.spd.toFixed(1)],['Block',pc(st.block)],['Life steal',pc(st.lifeSteal)],['Cooldowns',(st.cdr?'−':'')+pc(st.cdr)],['Magic find','+'+pc(st.mf)]].concat(st.immPoison||st.immBurn||st.immCold?[['Immune to',[st.immPoison&&'Poison',st.immBurn&&'Burning',st.immCold&&'Cold'].filter(Boolean).join(', ')]]:[])
   .map(([a,b])=>`<span>${a}<b>${b}</b></span>`).join('')}
 /* Attribute panel: + and - only stage points (atPend); nothing is spent until Confirm.
-   Refund (KRA): takes back every spent point. Separate from the skill tree's refund: its own free first one per hero
-   (count in save.attrRef[cls]), then 100,000 gold, then 1 million each (ATTR_REFUND; the last price repeats), tap twice. Starting values and gear are not touched. */
-const ATTR_REFUND=[0,100000,1000000],atRefPrice=n=>ATTR_REFUND[Math.min(n,ATTR_REFUND.length-1)],atRefCost=cls=>atRefPrice(save.attrRef[cls]||0);
+   Reset (KRA): one free reset per hero, ever, taking back every spent point. After it (save.attrRef[cls]) confirmed points are
+   locked in for good. Separate from the skill tree's refunds. Starting values and gear are not touched. */
+const atRefUsed=cls=>(save.attrRef[cls]||0)>0;
 let atPend={},atFor=null,atRefArm=false;const atStaged=()=>Object.values(atPend).reduce((a,b)=>a+b,0);
 const fmtGives=o=>Object.entries(o).map(([s,v])=>s==='dmg'||s==='armor'?`+${v.toFixed(1)} ${s==='dmg'?'§':'armor'}`:STAT[s][1]==='pct'?`+${(v*100).toFixed(1)}% ${STAT[s][0].toLowerCase()}`:`+${Math.round(v)} ${STAT[s][0].toLowerCase()}`).join(', ');
 const givesText=(k,a,v)=>fmtGives(attrGives(k,a,v)).replace('§',DMG_KIND[k]+' damage');
 function attrHTML(cls){if(atFor!==save.char){atFor=save.char;atPend={};atRefArm=false}
- const cost=atRefCost(cls),sp=atSpent(cls),cur=heroStats(cls).attr,left=atPoints(cls)-atStaged();
+ const used=atRefUsed(cls),sp=atSpent(cls),cur=heroStats(cls).attr,left=atPoints(cls)-atStaged();
  return`<div class="skhead athead"><h3>Attributes</h3><div class="skpts"><b>${left}</b><small>point${left===1?'':'s'} to spend</small></div></div>
  <div class="atlist">${Object.entries(ATTRS).map(([a,n])=>{const q=atPend[a]||0,v=cur[a]+q;return`<div class="atrow"><div class="n"><b>${n}</b><small>${givesText(cls,a,v)}</small></div><button data-atm="${a}" aria-label="Take back a point of ${n}" ${q?'':'disabled'}>−</button><b class="atv${q?' stg':''}">${v}</b><button data-atp="${a}" aria-label="Add a point of ${n}" ${left>0?'':'disabled'}>+</button></div>`}).join('')}</div>
  ${atStaged()?`<div class="row atgo"><button data-atno="1">Undo</button><button class="pri" data-atok="1">Confirm ${atStaged()} point${atStaged()===1?'':'s'}</button></div>`:''}
  <p class="help" style="margin-top:6px">${ATTR_PTS} points per level, separate from skill points.</p>
- <button data-atref="1" class="atref" ${!sp||save.gold<cost?'disabled':''}>${atRefArm?'Tap again to confirm':`Refund ${sp} spent attribute point${sp===1?'':'s'} · ${cost?cost.toLocaleString()+' g':'free'}`}</button>
- <p class="help" style="margin-top:6px">${(n=>`${n?`This hero's next attribute refund costs ${cost.toLocaleString()} gold from camp.`:'The first attribute refund for this hero is free.'} ${atRefPrice(n+1)>cost?`The one after that costs ${atRefPrice(n+1).toLocaleString()} gold.`:'Later ones cost the same.'}`)(save.attrRef[cls]||0)}</p>`}
-function atRefund(cls){const n=atSpent(cls),c=atRefCost(cls);if(!n||save.gold<c)return;save.gold-=c;save.attr[cls]={};save.attrRef[cls]=(save.attrRef[cls]||0)+1;atPend={};persist();if(run&&G.mode==='play'&&run.players[0])applyStats(run.players[0]);uiNote(`Refunded ${n} attribute point${n===1?'':'s'}`)}
+ ${used?`<p class="help" style="margin-top:6px"><b>This hero's one reset is used.</b> Points are locked in for good once you confirm them.</p>`:`<button data-atref="1" class="atref${atRefArm?' arm':''}" ${sp?'':'disabled'}>${atRefArm?'Tap again to use your only reset':`Reset ${sp} spent attribute point${sp===1?'':'s'} · free, once only`}</button>
+ <p class="help" style="margin-top:6px">${atRefArm?`<b>This is the only reset ${esc(heroName(activeChar()))} will ever get.</b> You get all ${sp} spent point${sp===1?'':'s'} back now. After that, every point you confirm is locked in for good.`:'Each hero gets one free reset, ever. After it, confirmed points are locked in for good.'}</p>`}`}
+function atRefund(cls){const n=atSpent(cls);if(!n||atRefUsed(cls))return;save.attr[cls]={};save.attrRef[cls]=1;atPend={};persist();if(run&&G.mode==='play'&&run.players[0])applyStats(run.players[0]);uiNote(`Reset ${n} attribute point${n===1?'':'s'}`)}
 function attrClick(t,cls){const d=t.dataset;
  if(d.atref){if(atRefArm){atRefArm=false;atRefund(cls)}else atRefArm=true;return true}
  atRefArm=false;
@@ -2132,13 +2132,13 @@ function statsHTML(cls){const st=heroStats(cls),L=save.lv[cls];
  <h3>Skills</h3><div class="kit">${CLASSES[cls].skills.map(k=>`<div><b>${SKILLS[k].name}</b>${SKILLS[k].desc} ${SKILLS[k].cost} mana.</div>`).join('')}<div class="u"><b>${ULTS[CLASSES[cls].ult].name}</b>${ULTS[CLASSES[cls].ult].desc}</div></div></div>`}
 /* ----- Skills (Diablo II style): each class has its own tree of 3 paths. Each path runs downward through 6 tiers,
    unlocked at hero levels SK_TIER_LV; arrows show prerequisites. Nodes are empty placeholders until real skills are written.
-   Points: 1 per level gained (level L has L-1). Spent points: save.sk[cls][nodeId]. Refunds: first one per class is free,
-   then SK_REFUND gold each (count in save.skRef[cls]). */
-const SK_TIER_LV=[1,6,12,18,24,30],SK_REFUND=100000;
+   Points: 1 per level gained (level L has L-1). Spent points: save.sk[cls][nodeId]. Refund prices (KRA) are in
+   SK_REFUND: free, 100,000, 500,000, then 1 million gold every time (count per hero in save.skRef[cls]). */
+const SK_TIER_LV=[1,6,12,18,24,30],SK_REFUND=[0,100000,500000,1000000],skPrice=n=>SK_REFUND[Math.min(n,SK_REFUND.length-1)];
 const SK_LAYOUT=[[0,0,[]],[0,2,[]],[1,1,[0]],[2,0,[0]],[2,2,[1]],[3,1,[2]],[4,0,[3]],[4,2,[4]],[5,1,[5]],[5,2,[7]]];// [row, col, prerequisite node indexes]
 const SKTREES={};for(const k in CLASSES)SKTREES[k]=[0,1,2].map(pi=>({name:`Path ${['I','II','III'][pi]}`,nodes:SK_LAYOUT.map(([row,col,req],ni)=>({id:`${k}.${pi}.${ni}`,row,col,req:req.map(q=>`${k}.${pi}.${q}`),name:null}))}));
 const skSpent=cls=>Object.values(save.sk[cls]||{}).reduce((a,b)=>a+b,0),skPoints=cls=>Math.max(0,save.lv[cls].l-1-skSpent(cls));
-const skRefundCost=cls=>(save.skRef[cls]||0)?SK_REFUND:0;
+const skRefundCost=cls=>skPrice(save.skRef[cls]||0);
 let skPath=0,skConfirm=false;
 function skRefund(cls){const n=skSpent(cls),c=skRefundCost(cls);if(!n||save.gold<c)return;save.gold-=c;save.sk[cls]={};save.skRef[cls]=(save.skRef[cls]||0)+1;skConfirm=false;persist();uiNote(`Refunded ${n} skill point${n===1?'':'s'}`)}
 function skillsHTML(cls){const pts=skPoints(cls),tree=SKTREES[cls],path=tree[skPath],sp=skSpent(cls),cost=skRefundCost(cls),pathPts=t=>t.nodes.reduce((a,n)=>a+(save.sk[cls][n.id]||0),0);
@@ -2150,7 +2150,7 @@ function skillsHTML(cls){const pts=skPoints(cls),tree=SKTREES[cls],path=tree[skP
   <div class="skgrid"><svg class="skarrows" viewBox="0 0 3 6" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>
   ${path.nodes.map(n=>`<div class="sknode${save.lv[cls].l<SK_TIER_LV[n.row]?' lvlock':''}" style="grid-row:${n.row+1};grid-column:${n.col+1}" aria-label="${path.name}, tier ${n.row+1}, empty slot"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M5 7V5a3 3 0 016 0v2h1v7H4V7zm1.5 0h3V5a1.5 1.5 0 00-3 0z"/></svg><small>Empty</small></div>`).join('')}</div></div>
  <div class="skfoot"><button data-skrefund="1" ${!sp||save.gold<cost?'disabled':''}>${skConfirm?'Tap again to confirm':`Refund all points · ${cost?cost.toLocaleString()+' g':'free'}`}</button></div>
- <p class="help">${cost?`Your free refund for this class is used. Each refund now costs ${SK_REFUND.toLocaleString()} gold.`:'Your first refund for this class is free. After that, each one costs 100,000 gold.'} The tree is empty for now. Skills arrive in a later update, and the points you earn until then are kept.</p></div>`}
+ <p class="help">${cost?`This hero's next skill refund costs ${cost.toLocaleString()} gold.`:'The first skill refund for this hero is free.'} ${(n=>n>cost?`The one after that costs ${n.toLocaleString()} gold.`:'Every one after that costs the same.')(skPrice((save.skRef[cls]||0)+1))} The tree is empty for now. Skills arrive in a later update, and the points you earn until then are kept.</p></div>`}
 let testCampArm=false;// TESTING ONLY: in-run button that exits to camp like an escape, without setting a waypoint. Remove before release.
 function renderInv(){const land=LAND();invEl.classList.toggle('land',land);invEl.innerHTML=`<button id="invClose" class="invx" aria-label="Close inventory"></button><div class="panel"><div class="invhead"><div class="tabs inv-tabs" role="tablist"><button role="tab" aria-selected="${invTab==='inv'}" class="${invTab==='inv'?'on':''}" data-itab="inv">Inventory</button><button role="tab" aria-selected="${invTab==='stats'}" class="${invTab==='stats'?'on':''}" data-itab="stats">Stats${atPoints(run.players[0].cls)?` <i class="ptdot" aria-label="attribute points to spend"></i>`:''}</button><button role="tab" aria-selected="${invTab==='skills'}" class="${invTab==='skills'?'on':''}" data-itab="skills">Skills</button></div></div>
  <button id="testCamp" class="testcamp">${testCampArm?'Tap again to return to camp':'Testing: return to camp (keeps loot)'}</button>
