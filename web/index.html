@@ -156,10 +156,15 @@ img.pix{-webkit-user-drag:none;user-select:none;pointer-events:none;image-render
 .testcamp{width:100%;margin:0 0 8px;padding:6px;font-size:12px;border:1px dashed #6a5a44;background:none;color:var(--quiet)}
 .invhead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
 #inv{padding-top:62px}#inv.land{padding-top:24px;padding-right:64px}.invx{position:fixed;top:10px;right:10px;z-index:5;width:44px;height:44px;padding:0;min-height:0;display:flex;align-items:center;justify-content:center;background:#1c140e;border:2px solid #6a5a44;border-radius:4px;color:var(--ink)}.invx::before,.invx::after{content:"";position:absolute;width:22px;height:3px;background:currentColor;border-radius:1px}.invx::before{transform:rotate(45deg)}.invx::after{transform:rotate(-45deg)}.invx:active{border-color:var(--gold);color:var(--gold)}
+#menu{position:fixed;left:0;right:0;bottom:0;height:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:0 24px 24px}
+#menu button{width:100%;max-width:280px;min-height:52px;padding:4px 10px;font:800 17px/1.2 Cinzel,serif;letter-spacing:1px;color:#e4e1e8;background:linear-gradient(#34323a,#1d1b21);border:2px solid #5a585e;border-radius:3px;box-shadow:inset 0 1px 0 #77757f,0 3px 0 #0d0c0f}
+#menu button:active{background:#4a3018;border-color:var(--gold);color:var(--gold)}#menu small{display:block;font:600 11px/1.3 Inter,sans-serif;letter-spacing:0;color:#ffb060}
+@media (orientation:landscape){#menu{height:auto;gap:6px;padding:0 24px 12px}#menu button{min-height:44px;font-size:15px}}
 #pause{background:rgba(0,0,0,.72);align-items:center}
 #pause .panel{text-align:center;max-width:320px}
 #pause button{width:100%;margin-top:10px}
 </style>
+<div id="menu" class="hidden"><button data-menu="cont"></button><button data-menu="new">New Game</button><button data-menu="chars">Character Select</button><button data-menu="set">Settings</button></div>
 <div id="camp" class="ov hidden"></div>
 <div id="inv" class="ov hidden"></div>
 <div id="sheet" class="sheetwrap hidden"></div>
@@ -375,7 +380,8 @@ function slotsFor(it){const t=BASES[it.b].type;return t==='ring'?['ring1','ring2
 /* ================= Save data ================= */
 const SKEY='descent_save_v1';
 let save={v:0,upV:2,gold:0,best:0,cls:'warrior',up:{vit:0,mig:0,spd:0,mag:0},bag:{hpot:1,mpot:0,scroll:0,reveal:0},lv:{},nid:1,stash:[],gear:{},shop:[]};
-try{const s=JSON.parse(localStorage.getItem(SKEY));if(s){save=Object.assign(save,s);save.up=Object.assign({vit:0,mig:0,spd:0,mag:0,cdr:0,gf:0,mf:0},s.up||{});if((s.upV||0)<2){for(const k in save.up)save.up[k]=0}save.upV=2;save.bag=Object.assign({hpot:0,mpot:0,scroll:0},s.bag||{});if(s.scrolls)save.bag.scroll=Math.min(3,save.bag.scroll+s.scrolls);delete save.scrolls}}catch(e){}
+let hadSave=false;
+try{const s=JSON.parse(localStorage.getItem(SKEY));if(s){hadSave=true;save=Object.assign(save,s);save.up=Object.assign({vit:0,mig:0,spd:0,mag:0,cdr:0,gf:0,mf:0},s.up||{});if((s.upV||0)<2){for(const k in save.up)save.up[k]=0}save.upV=2;save.bag=Object.assign({hpot:0,mpot:0,scroll:0},s.bag||{});if(s.scrolls)save.bag.scroll=Math.min(3,save.bag.scroll+s.scrolls);delete save.scrolls}}catch(e){}
 save.stashCap=Math.max(STASH_BASE,save.stashCap||0);save.opt=Object.assign({autoPick:true,gore:true,landscape:false},save.opt||{});save.test=Object.assign({pathfinder:false,glyphs:false},save.test||{});save.camp=Object.assign({glyphs:[0,0,0,0,0,0,0],portal:false,met:false},save.camp||{});save.graves=save.graves||[];save.graveN=save.graveN||0;/* TESTING toggles: remove before release */save.way=save.way||{};
 for(const k in CLASSES){save.lv[k]=Object.assign({l:1,x:0},save.lv[k]||{});save.gear[k]=save.gear[k]||{}}
 save.sk=save.sk||{};save.skRef=save.skRef||{};save.boons=save.boons||{};save.bag.reveal=save.bag.reveal||0;for(const k in CLASSES)save.boons[k]=save.boons[k]||[];for(const k in CLASSES)save.sk[k]=save.sk[k]||{};
@@ -383,7 +389,20 @@ if(save.v<3){save.v=3;save.stash=save.stash||[];
  const names={sword:'Rusty Sword',bow:'Short Bow',wand:'Gnarled Wand'};
  for(const k in CLASSES){const b=CLASSES[k].starter;if(!save.gear[k].main)save.gear[k].main=genItem(1,{base:b,rar:0,name:names[b]})}
  restockShop()}
-function persist(){if(window.__xfer)return;try{localStorage.setItem(SKEY,JSON.stringify(save))}catch(e){}}
+/* v84 characters: save.chars=[{id,cls,d:{lv,gear,way,sk,skRef,boons}}]. The active one (save.char) is played through the
+   per-class fields (save.lv[cls], save.gear[cls], ...); persist() copies those back into its record. */
+const CHF=['lv','gear','way','sk','skRef','boons'],STARTER={sword:'Rusty Sword',bow:'Short Bow',wand:'Gnarled Wand'};
+const activeChar=()=>save.chars.find(c=>c.id===save.char)||null;
+function syncChar(){const c=activeChar();if(c){c.cls=save.cls;c.d={};for(const f of CHF)c.d[f]=save[f][save.cls]}}
+function loadChar(c){save.char=c.id;save.cls=c.cls;const D={lv:{l:1,x:0},gear:{},way:0,sk:{},skRef:0,boons:[]};for(const f of CHF)save[f][c.cls]=c.d[f]==null?D[f]:c.d[f]}
+function readRun(){try{const c=JSON.parse(localStorage.getItem(RKEY));return c&&CLASSES[c.cls]&&c.depth>0?c:null}catch(e){return null}}
+function selectChar(id){const c=save.chars.find(q=>q.id===id),o=activeChar();if(!c||c===o)return;syncChar();loadChar(c);persist()}
+function createChar(cls){const b=CLASSES[cls].starter,c={id:save.charN++,cls,d:{lv:{l:1,x:0},gear:{main:genItem(1,{base:b,rar:0,name:STARTER[b]})},way:0,sk:{},skRef:0,boons:[]}};save.chars.push(c);selectChar(c.id)}
+const RKEY='descent_run_v1';
+if(!save.chars){save.chars=[];save.charN=1;save.char=0;// first launch with characters: an existing save keeps its three heroes, a new player starts with none
+ if(hadSave){const rn=readRun();if(rn)save.cls=rn.cls;for(const k in CLASSES){const d={};for(const f of CHF)d[f]=save[f][k];const c={id:save.charN++,cls:k,d};save.chars.push(c);if(k===save.cls)save.char=c.id}}}
+else if(activeChar())loadChar(activeChar());
+function persist(){if(window.__xfer)return;syncChar();try{localStorage.setItem(SKEY,JSON.stringify(save))}catch(e){}}
 persist();
 function restockShop(){const lv=save.lv[save.cls]?save.lv[save.cls].l:1,il=Math.max(1,lv);
  save.shop=[genItem(il,{base:CLASSES[save.cls].starter,rar:0})].concat(Array.from({length:6},()=>genItem(il,{rar:Math.random()<.3?1:0}))).map(it=>({it,price:itemValue(it)*3}))}
@@ -689,15 +708,22 @@ function baseRun(o){return Object.assign({seed:(Math.random()*1e9)>>>0,depth:0,p
 function newRun(startAt){startAt=Math.max(1,startAt||1);const p=makePlayer(save.cls);p.bag={hpot:save.bag.hpot,mpot:save.bag.mpot,scroll:save.bag.scroll,reveal:save.bag.reveal||0};
  applyStats(p);p.hp=p.maxhp;p.mana=p.maxmana;save.bag={hpot:0,mpot:0,scroll:0,reveal:0};persist();
  run=baseRun({players:[p],depth:startAt-1,nextBoss:startAt+4+Math.floor(Math.random()*6)});nextFloor()}
-// Soft save: each floor's safe room is a checkpoint. Closing the app reloads the run there.
-const RKEY='descent_run_v1';
-function checkpoint(){if(window.__xfer)return;const r=run,p=r.players[0];persist();try{localStorage.setItem(RKEY,JSON.stringify({seed:r.seed,depth:r.depth,boss:r.fl.boss||null,cond:r.fl.condRoll,condMiss:r.condMiss||0,nextBoss:r.nextBoss,gold:r.gold,pack:r.pack,kills:r.kills,chests:r.chests,bosses:r.bosses,cls:p.cls,hp:p.hp,mana:p.mana,ult:p.ult,bag:p.bag}))}catch(e){}}
+// Run record: what the hero is carrying, saved on every new floor, every 10 s and when the app goes to the background.
+// If the app closes mid-run the hero is back in camp next time with what is recorded here; a hero who had died stays dead.
+function checkpoint(){if(window.__xfer)return;const r=run,p=r.players[0];persist();try{localStorage.setItem(RKEY,JSON.stringify({depth:r.depth,gold:r.gold,pack:r.pack,cls:p.cls,bag:p.bag,dead:!p.alive}))}catch(e){}}
 function clearCheckpoint(){if(window.__xfer)return;try{localStorage.removeItem(RKEY)}catch(e){}}
-function r_condFix(cp){run.condMiss=cp.condMiss||0}
-function resumeRun(cp){save.cls=cp.cls;const p=makePlayer(cp.cls);p.bag=Object.assign({hpot:0,mpot:0,scroll:0},cp.bag);applyStats(p);
- p.hp=Math.max(1,Math.min(p.maxhp,cp.hp));p.mana=Math.min(p.maxmana,cp.mana);p.ult=cp.ult||0;
- run=baseRun({players:[p],seed:cp.seed,depth:cp.depth,nextBoss:cp.nextBoss,gold:cp.gold,pack:cp.pack||[],kills:cp.kills||0,chests:cp.chests||0,bosses:cp.bosses||0});
- G.mode='play';campEl.classList.add('hidden');r_condFix(cp);enterFloor(cp.boss,cp.cond);toast(`Run restored · floor ${cp.depth} safe room`,'#8fd36a')}
+const saveRun=()=>{if(G.mode==='play'&&run&&!run.ended)checkpoint()};
+setInterval(saveRun,10000);
+// bring carried gold, supplies and loot home; returns how many items were sold because the stash was full
+function bankRun(gold,pack,bag){save.gold+=gold;for(const k in SUPPLY)save.bag[k]=Math.min(SUPPLY[k].max,(save.bag[k]||0)+(bag[k]||0));
+ let sold=0;for(const it of pack){if(save.stash.length<save.stashCap||it.b==='glyph')save.stash.push(it);else{save.gold+=itemValue(it);sold++}}return sold}
+// death: worn gear, waypoint and boons are gone and a grave appears; returns how many items were worn
+function buryHero(cls,depth){const worn=Object.keys(save.gear[cls]).length;save.gear[cls]={};save.graves.push({cls,lv:save.lv[cls].l,floor:depth,t:Date.now(),p:save.graveN++%21});if(save.graves.length>21)save.graves.shift();delete save.way[cls];save.boons[cls]=[];return worn}
+let backMsg=null;// shown once on the next walk into camp
+function settleRun(){const c=readRun();if(!c){clearCheckpoint();return}
+ if(c.dead){buryHero(c.cls,c.depth);backMsg={s:`You died on floor ${c.depth}. Everything you carried was lost.`,cls:'dead'}}
+ else{const n=(c.pack||[]).length,sold=bankRun(c.gold||0,c.pack||[],c.bag||{});backMsg={s:`The game closed while you were on floor ${c.depth}. You are safe in camp with <b>${c.gold||0}</b> gold and <b>${n}</b> item${n===1?'':'s'} from the run.${sold?` The stash was full, so ${sold} were sold.`:''}`,cls:''}}
+ restockShop();clearCheckpoint();persist()}
 
 // Condemned odds from floor 3 (not on boss floors): 1 in 3, then 2 in 3 after a floor without one, guaranteed after two misses in a row.
 // v62 (KRA): no descending while monsters are near the stairs: within 6 steps by open floor (walls and closed doors block, open hallways count).
@@ -733,10 +759,9 @@ function enterFloor(boss,cond){const r=run;
 
 function endRun(kind){const r=run,p=r.players[0];if(r.ended)return;r.ended=true;p.channel=null;let s,cls='';const lv=save.lv[p.cls].l;
  if(G.inv)closeInv();
- if(kind==='escape'||kind==='test'){if(kind==='escape')save.way[p.cls]=Math.max(save.way[p.cls]||0,r.depth);save.gold+=r.gold;for(const k in SUPPLY)save.bag[k]=Math.min(SUPPLY[k].max,save.bag[k]+p.bag[k]);
-  let sold=0;for(const it of r.pack){if(save.stash.length<save.stashCap||it.b==='glyph')save.stash.push(it);else{save.gold+=itemValue(it);sold++}}
+ if(kind==='escape'||kind==='test'){if(kind==='escape')save.way[p.cls]=Math.max(save.way[p.cls]||0,r.depth);const sold=bankRun(r.gold,r.pack,p.bag);
   s=`${kind==='test'?'Test exit from':'You escaped from'} floor ${r.depth} with <b>${r.gold}</b> gold and <b>${r.pack.length}</b> items.${sold?` The stash was full, so ${sold} were sold.`:''}`}
- else{const worn=Object.keys(save.gear[p.cls]).length;save.gear[p.cls]={};save.graves.push({cls:p.cls,lv,floor:r.depth,t:Date.now(),p:save.graveN++%21});if(save.graves.length>21)save.graves.shift();delete save.way[p.cls];save.boons[p.cls]=[];cls='dead';
+ else{const worn=buryHero(p.cls,r.depth);cls='dead';
   s=`You died on floor ${r.depth}. Lost everything you carried: <b>${r.gold}</b> gold, <b>${r.pack.length}</b> looted items, <b>${worn}</b> equipped items and your supplies.`}
  s+=`<br><small>${r.kills} kills · ${r.chests} chests · ${r.bosses} bosses · ${CLASSES[p.cls].name} is level ${lv}</small>`;
  restockShop();clearCheckpoint();persist();G.paused=false;document.getElementById('pause').classList.add('hidden');campTab='hero';campMsg='';TOWN.enter('run',s,cls)}
@@ -746,7 +771,7 @@ function gainXP(amt){for(const p of run.players){if(!p.alive)continue;const s=sa
   toast(`Level ${s.l}! +1 skill point`,'#8fd36a');fx({kind:'ring',x:p.x,y:p.y,col:'#8fd36a',t:.8,max:.8,rad:2});persist()}}}
 
 function heal(p,amt){if(p.burn)amt*=.5;p.hp=Math.min(p.maxhp,p.hp+amt);return amt}// burning halves all healing
-function killPlayer(p){if(p.alive&&hasBoon(p.cls,'phoenix')){phoenixRise(p);return}p.hp=0;p.alive=false;p.poison=[];p.burn=null;p.chill=[];p.frozen=0;fx({kind:'corpse',key:p.sprK||p.cls,x:p.x,y:p.y,r:p.r*.95,flip:(p.fx||1)<0,t:1.6,max:1.6});fx({kind:'ring',x:p.x,y:p.y,col:'#ff4030',t:.8,max:.8});if(run.players.every(q=>!q.alive))run.over=1.8}
+function killPlayer(p){if(p.alive&&hasBoon(p.cls,'phoenix')){phoenixRise(p);return}p.hp=0;p.alive=false;p.poison=[];p.burn=null;p.chill=[];p.frozen=0;fx({kind:'corpse',key:p.sprK||p.cls,x:p.x,y:p.y,r:p.r*.95,flip:(p.fx||1)<0,t:1.6,max:1.6});fx({kind:'ring',x:p.x,y:p.y,col:'#ff4030',t:.8,max:.8});if(run.players.every(q=>!q.alive)){run.over=1.8;checkpoint()}}
 function hurtPlayer(p,amt,src,magic){if(p.ifr>0||!p.alive||p.sanct)return;
  if(hasBoon(p.cls,'guardian'))amt*=magic?.75:.75;// physical and magic cuts are both 25% for now; kept apart for later tuning
  if(p.block>0&&Math.random()<p.block){fx({kind:'txt',x:p.x,y:p.y-.5,txt:'Block',col:'#cfd6e0'});p.ifr=.2;return}
@@ -1052,7 +1077,7 @@ function layout(){if(LAND())return layoutL();const g=Math.max(36,Math.min(46,W*.
   atk:{x:W-80,y:base-70,r:44},s0:{x:W-162,y:base-28,r:30},s1:{x:W-176,y:base-108,r:30},ult:{x:W-98,y:base-160,r:33},
   pause:{x:W-ms-38,y:32,r:21},bag:{x:W-ms-38,y:82,r:21},joyTop:base-8}}
 const inC=(b,x,y)=>hyp(x-b.x,y-b.y)<b.r+6;
-C.addEventListener('pointerdown',e=>{if(G.mode==='town'&&!needRotate()){e.preventDefault();TOWN.pointer(e);return}if(G.mode!=='play'||G.paused||needRotate())return;e.preventDefault();const L=layout(),x=e.clientX,y=e.clientY;
+C.addEventListener('pointerdown',e=>{if(G.mode==='title'){e.preventDefault();TITLESCR.tap();return}if(G.mode==='town'&&!needRotate()){e.preventDefault();TOWN.pointer(e);return}if(G.mode!=='play'||G.paused||needRotate())return;e.preventDefault();const L=layout(),x=e.clientX,y=e.clientY;
  if(G.mapBig){G.mapBig=false;return}
  {const mr=mapRect(L);if(x>=mr.x&&x<=mr.x+mr.w&&y>=mr.y&&y<=mr.y+mr.h){G.mapBig=true;return}}
  if(inC(L.pause,x,y)){setPause(true);return}
@@ -1072,7 +1097,7 @@ C.addEventListener('pointerdown',e=>{if(G.mode==='town'&&!needRotate()){e.preven
  else if(input.atk===null&&y<L.joyTop)input.atk=e.pointerId;
  try{C.setPointerCapture(e.pointerId)}catch(_){}});
 /* A tap on the bag or pause opens a menu on pointerdown; stop that same touch from also clicking whatever button now sits under the finger. */
-C.addEventListener('touchend',e=>{if(G.inv||G.paused||G.mode==='title'||G.mode==='camp')e.preventDefault()},{passive:false});
+C.addEventListener('touchend',e=>{if(G.inv||G.paused||G.mode==='title'||G.mode==='menu'||G.mode==='camp')e.preventDefault()},{passive:false});
 C.addEventListener('pointermove',e=>{if(input.joy&&input.joy.id===e.pointerId){input.joy.x=e.clientX;input.joy.y=e.clientY}});
 const up=e=>{if(input.joy&&input.joy.id===e.pointerId)input.joy=null;if(input.atk===e.pointerId)input.atk=null};
 C.addEventListener('pointerup',up);C.addEventListener('pointercancel',up);
@@ -1507,7 +1532,7 @@ function composeHero(cls,g){g=g||{};const id=s=>s?s.b+s.r:'-',key=`hero:${cls}:$
    paint(x,HBODY.concat(L),P,3,2);const cgr=g.chest&&CHESTGEAR[g.chest.b];if(cgr)paint(x,cgr.rows,Object.assign({},cgr.pal,{a:RCOL[g.chest.r]}),3,2);if(hg)paint(x,hg.rows,hpal,3,2);return c});
   SPR[key].nw={frames:nf,white:nf.map(f=>tinted(f,'#ffffff')),gold:nf.map(f=>tinted(f,'#ffcf4a')),w:22,h:18,sw:16};SPR[key].wep={c:wc,ax,ay}}
  return key}
-const heroURL=cls=>{const k=composeHero(cls,save.gear[cls]),S=SPR[k];return S.url||(S.url=S.frames[0].toDataURL())};
+const heroURL=(cls,gear)=>{const k=composeHero(cls,gear||save.gear[cls]),S=SPR[k];return S.url||(S.url=S.frames[0].toDataURL())};
 
 
 /* ================= Rendering (reads state only) ================= */
@@ -1616,7 +1641,7 @@ function blit(img,x,y,sc,flip,rot){const w=img.width*sc,h=img.height*sc;X.save()
 function render(){
  X.fillStyle='#050403';X.fillRect(0,0,W,H);
  if(input.peek&&(G.mode!=='play'||!run||G.paused))hidePeek();
- if(G.mode==='title'){TITLESCR.render();return}
+ if(G.mode==='title'||G.mode==='menu'){TITLESCR.render();return}
  if(G.mode==='town'){TOWN.render();return}
  if(G.mode!=='play'||!run)return;
  const r=run,fl=r.fl,p=r.players[0],px1=TS/16;explore();X.imageSmoothingEnabled=false;
@@ -2044,15 +2069,15 @@ function closeInv(){testCampArm=false;G.inv=false;G.paused=false;sel=null;multi=
 invEl.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;if(t.id==='testCamp'){if(testCampArm){testCampArm=false;endRun('test')}else{testCampArm=true;renderInv()}return}testCampArm=false;if(skClick(t,run.players[0].cls)){renderInv();return}if(t.id==='invClose'){closeInv();return}if(t.dataset.itab){invTab=t.dataset.itab;sel=null;multi=null;renderInv();return}handleGearClick(e,t,invCtx)});
 
 /* ================= Camp (HTML) ================= */
-const campEl=document.getElementById('camp');let testFloor=1,campTab='hero',campMsg='',campCls='',confirmJunk=null;
-function showCamp(summary,cls){if(summary!==undefined){campMsg=summary;campCls=cls||''}campEl.classList.remove('hidden');
+const campEl=document.getElementById('camp');let testFloor=1,newCls=null,campTab='hero',campMsg='',campCls='',confirmJunk=null;
+function showCamp(summary,cls){if(summary!==undefined){campMsg=summary;campCls=cls||''}campEl.classList.remove('hidden');newCls=null;syncChar();
  const sel=CLASSES[save.cls],tabs=[['hero','Hero'],['gear','Gear'],['skills','Skills'],['stash','Stash'],['vendor','Vendor'],['upgrades','Upgrades']];
  let body='';
  if(campTab==='hero'){
   body=`${campMsg?`<div class="summary ${campCls}">${campMsg}</div>`:''}
   <div class="stats"><span>Gold <b>${save.gold}</b></span><span>Deepest floor <b>${save.best}</b></span></div>
   <h3>Choose your hero</h3>
-  <div class="classes">${Object.entries(CLASSES).map(([k,c])=>{const L=save.lv[k],n=Object.keys(save.gear[k]).length;return`<button class="cls ${save.cls===k?'sel':''}" data-cls="${k}"><img class="pix clsprev" src="${heroURL(k)}" alt=""><b>${c.name}</b><span class="lv">Level ${L.l}</span><span class="xpb"><i style="width:${Math.round(100*L.x/xpNeed(L.l))}%"></i></span><small>${n} item${n===1?'':'s'} worn${save.way[k]>1?` · waypoint ${save.way[k]}`:''}</small></button>`}).join('')}</div>
+  <div class="classes">${save.chars.map(ch=>{const k=ch.cls,d=ch.d,L=d.lv,n=Object.keys(d.gear).length,on=ch.id===save.char;return`<button class="cls ${on?'sel':''}" data-char="${ch.id}"><img class="pix clsprev" src="${heroURL(k,d.gear)}" alt=""><b>${CLASSES[k].name}</b><span class="lv">Level ${L.l}</span><span class="xpb"><i style="width:${Math.round(100*L.x/xpNeed(L.l))}%"></i></span><small>${n} item${n===1?'':'s'} worn${d.way>1?` · waypoint ${d.way}`:''}</small></button>`}).join('')}</div>
   <div class="kit">${sel.skills.map(k=>`<div><b>${SKILLS[k].name}</b>${SKILLS[k].desc} ${SKILLS[k].cost} mana.</div>`).join('')}<div class="u"><b>${ULTS[sel.ult].name}</b>${ULTS[sel.ult].desc}</div></div>
   <h3>${sel.name} stats</h3><div class="herohead"><img class="pix heroprev" draggable="false" src="${heroURL(save.cls)}" alt="${sel.name} in current gear"><div class="statgrid" style="flex:1">${statRows(heroStats(save.cls))}</div></div>
   ${(save.boons[save.cls]||[]).length?boonsHTML(save.cls):''}
@@ -2078,6 +2103,7 @@ function showCamp(summary,cls){if(summary!==undefined){campMsg=summary;campCls=c
  ${body}
  <button id="tocamp" class="big">Go to camp</button><p class="help" style="text-align:center">Walk to the labyrinth entrance in camp to descend${(save.way[save.cls]||0)>1?` or return to floor ${save.way[save.cls]}`:''}.</p>
  <details class="more testfloor"><summary>Testing: start on any floor</summary><div class="row" style="display:flex;gap:8px;margin-top:8px"><label for="tf" class="help" style="margin:0;align-self:center">Floor</label><input id="tf" type="number" min="1" max="300" value="${testFloor}" inputmode="numeric" style="flex:1;font:16px Inter,sans-serif;padding:10px;border-radius:10px;border:1px solid #4a3828;background:#120d09;color:var(--ink);min-height:44px"><button id="gotest">Start there</button></div><p class="help" style="margin:6px 0 0">For testing only. Bosses still appear 5 to 10 floors after where you start.</p></details>
+ <button id="tomenu" style="width:100%;margin-top:10px">Main menu</button>
  <div class="proto">Prototype build · placeholder art · progress saved in this browser</div></div>`}
 const campCtx={where:'camp',get list(){return save.stash},get cap(){return save.stashCap},title:'Stash',refresh:()=>showCamp()};
 function showTesting(){const o=save.test;sheetEl.innerHTML=`<div class="backdrop" data-close="1"></div><div class="sheet"><h2>Testing</h2><p class="help">Testing-only toggles. They will be removed before release.</p>
@@ -2099,7 +2125,7 @@ let xferArm=false;
 function saveCode(){const d={v:1,s:localStorage.getItem(SKEY),r:localStorage.getItem(RKEY)};return 'DESCENT1:'+btoa(unescape(encodeURIComponent(JSON.stringify(d))))}
 function readCode(t){t=(t||'').replace(/\s+/g,'');if(t.indexOf('DESCENT1:')!==0)return null;try{const d=JSON.parse(decodeURIComponent(escape(atob(t.slice(9)))));const s=d&&d.s&&JSON.parse(d.s);if(!s||typeof s!=='object')return null;if(d.r)JSON.parse(d.r);return d}catch(e){return null}}
 function showTransfer(msg){xferArm=false;sheetEl.innerHTML=`<div class="backdrop" data-close="1"></div><div class="sheet"><h2>Move save</h2>
- <h3>Copy from this device</h3><p class="help">Your heroes, stash, gold, upgrades and settings${localStorage.getItem(RKEY)?', plus the run in progress (it resumes from the start of the current floor)':''}.</p>
+ <h3>Copy from this device</h3><p class="help">Your heroes, stash, gold, upgrades and settings${localStorage.getItem(RKEY)?', plus what your hero is carrying in the current run (they will be back in camp)':''}.</p>
  <textarea id="xOut" readonly rows="3" style="width:100%;box-sizing:border-box;font:11px monospace;background:#0b0705;color:#d8cfc0;border:1px solid #4a3828;border-radius:6px;padding:6px">${saveCode()}</textarea>
  <div class="row"><button data-xcopy="1">Copy code</button></div>
  <h3 style="margin-top:14px">Paste on the other device</h3><p class="help">This replaces everything saved on this device.</p>
@@ -2120,7 +2146,17 @@ function xferClick(e){const m=document.getElementById('xMsg');
  return false}
 function skClick(t,cls){if(t.dataset.skpath){skPath=+t.dataset.skpath;skConfirm=false;return true}
  if(t.dataset.skrefund){if(skConfirm)skRefund(cls);else skConfirm=true;return true}return false}
-campEl.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;if((t.id==='tocamp'||t.id==='gotest')&&save.opt.landscape)tryLandscape();if(skClick(t,save.cls)){showCamp();return}
+/* New Game: pick a class; adds a level 1 character and walks into camp. Existing characters, stash and gold are untouched. */
+function showNew(cls){newCls=cls;const c=CLASSES[cls];campEl.classList.remove('hidden');campEl.innerHTML=`<div class="panel"><h1 style="font-size:32px">New Game</h1><div class="sub">Choose a class for your new hero</div>
+ <div class="classes" style="margin-top:14px">${Object.entries(CLASSES).map(([k,q])=>`<button class="cls ${k===cls?'sel':''}" data-newcls="${k}" aria-pressed="${k===cls}"><img class="pix clsprev" src="${heroURL(k,{main:{b:q.starter,r:0}})}" alt=""><b>${q.name}</b><small>${q.desc}</small></button>`).join('')}</div>
+ <div class="kit">${c.skills.map(k=>`<div><b>${SKILLS[k].name}</b>${SKILLS[k].desc} ${SKILLS[k].cost} mana.</div>`).join('')}<div class="u"><b>${ULTS[c.ult].name}</b>${ULTS[c.ult].desc}</div></div>
+ <button id="newGo" class="big">Begin as ${c.name}</button><p class="help" style="text-align:center">Starts at level 1 with a ${STARTER[c.starter]}.${save.chars.length?' Your other heroes, stash and gold are kept.':''}</p>
+ <button id="tomenu" style="width:100%;margin-top:4px">Main menu</button></div>`;campEl.scrollTop=0}
+campEl.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
+ if(t.id==='tomenu'){campMsg='';sel=null;multi=null;campEl.classList.add('hidden');showMenu();return}
+ if(t.dataset.newcls){showNew(t.dataset.newcls);return}
+ if(t.id==='newGo'){createChar(newCls);newCls=null;campTab='hero';intoCamp();return}
+ if((t.id==='tocamp'||t.id==='gotest')&&save.opt.landscape)tryLandscape();if(skClick(t,save.cls)){showCamp();return}
  if(t.id==='setBtn'){setTab='gen';showSettings();return}
  if(t.id==='testBtn'){showTesting();return}
  if(t.dataset.tab){campTab=t.dataset.tab;sel=null;multi=null;mConfirm=false;confirmJunk=null;showCamp();return}
@@ -2129,7 +2165,7 @@ campEl.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)ret
  if(t.dataset.junk!=null){const r=+t.dataset.junk;if(confirmJunk!==r){confirmJunk=r;showCamp();return}
   let g=0,n=0;save.stash=save.stash.filter(it=>{if(it.r===r&&it.b!=='glyph'){g+=itemValue(it);n++;return false}return true});save.gold+=g;confirmJunk=null;sel=null;persist();showCamp();uiNote(`Sold ${n} items for ${g} gold`);return}
  if(handleGearClick(e,t,campCtx))return;
- if(t.dataset.cls){save.cls=t.dataset.cls;sel=null;persist();showCamp()}
+ if(t.dataset.char){selectChar(+t.dataset.char);sel=null;showCamp()}
  else if(t.dataset.up){const u=UPS.find(x=>x.k===t.dataset.up),l=save.up[u.k]||0,c=(u.cost||upCost)(l);if(l<(u.max||MAX_UP)&&save.gold>=c){save.gold-=c;save.up[t.dataset.up]++;persist();showCamp()}}
  else if(t.dataset.buy){const k=t.dataset.buy,s=SUPPLY[k];if(save.gold>=s.cost&&save.bag[k]<s.max){save.gold-=s.cost;save.bag[k]++;persist();showCamp()}}
  else if(t.dataset.peek!=null){const s=save.shop[+t.dataset.peek];sheetEl.innerHTML=`<div class="backdrop" data-close="1"></div><div class="sheet">${itemCard(s.it)}<div class="row"><button data-close="1">Close</button></div></div>`;sheetEl.classList.remove('hidden')}
@@ -2146,7 +2182,7 @@ function setPause(v){G.paused=v;pauseEl.classList.toggle('hidden',!v);input.joy=
 document.getElementById('resume').addEventListener('click',()=>setPause(false));
 document.getElementById('xferP').addEventListener('click',()=>showTransfer());
 document.getElementById('abandon').addEventListener('click',()=>{setPause(false);endRun('death')});
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&G.mode==='play'&&!G.inv)setPause(true)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)saveRun();if(document.hidden&&G.mode==='play'&&!G.inv)setPause(true)});
 
 /* ================= Camp town (v72) =================
    The walkable camp between the main menu and the labyrinth: fire, Elder, smith, stash chest,
@@ -2833,9 +2869,9 @@ return{enter,step,render,pointer,click,flame,testGlyphs,pageIcon,use:()=>{if(st.
 /* ================= Title screen (v83) =================
    Shown once when the app opens: black screen, DESCENT fades in (white), then a much smaller INTO THE, then LABYRINTH
    (gray cracked stone laid in courses like the dungeon walls) while two braziers catch fire. Holds TITLE_HOLD seconds
-   once everything is showing, fades out, then the character select opens (or the saved run resumes).
+   once everything is showing (a tap skips it), fades out, then the menu screen opens over the same art (G.mode 'menu').
    Drawn at art resolution on a small canvas and scaled up, so every pixel matches the game's pixel art. */
-const TITLE_HOLD=4;
+const TITLE_HOLD=7;
 const TITLESCR=(()=>{
 // word shapes: [width in pixels, one hex number per row, leftmost pixel = top bit]
 const WORDS={des:[147,'fffc00001c01ff8007fe0000e08007f8e000e 7e3f00fffc07ef801fdf87ffe0c007f0ffffe 7e0fc0fc0c0f81807e0387e060e003f0c1f06 7e07e0fc040f0080fc0187e020f003f081f02 7e03f0fc001f0000f80087e000f803f081f02 7e03f0fc001f8001f80087e000fc03f001f00 7e03f8fc001fc001f80007e000fe03f001f00 7e01f8fc001ff003f00007e000ff83f001f00 7e01f8fc080ffe03f00007e040ffc3f001f00 7e01f8fc180fff83f00007e0c0fde3f001f00 7e01f8fff807ffc3f00007ffc0fcf3f001f00 7e01f8fff801ffc3f00007ffc0fc7bf001f00 7e01f8fc18007fe3f00007e0c0fc3ff001f00 7e03f8fc08001fe3f00047e040fc1ff001f00 7e03f0fc000807e1f800c7e000fc0ff001f00 7e03f0fc011803e1f800c7e008fc07f001f00 7e07e0fc011803e0f800c7e008fc01f001f00 7e0fc0fc021c03c0fc01c7e010fc00f001f00 7e3f00fc061e03807e0387e030fc007001f00 fffc00fffe0fdf001fff07fff0fc003003f80 000001fffe03fc0007fc0ffff1fe001007fc0'],into:[67,'c839fe3f00ff39cfc cc383061801830ce0 ce3830e1c01830ce0 cf3830e1c01830ce0 cfb830c0c0183fcfc cef830e1c01830ce0 ce7830e1c01830ce0 ce383061801830ce2 ce18303f001831cfe'],lab:[200,'ffc000000007ffe0ffe03f3fffc00ff88003fe70001cff81ff 7f0000030003fffc3fc01c1ffff007f0c001fc7ffffc7f00fe 7f0000030003f8fe1fc0381fc3f807f0e001fc70fe1c7f00fe 7f0000038003f8fe1fe0381fc3f807f0f001fc40fe047f00fe 7f0000078003f87e0fe0701fc1fc07f0f801fc40fe047f00fe 7f000007c003f87e07f0601fc1fc07f0fe01fc40fe047f00fe 7f00000fc003f87e07f0e01fc1fc07f0ff01fc00fe007f00fe 7f00000fe003f87e03f9c01fc1fc07f0ff81fc00fe007f00fe 7f00001fe003f8fe01f9801fc3f807f0ffc1fc00fe007f00fe 7f00001ff003f9f801ff801fc3f807f0ffe1fc00fe007f00fe 7f00003ff003f9fc00ff001fc7f007f0fef1fc00fe007ffffe 7f000033f803f8fe00fe001fdfc007f0fe79fc00fe007ffffe 7f000033f803f87f007e001fcfc007f0fe3dfc00fe007f00fe 7f000071fc03f87f807e001fc7e007f0fe1ffc00fe007f00fe 7f000061fc03f83f807e001fc7f007f0fe0ffc00fe007f00fe 7f0020e1fc03f83f807e001fc7f807f0fe07fc00fe007f00fe 7f0020fffe03f83f807e001fc7fc07f0fe03fc00fe007f00fe 7f0061fffe03f87f807e001fc3fc07f0fe00fc00fe007f00fe 7f00c1c07f03f87f007e001fc3fe07f0fe007c00fe007f00fe 7f01c3807f03f8ff007e001fc1ff07f0fe003c00fe007f00fe 7fffc3807f83fffc00fe001fc0ff07f0fe001c00fe007f00fe ffffc7803fc7fff001ff803ff03fcff8fe000c00fe00ff81ff 00000f807fe000000000000000000001ff000401ff00000000']};
@@ -2843,7 +2879,7 @@ const WORDS={des:[147,'fffc00001c01ff8007fe0000e08007f8e000e 7e3f00fffc07ef801fd
 const T0={des:[.4,1.3],into:[1.9,.9],lab:[3,2]},FULL=T0.lab[0]+T0.lab[1],OUT=.7,END=FULL+TITLE_HOLD+OUT;
 const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 const ease=u=>{u=Math.max(0,Math.min(1,u));return u*u*(3-2*u)},fade=k=>ease((t-T0[k][0])/T0[k][1]);
-let t=0,done=null,des=null,into=null,lab=null,buf=null;
+let t=0,skip=0,menuT=0,done=null,des=null,into=null,lab=null,buf=null;
 function bits([w,s]){return s.split(' ').map(r=>{let b='';for(const ch of r)b+=parseInt(ch,16).toString(2).padStart(4,'0');return Array.from(b.slice(0,w),c=>c==='1')})}
 function plain(def,shade){const g=bits(def),h=g.length,c=mk(def[0],h),x=c.getContext('2d');g.forEach((r,y)=>r.forEach((on,i)=>{if(on){x.fillStyle=shade(y/h);x.fillRect(i,y,1,1)}}));return c}
 function stone(def){const g=bits(def),w=def[0],h=g.length,R=rng(4177),D=3,c=mk(w+2,h+D+2),x=c.getContext('2d'),P=(a,b,col)=>{x.fillStyle=col;x.fillRect(a+1,b+1,1,1)};
@@ -2885,11 +2921,11 @@ function brazier(x,bx,by,seed,g){const F=(a,b,w,h,c)=>{x.fillStyle=c;x.fillRect(
  x.globalAlpha=1}
 function glow(x,gx,gy,r,a){const g=x.createRadialGradient(gx,gy,0,gx,gy,r);g.addColorStop(0,`rgba(255,140,50,${a})`);g.addColorStop(.5,`rgba(255,110,40,${a*.35})`);g.addColorStop(1,'rgba(255,100,30,0)');x.fillStyle=g;x.fillRect(gx-r,gy-r,r*2,r*2)}
 function render(){if(!lab)build();
- const land=W>H,gap=land?9:13,LW=lab.width,textH=des.height+into.height+lab.height+gap*2;
+ const menu=G.mode==='menu',land=W>H,gap=land?9:13,LW=lab.width,textH=des.height+into.height+lab.height+gap*2;
  // art-pixel size in half steps so it stays crisp on phone screens
- const fit=Math.min(W*(land?.66:.86)/LW,H*(land?.8:.6)/textH),s=Math.max(1,Math.floor(fit*2)/2),aw=Math.ceil(W/s),ah=Math.ceil(H/s);
+ const fit=Math.min(W*(land?.66:.86)/LW,(land&&menu?H-214:H*(land?.8:.6))/textH),s=Math.max(1,Math.floor(fit*2)/2),aw=Math.ceil(W/s),ah=Math.ceil(H/s);
  if(!buf||buf.width!==aw||buf.height!==ah)buf=mk(aw,ah);const x=buf.getContext('2d');x.globalAlpha=1;x.globalCompositeOperation='source-over';x.fillStyle='#000';x.fillRect(0,0,aw,ah);
- const side=(aw-LW)/2,beside=side>=BRW+6,below=!beside&&ah>=textH+BRH+30,cx=aw/2,top=Math.round((ah-textH-(below?BRH+20:0))/2);
+ const side=(aw-LW)/2,beside=side>=BRW+6,below=!beside&&ah>=textH+BRH+30,cx=aw/2,top=Math.round(((menu?(land?H-206:H*.52)/s:ah)-textH-(below?BRH+20:0))/2);
  const yI=top+des.height+gap,yL=yI+into.height+gap,g=ease((t-T0.lab[0]-.3)/1.5);
  const by=beside?Math.round(yL+lab.height-BRH+4):yL+lab.height+20,bl=beside?Math.round(side/2-BRW/2):Math.round(cx-LW*.36-BRW/2),brs=[[bl,by,3],[aw-bl-BRW,by,8]];
  const flick=k=>.85+.1*Math.sin(t*11+k)+.05*Math.sin(t*23+k*2);
@@ -2899,22 +2935,32 @@ function render(){if(!lab)build();
   // firelight only catches what is already there (multiply-style warm tint), then a soft glow in the air
   if(g>0){x.globalCompositeOperation='overlay';for(const[a0,b0,k]of brs)glow(x,a0+BRW/2,b0+20,100,.75*g*flick(k));x.globalCompositeOperation='lighter';for(const[a0,b0,k]of brs)glow(x,a0+BRW/2,b0+20,46,.26*g*flick(k));x.globalCompositeOperation='source-over'}
   if(a>0){x.save();const lay=mk(aw,ah),lx=lay.getContext('2d');for(const[a0,b0,k]of brs)brazier(lx,a0,b0,k,g);x.globalAlpha=a;x.drawImage(lay,0,0);x.restore()}}
- const o=ease((t-FULL-TITLE_HOLD)/OUT);if(o>0){x.globalAlpha=o;x.fillStyle='#000';x.fillRect(0,0,aw,ah);x.globalAlpha=1}
+ const o=menu?1-ease(menuT/.6):Math.max(ease((t-FULL-TITLE_HOLD)/OUT),skip&&ease((t-skip)/.35));if(o>0){x.globalAlpha=o;x.fillStyle='#000';x.fillRect(0,0,aw,ah);x.globalAlpha=1}
  X.imageSmoothingEnabled=false;X.drawImage(buf,Math.round((W-aw*s)/2*2)/2,Math.round((H-ah*s)/2*2)/2,aw*s,ah*s)}
-function step(dt){t+=dt;if(t>=END&&done){const f=done;done=null;f()}}
-function start(then){t=0;done=then;G.mode='title';campEl.classList.add('hidden')}
-return{start,step,render}})();
+function step(dt){t+=dt;if(G.mode==='menu'){menuT+=dt;return}if((t>=END||skip&&t-skip>=.35)&&done){const f=done;done=null;f()}}
+function tap(){if(!skip)skip=Math.max(t,.001)}
+function menu(){t=Math.max(t,FULL);menuT=0;G.mode='menu'}
+function start(then){t=0;skip=0;done=then;G.mode='title';campEl.classList.add('hidden')}
+return{start,step,render,tap,menu}})();
 
 /* ================= Main loop (fixed 60 Hz simulation) ================= */
 let last=performance.now(),acc=0;const STEP=1/60;
 function frame(now){const dt=Math.min(.1,(now-last)/1000);last=now;
- if(G.mode==='play'&&!G.paused&&!needRotate()){acc+=dt;while(acc>=STEP&&G.mode==='play'){step(STEP,{0:readInput()});acc-=STEP}}else if(G.mode==='town'&&!needRotate())TOWN.step(dt);else{acc=0;if(G.mode==='title')TITLESCR.step(dt)}
+ if(G.mode==='play'&&!G.paused&&!needRotate()){acc+=dt;while(acc>=STEP&&G.mode==='play'){step(STEP,{0:readInput()});acc-=STEP}}else if(G.mode==='town'&&!needRotate())TOWN.step(dt);else{acc=0;if(G.mode==='title'||G.mode==='menu')TITLESCR.step(dt)}
  render();if(needRotate())rotatePrompt();requestAnimationFrame(frame)}
 function rotatePrompt(){X.fillStyle='rgba(5,4,3,.92)';X.fillRect(0,0,W,H);const cx=W/2,cy=H/2-30;X.save();X.translate(cx,cy);X.rotate(-Math.PI/2*Math.min(1,(performance.now()/1000%2.4)/1.2));X.strokeStyle='#f0c070';X.lineWidth=3;X.strokeRect(-22,-38,44,76);X.fillStyle='#f0c070';X.fillRect(-6,28,12,3);X.restore();
  X.textAlign='center';X.font='800 20px Cinzel,serif';X.fillStyle='#f0c070';X.fillText('Turn your phone sideways',cx,cy+80);X.font='14px Inter,sans-serif';X.fillStyle='#cbb8a0';X.fillText('Landscape mode is on. Turn it off in camp Settings.',cx,cy+106);X.fillText('The game is paused.',cx,cy+126)}
-let cp=null;try{cp=JSON.parse(localStorage.getItem(RKEY))}catch(e){}
-// the title always plays first; then a run in progress resumes, otherwise the character select opens
-TITLESCR.start(()=>{if(cp&&CLASSES[cp.cls]&&cp.depth>0)resumeRun(cp);else{G.mode='camp';showCamp();if(campEl.animate)campEl.animate([{opacity:0},{opacity:1}],500)}});
+// title (tap skips) -> main menu -> Continue / New Game / Character Select / Settings
+const menuEl=document.getElementById('menu'),fadeIn=el=>{if(el.animate)el.animate([{opacity:0},{opacity:1}],500)};
+function showMenu(){TITLESCR.menu();const ch=activeChar(),b=menuEl.querySelector('[data-menu=cont]');
+ b.disabled=!ch;b.innerHTML='Continue'+(ch?`<small>${CLASSES[ch.cls].name}, level ${save.lv[ch.cls].l}</small>`:'');menuEl.querySelector('[data-menu=chars]').disabled=!ch;menuEl.classList.remove('hidden');fadeIn(menuEl)}
+// Continue always starts in camp, even if the app was closed or crashed mid-run (KRA): see settleRun
+function intoCamp(){if(save.opt.landscape)tryLandscape();const m=backMsg;backMsg=null;TOWN.enter('menu',m&&m.s,m&&m.cls)}
+menuEl.addEventListener('click',e=>{const t=e.target.closest('[data-menu]');if(!t||t.disabled)return;const a=t.dataset.menu;if(a==='set'){setTab='gen';showSettings();return}
+ menuEl.classList.add('hidden');if(a==='cont'){intoCamp();return}
+ G.mode='camp';if(a==='new')showNew(save.cls);else{campTab='hero';campMsg='';showCamp()}fadeIn(campEl)});
+settleRun();
+TITLESCR.start(showMenu);
 requestAnimationFrame(frame);
 }
 </script>
