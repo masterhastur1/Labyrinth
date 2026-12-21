@@ -60,7 +60,7 @@ button:disabled{opacity:.4;cursor:default}
 .hcbox{margin-top:12px;border:1px solid #4a3828;border-radius:12px;background:#1c140e}.hcbox.on{border-color:#e0342a;background:#2a0c0a}.hcrow{display:flex;gap:12px;align-items:center;padding:10px 12px;min-height:44px;cursor:pointer;font-weight:700}.hcrow input{flex:none;width:24px;height:24px;margin:0;accent-color:#c8452a}
 .hcinfo{padding:0 12px 12px}.hcinfo p{margin:0 0 10px;font-size:14px}.hcinfo .hcxp{color:#8fd36a;font-weight:600}.hcinfo button{width:100%;border-color:#e0342a;background:#4a1410;font-weight:700}.hcinfo button:disabled{opacity:1;background:none;color:#ff9a88}
 .tomb{justify-content:flex-start;border:2px solid #6a2a22;background:#1a1412}.tomb img{filter:grayscale(1) brightness(.8)}.tomb small{color:#e08a78}.tomb.none{border:1px dashed #4a3828;background:none;justify-content:center;min-height:140px;color:var(--quiet);border-radius:12px;font-size:13px}
-.athead{margin:16px 0 8px}.athead h3{margin:0}.atrow{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #2a2016}.atrow .n{flex:1}.atrow .n small{display:block;color:var(--quiet);font-size:12px;line-height:1.35}.atrow button{width:44px;height:44px;padding:0;font-size:22px;line-height:1;flex:none}.atv{min-width:34px;text-align:center;font-size:17px}.atv.stg{color:#8fd36a}.atgo{display:flex;gap:8px;margin-top:10px}.atgo button{flex:1}.atgo .pri{background:#6a4a18;border-color:var(--gold)}.ptdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--gold);vertical-align:middle;margin-left:3px}
+.athead{margin:16px 0 8px}.athead h3{margin:0}.atrow{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #2a2016}.atrow .n{flex:1}.atrow .n small{display:block;color:var(--quiet);font-size:12px;line-height:1.35}.atrow button{width:44px;height:44px;padding:0;font-size:22px;line-height:1;flex:none}.atv{min-width:34px;text-align:center;font-size:17px}.atv.stg{color:#8fd36a}.atref{width:100%;margin-top:10px}.atgo{display:flex;gap:8px;margin-top:10px}.atgo button{flex:1}.atgo .pri{background:#6a4a18;border-color:var(--gold)}.ptdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--gold);vertical-align:middle;margin-left:3px}
 .pager{display:flex;justify-content:center;align-items:center;gap:4px;margin-top:12px;color:var(--quiet)}.pager button{min-width:40px;min-height:40px;padding:4px;border-radius:8px;font-size:13px;font-weight:600}.pager button.on{border-color:var(--gold);color:var(--gold);background:#3a2814}
 .formerr{color:#ff7a66;font-size:14px;text-align:center;margin:10px 0 0}.formerr:empty{display:none}
 .cls .lv{color:var(--gold);font-size:13px;font-weight:600}
@@ -404,7 +404,7 @@ let hadSave=false;
 try{const s=JSON.parse(localStorage.getItem(SKEY));if(s){hadSave=true;save=Object.assign(save,s);save.up=Object.assign({vit:0,mig:0,spd:0,mag:0,cdr:0,gf:0,mf:0},s.up||{});if((s.upV||0)<2){for(const k in save.up)save.up[k]=0}save.upV=2;save.bag=Object.assign({hpot:0,mpot:0,scroll:0},s.bag||{});if(s.scrolls)save.bag.scroll=Math.min(3,save.bag.scroll+s.scrolls);delete save.scrolls}}catch(e){}
 save.stashCap=Math.max(STASH_BASE,save.stashCap||0);save.opt=Object.assign({autoPick:true,gore:true,landscape:false},save.opt||{});save.test=Object.assign({pathfinder:false,glyphs:false},save.test||{});save.camp=Object.assign({glyphs:[0,0,0,0,0,0,0],portal:false,met:false},save.camp||{});save.graves=save.graves||[];save.graveN=save.graveN||0;/* TESTING toggles: remove before release */save.way=save.way||{};
 for(const k in CLASSES){save.lv[k]=Object.assign({l:1,x:0},save.lv[k]||{});save.gear[k]=save.gear[k]||{}}
-save.sk=save.sk||{};save.skRef=save.skRef||{};save.boons=save.boons||{};save.attr=save.attr||{};for(const k in CLASSES)save.attr[k]=save.attr[k]||{};save.bag.reveal=save.bag.reveal||0;for(const k in CLASSES)save.boons[k]=save.boons[k]||[];for(const k in CLASSES)save.sk[k]=save.sk[k]||{};
+save.sk=save.sk||{};save.skRef=save.skRef||{};save.boons=save.boons||{};save.attr=save.attr||{};save.attrRef=save.attrRef||{};for(const k in CLASSES)save.attr[k]=save.attr[k]||{};save.bag.reveal=save.bag.reveal||0;for(const k in CLASSES)save.boons[k]=save.boons[k]||[];for(const k in CLASSES)save.sk[k]=save.sk[k]||{};
 if(save.v<3){save.v=3;save.stash=save.stash||[];
  const names={sword:'Rusty Sword',bow:'Short Bow',wand:'Gnarled Wand'};
  for(const k in CLASSES){const b=CLASSES[k].starter;if(!save.gear[k].main)save.gear[k].main=genItem(1,{base:b,rar:0,name:names[b]})}
@@ -412,7 +412,7 @@ if(save.v<3){save.v=3;save.stash=save.stash||[];
 /* v84 characters: save.chars=[{id,cls,d:{lv,gear,way,sk,skRef,boons}}]. The active one (save.char) is played through the
    per-class fields (save.lv[cls], save.gear[cls], ...); persist() copies those back into its record. */
 const CHAR_SLOTS=6,slotsFull=()=>save.chars.length>=CHAR_SLOTS;// six character slots (KRA); a save with more keeps them all
-const CHF=['lv','gear','way','sk','skRef','boons','attr'],STARTER={sword:'Rusty Sword',bow:'Short Bow',wand:'Gnarled Wand'};
+const CHF=['lv','gear','way','sk','skRef','boons','attr','attrRef'],STARTER={sword:'Rusty Sword',bow:'Short Bow',wand:'Gnarled Wand'};
 const activeChar=()=>save.chars.find(c=>c.id===save.char)||null;
 /* Hardcore (KRA): a hero with hc:1 owns everything in POOL (c.pool). While one is active, save.gold, save.stash... are theirs
    and the shared set used by all standard heroes waits in save.shared. Death removes the hero and their pool for good. */
@@ -425,7 +425,7 @@ const SKULL='<svg class="skull" viewBox="0 0 9 9" role="img" aria-label="Hardcor
 const heroName=c=>c&&(c.n||CLASSES[c.cls].name)||'Hero';// plain text: wrap in esc() for HTML. Heroes made before names existed go by their class
 const NAME_MAX=16,cleanName=t=>String(t||'').replace(/\s+/g,' ').trim().slice(0,NAME_MAX).trim();
 function syncChar(){const c=activeChar();if(c){c.cls=save.cls;c.d={};for(const f of CHF)c.d[f]=save[f][save.cls];if(c.hc)c.pool=takePool()}}
-function loadChar(c){usePool(c);c.at=Date.now();save.char=c.id;save.cls=c.cls;const D={lv:{l:1,x:0},gear:{},way:0,sk:{},skRef:0,boons:[],attr:{}};for(const f of CHF)save[f][c.cls]=c.d[f]==null?D[f]:c.d[f]}
+function loadChar(c){usePool(c);c.at=Date.now();save.char=c.id;save.cls=c.cls;const D={lv:{l:1,x:0},gear:{},way:0,sk:{},skRef:0,boons:[],attr:{},attrRef:0};for(const f of CHF)save[f][c.cls]=c.d[f]==null?D[f]:c.d[f]}
 function readRun(){try{const c=JSON.parse(localStorage.getItem(RKEY));return c&&CLASSES[c.cls]&&c.depth>0?c:null}catch(e){return null}}
 function selectChar(id){const c=save.chars.find(q=>q.id===id),o=activeChar();if(!c||c===o)return;syncChar();loadChar(c);persist()}
 function createChar(cls,name,hc){if(slotsFull())return false;const b=CLASSES[cls].starter,c={id:save.charN++,cls,d:{lv:{l:1,x:0},gear:{main:genItem(1,{base:b,rar:0,name:STARTER[b]})},way:0,sk:{},skRef:0,boons:[]}};if(name)c.n=name;
@@ -1978,17 +1978,25 @@ function itemCard(it,note,vs){const B=BASES[it.b];
 function statRows(st){const pc=v=>Math.round(v*100)+'%';
  return[['Health',st.maxhp],['Mana',st.mana],['Damage',Math.round(st.dmg)],['Armor',`${Math.round(st.armor)} (${pc(st.dr!=null?st.dr:armorDR(st.armor))})`],['Crit chance',pc(st.crit)],['Crit damage',pc(st.critMult)],['Attack speed',(st.atkSpd>=0?'+':'')+pc(st.atkSpd)],['Move speed',st.spd.toFixed(1)],['Block',pc(st.block)],['Life steal',pc(st.lifeSteal)],['Cooldowns',(st.cdr?'−':'')+pc(st.cdr)],['Magic find','+'+pc(st.mf)]].concat(st.immPoison||st.immBurn||st.immCold?[['Immune to',[st.immPoison&&'Poison',st.immBurn&&'Burning',st.immCold&&'Cold'].filter(Boolean).join(', ')]]:[])
   .map(([a,b])=>`<span>${a}<b>${b}</b></span>`).join('')}
-/* Attribute panel: + and - only stage points (atPend); nothing is spent until Confirm, because spent points stay spent. */
-let atPend={},atFor=null;const atStaged=()=>Object.values(atPend).reduce((a,b)=>a+b,0);
+/* Attribute panel: + and - only stage points (atPend); nothing is spent until Confirm.
+   Refund (KRA): takes back every spent point. Separate from the skill tree's refund: its own free first one per hero
+   (count in save.attrRef[cls]), then ATTR_REFUND gold each, tap twice. Starting values and gear are not touched. */
+const ATTR_REFUND=100000,atRefCost=cls=>(save.attrRef[cls]||0)?ATTR_REFUND:0;
+let atPend={},atFor=null,atRefArm=false;const atStaged=()=>Object.values(atPend).reduce((a,b)=>a+b,0);
 const fmtGives=o=>Object.entries(o).map(([s,v])=>s==='dmg'||s==='armor'?`+${v.toFixed(1)} ${s==='dmg'?'§':'armor'}`:STAT[s][1]==='pct'?`+${(v*100).toFixed(1)}% ${STAT[s][0].toLowerCase()}`:`+${Math.round(v)} ${STAT[s][0].toLowerCase()}`).join(', ');
 const givesText=(k,a,v)=>fmtGives(attrGives(k,a,v)).replace('§',DMG_KIND[k]+' damage');
-function attrHTML(cls){if(atFor!==save.char){atFor=save.char;atPend={}}
- const cur=heroStats(cls).attr,left=atPoints(cls)-atStaged();
+function attrHTML(cls){if(atFor!==save.char){atFor=save.char;atPend={};atRefArm=false}
+ const cost=atRefCost(cls),sp=atSpent(cls),cur=heroStats(cls).attr,left=atPoints(cls)-atStaged();
  return`<div class="skhead athead"><h3>Attributes</h3><div class="skpts"><b>${left}</b><small>point${left===1?'':'s'} to spend</small></div></div>
  <div class="atlist">${Object.entries(ATTRS).map(([a,n])=>{const q=atPend[a]||0,v=cur[a]+q;return`<div class="atrow"><div class="n"><b>${n}</b><small>${givesText(cls,a,v)}</small></div><button data-atm="${a}" aria-label="Take back a point of ${n}" ${q?'':'disabled'}>−</button><b class="atv${q?' stg':''}">${v}</b><button data-atp="${a}" aria-label="Add a point of ${n}" ${left>0?'':'disabled'}>+</button></div>`}).join('')}</div>
  ${atStaged()?`<div class="row atgo"><button data-atno="1">Undo</button><button class="pri" data-atok="1">Confirm ${atStaged()} point${atStaged()===1?'':'s'}</button></div>`:''}
- <p class="help" style="margin-top:6px">${ATTR_PTS} points per level. Confirmed points are permanent.</p>`}
+ <p class="help" style="margin-top:6px">${ATTR_PTS} points per level, separate from skill points.</p>
+ <button data-atref="1" class="atref" ${!sp||save.gold<cost?'disabled':''}>${atRefArm?'Tap again to confirm':`Refund ${sp} spent attribute point${sp===1?'':'s'} · ${cost?cost.toLocaleString()+' g':'free'}`}</button>
+ <p class="help" style="margin-top:6px">${cost?`This hero's free attribute refund is used. Each one now costs ${ATTR_REFUND.toLocaleString()} gold from camp.`:'The first attribute refund for this hero is free. After that, each one costs 100,000 gold.'}</p>`}
+function atRefund(cls){const n=atSpent(cls),c=atRefCost(cls);if(!n||save.gold<c)return;save.gold-=c;save.attr[cls]={};save.attrRef[cls]=(save.attrRef[cls]||0)+1;atPend={};persist();if(run&&G.mode==='play'&&run.players[0])applyStats(run.players[0]);uiNote(`Refunded ${n} attribute point${n===1?'':'s'}`)}
 function attrClick(t,cls){const d=t.dataset;
+ if(d.atref){if(atRefArm){atRefArm=false;atRefund(cls)}else atRefArm=true;return true}
+ atRefArm=false;
  if(d.atp){if(atPoints(cls)>atStaged())atPend[d.atp]=(atPend[d.atp]||0)+1;return true}
  if(d.atm){if(atPend[d.atm])atPend[d.atm]--;return true}
  if(d.atno){atPend={};return true}
@@ -2147,7 +2155,7 @@ let testCampArm=false;// TESTING ONLY: in-run button that exits to camp like an 
 function renderInv(){const land=LAND();invEl.classList.toggle('land',land);invEl.innerHTML=`<button id="invClose" class="invx" aria-label="Close inventory"></button><div class="panel"><div class="invhead"><div class="tabs inv-tabs" role="tablist"><button role="tab" aria-selected="${invTab==='inv'}" class="${invTab==='inv'?'on':''}" data-itab="inv">Inventory</button><button role="tab" aria-selected="${invTab==='stats'}" class="${invTab==='stats'?'on':''}" data-itab="stats">Stats${atPoints(run.players[0].cls)?` <i class="ptdot" aria-label="attribute points to spend"></i>`:''}</button><button role="tab" aria-selected="${invTab==='skills'}" class="${invTab==='skills'?'on':''}" data-itab="skills">Skills</button></div></div>
  <button id="testCamp" class="testcamp">${testCampArm?'Tap again to return to camp':'Testing: return to camp (keeps loot)'}</button>
  ${invTab==='inv'?gearHTML(invCtx):invTab==='skills'?skillsHTML(run.players[0].cls):statsHTML(run.players[0].cls)}</div>`}
-function closeInv(){testCampArm=false;atPend={};G.inv=false;G.paused=false;sel=null;multi=null;invEl.classList.add('hidden')}
+function closeInv(){testCampArm=false;atPend={};atRefArm=false;G.inv=false;G.paused=false;sel=null;multi=null;invEl.classList.add('hidden')}
 invEl.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;if(t.id==='testCamp'){if(testCampArm){testCampArm=false;endRun('test')}else{testCampArm=true;renderInv()}return}testCampArm=false;if(skClick(t,run.players[0].cls)||attrClick(t,run.players[0].cls)){const y=invEl.scrollTop;renderInv();invEl.scrollTop=y;return}if(t.id==='invClose'){closeInv();return}if(t.dataset.itab){invTab=t.dataset.itab;sel=null;multi=null;renderInv();return}handleGearClick(e,t,invCtx)});
 
 /* ================= Camp (HTML) ================= */
