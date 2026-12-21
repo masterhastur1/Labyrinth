@@ -431,6 +431,7 @@ function persist(){if(window.__xfer)return;syncChar();try{localStorage.setItem(S
 persist();
 function restockShop(){const lv=save.lv[save.cls]?save.lv[save.cls].l:1,il=Math.max(1,lv);
  save.shop=[genItem(il,{base:CLASSES[save.cls].starter,rar:0})].concat(Array.from({length:6},()=>genItem(il,{rar:Math.random()<.3?1:0}))).map(it=>({it,price:itemValue(it)*3}))}
+const HC_XP=1.2,HC_MF=.2;// hardcore reward (KRA): 20% more experience and +20% magic find
 function heroStats(k){const c=CLASSES[k],L=save.lv[k].l,u=save.up,g=save.gear[k];
  const s={};for(const key in STAT)s[key]=0;
  for(const sl in g){const it=g[sl];if(!it)continue;for(const a in it.imp)s[a]+=it.imp[a];for(const[a,v]of it.aff)s[a]+=v}
@@ -438,7 +439,7 @@ function heroStats(k){const c=CLASSES[k],L=save.lv[k].l,u=save.up,g=save.gear[k]
   dmg:(c.dmg*(1+.05*(L-1))+s.dmg)*(1+UP_PER.mig*u.mig)*(1+s.dmgPct),
   mana:Math.round(c.mana+4*(L-1)+s.mana),mreg:c.mreg*(1+.03*(L-1))+s.mreg,
   spd:c.spd*(1+UP_PER.spd*u.spd)*(1+Math.min(.4,s.moveSpd)),atkSpd:Math.max(-.5,s.atkSpd),crit:Math.min(.6,.05+s.crit),critMult:1.5+s.critDmg,
-  armor:s.armor,lifeSteal:Math.min(.15,s.lifeSteal),cdr:Math.min(.4,s.cdr+UP_PER.cdr*(u.cdr||0)),ultCharge:s.ultCharge,gf:s.gf+UP_PER.gf*(u.gf||0),mf:s.mf+UP_PER.mf*(u.mf||0),block:Math.min(.5,s.block),immPoison:s.immPoison>0,immBurn:s.immBurn>0,immCold:s.immCold>0},B=save.boons&&save.boons[k]||[];
+  armor:s.armor,lifeSteal:Math.min(.15,s.lifeSteal),cdr:Math.min(.4,s.cdr+UP_PER.cdr*(u.cdr||0)),ultCharge:s.ultCharge,gf:s.gf+UP_PER.gf*(u.gf||0),mf:s.mf+UP_PER.mf*(u.mf||0)+(isHC()?HC_MF:0),block:Math.min(.5,s.block),immPoison:s.immPoison>0,immBurn:s.immBurn>0,immCold:s.immCold>0},B=save.boons&&save.boons[k]||[];
  return boonStats(o,B,s,u)}
 function boonStats(o,B,s,u){const h=b=>B.includes(b);
  if(h('mountain'))o.maxhp=Math.round(o.maxhp*1.25);if(h('dragon'))o.dmg*=1.15;if(h('stag'))o.spd*=1.15;if(h('panther'))o.atkSpd+=.2;
@@ -807,7 +808,6 @@ function endRun(kind){const r=run,p=r.players[0];if(r.ended)return;r.ended=true;
  s+=`<br><small>${r.kills} kills · ${r.chests} chests · ${r.bosses} bosses · ${CLASSES[p.cls].name} is level ${lv}</small>`;
  restockShop();clearCheckpoint();persist();G.paused=false;document.getElementById('pause').classList.add('hidden');campTab='hero';campMsg='';TOWN.enter('run',s,cls)}
 
-const HC_XP=1.25;// hardcore heroes earn 25% more experience (KRA)
 function gainXP(amt){if(isHC())amt*=HC_XP;for(const p of run.players){if(!p.alive)continue;const s=save.lv[p.cls];s.x+=amt;
  while(s.x>=xpNeed(s.l)){s.x-=xpNeed(s.l);s.l++;applyStats(p);p.hp=p.maxhp;p.mana=p.maxmana;
   toast(`Level ${s.l}! +1 skill point`,'#8fd36a');fx({kind:'ring',x:p.x,y:p.y,col:'#8fd36a',t:.8,max:.8,rad:2});persist()}}}
@@ -2143,7 +2143,7 @@ function showCamp(summary,cls){if(summary!==undefined){campMsg=summary;campCls=c
   <div class="kit">${sel.skills.map(k=>`<div><b>${SKILLS[k].name}</b>${SKILLS[k].desc} ${SKILLS[k].cost} mana.</div>`).join('')}<div class="u"><b>${ULTS[sel.ult].name}</b>${ULTS[sel.ult].desc}</div></div>
   <h3>${sel.name} stats</h3><div class="herohead"><img class="pix heroprev" draggable="false" src="${heroURL(save.cls)}" alt="${sel.name} in current gear"><div class="statgrid" style="flex:1">${statRows(heroStats(save.cls))}</div></div>
   ${(save.boons[save.cls]||[]).length?boonsHTML(save.cls):''}
-  <div class="help">${isHC()?'<b>Hardcore hero.</b> Death is permanent: this hero is gone, with their levels, gear, stash, gold and upgrades. Their stash, gold, supplies and upgrades are not shared with your other heroes. They earn 25% more experience.':'<b>When you die.</b> Dying loses everything you carried: gold found, looted items, your equipped gear and supplies. Only the stash, banked gold and class levels are safe.'} Escape with a scroll (channelled; moving or getting hit interrupts it) or a portal. Bosses seal the stairs every 5 to 10 floors and drop a boss chest. Deeper floors have rarer exits, less healing and better loot. Cursed floors are harder and pay more.</div>`}
+  <div class="help">${isHC()?'<b>Hardcore hero.</b> Death is permanent: this hero is gone, with their levels, gear, stash, gold and upgrades. Their stash, gold, supplies and upgrades are not shared with your other heroes. They earn 20% more experience and have +20% magic find.':'<b>When you die.</b> Dying loses everything you carried: gold found, looted items, your equipped gear and supplies. Only the stash, banked gold and class levels are safe.'} Escape with a scroll (channelled; moving or getting hit interrupts it) or a portal. Bosses seal the stairs every 5 to 10 floors and drop a boss chest. Deeper floors have rarer exits, less healing and better loot. Cursed floors are harder and pay more.</div>`}
  else if(campTab==='gear'){body=gearHTML(campCtx,null,true)}
  else if(campTab==='skills'){body=skillsHTML(save.cls)}
  else if(campTab==='stash'){const cnt=RN.map((n,i)=>[n,save.stash.filter(it=>it.r===i).length]).filter(x=>x[1]);
@@ -2216,7 +2216,7 @@ function deleteChar(id){const c=save.chars.find(q=>q.id===id);if(c)dropChar(c);p
 function showFull(){sheetEl.innerHTML=`<div class="backdrop" data-close="1"></div><div class="sheet"><h2>All ${CHAR_SLOTS} character slots are full</h2><p class="help">Delete a hero on Character Select to free a slot. Nobody is overwritten.</p><div class="row"><button data-close="1">OK</button></div></div>`;sheetEl.classList.remove('hidden')}
 let newName='',newHC=false,newHCok=false;// kept while the class is being picked
 // Hardcore (KRA): ticking the box opens the warning with its own confirm button; the hero can't begin until it is confirmed
-function hcBoxHTML(){return`<div class="hcbox${newHC?' on':''}"><label class="hcrow"><input id="newHC" type="checkbox" ${newHC?'checked':''}><span class="skullring">${SKULL}</span><span>Hardcore</span></label>${newHC?`<div class="hcinfo"><p>This character loses everything upon death: all of their levels, and every item in their inventory and stash. Their gold and upgrades go too, and nothing is shared with your other heroes.</p><p class="hcxp">In return, they earn 25% more experience.</p><button id="hcOk" ${newHCok?'disabled':''}>${newHCok?'Hardcore confirmed':'Confirm hardcore'}</button></div>`:''}</div>`}
+function hcBoxHTML(){return`<div class="hcbox${newHC?' on':''}"><label class="hcrow"><input id="newHC" type="checkbox" ${newHC?'checked':''}><span class="skullring">${SKULL}</span><span>Hardcore</span></label>${newHC?`<div class="hcinfo"><p>This character loses everything upon death: all of their levels, and every item in their inventory and stash. Their gold and upgrades go too, and nothing is shared with your other heroes.</p><p class="hcxp">In return, they earn 20% more experience and have +20% magic find.</p><button id="hcOk" ${newHCok?'disabled':''}>${newHCok?'Hardcore confirmed':'Confirm hardcore'}</button></div>`:''}</div>`}
 const drawHC=()=>{document.getElementById('hcBox').innerHTML=hcBoxHTML();document.getElementById('newErr').textContent=''};
 const resetNew=()=>{newName='';newHC=newHCok=false};
 function showNew(cls){newCls=cls;const c=CLASSES[cls];campEl.classList.remove('hidden');campEl.innerHTML=`<div class="panel"><h1 style="font-size:32px">New Game</h1><div class="sub">Choose a class for your new hero</div>
