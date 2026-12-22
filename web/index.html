@@ -195,10 +195,11 @@ const DIRS=[[1,0],[-1,0],[0,1],[0,-1]];
 const hyp=Math.hypot,TAU=Math.PI*2,rand=a=>a[Math.floor(Math.random()*a.length)];
 
 /* ================= Game data ================= */
+/* skills: the first is the movement slot, the bottom-left button (KRA, v108); see the handoff for how skills will replace it */
 const CLASSES={
- warrior:{name:'Warrior',attr:{str:14,dex:8,int:5,vit:13},hp:120,mana:60,mreg:4,spd:4.14,col:'#d9a441',atk:'melee',dmg:12.8,cd:.36,range:1.6,desc:'Tough. Sweeping axe.',skills:['spin','charge'],ult:'berserk',starter:'sword'},
- archer:{name:'Archer',attr:{str:8,dex:15,int:8,vit:9},hp:75,mana:80,mreg:5,spd:4.945,col:'#62c462',atk:'arrow',dmg:6.95,cd:.24,range:8,desc:'Fast. Rapid arrows.',skills:['volley','roll'],ult:'rain',starter:'bow'},
- mage:{name:'Mage',attr:{str:4,dex:9,int:19,vit:8},hp:65,mana:120,mreg:7,spd:4.37,col:'#6fa0ff',atk:'fire',dmg:14.6,cd:.58,range:7,desc:'Fragile. Exploding fire.',skills:['nova','blink'],ult:'meteor',starter:'wand'}};
+ warrior:{name:'Warrior',attr:{str:14,dex:8,int:5,vit:13},hp:120,mana:60,mreg:4,spd:4.14,col:'#d9a441',atk:'melee',dmg:12.8,cd:.36,range:1.6,desc:'Tough. Sweeping axe.',skills:['charge','spin'],ult:'berserk',starter:'sword'},
+ archer:{name:'Archer',attr:{str:8,dex:15,int:8,vit:9},hp:75,mana:80,mreg:5,spd:4.945,col:'#62c462',atk:'arrow',dmg:6.95,cd:.24,range:8,desc:'Fast. Rapid arrows.',skills:['roll','volley'],ult:'rain',starter:'bow'},
+ mage:{name:'Mage',attr:{str:4,dex:9,int:19,vit:8},hp:65,mana:120,mreg:7,spd:4.37,col:'#6fa0ff',atk:'fire',dmg:14.6,cd:.58,range:7,desc:'Fragile. Exploding fire.',skills:['blink','nova'],ult:'meteor',starter:'wand'}};
 /* Attributes (KRA): class starting values are CLASSES[k].attr, then ATTR_PTS points per level to spend by hand, plus gear rolls.
    Every point is a small flat bump (ATTR_PER). Class base health and damage above are set 10 points' worth lower than before
    attributes existed, because an average hero starts with 10 of each. ATTR_DMG says which attributes raise a class's attacks and
