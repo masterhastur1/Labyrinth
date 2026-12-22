@@ -683,17 +683,17 @@ const SKEY='descent_save_v1';
 let save={v:0,upV:2,xpV:3,gold:0,best:0,cls:'warrior',up:{vit:0,mig:0,spd:0,mag:0},bag:{hpot:1,mpot:0,scroll:0,reveal:0},lv:{},nid:1,stash:[],gear:{},shop:[]};
 let hadSave=false;
 try{const s=JSON.parse(localStorage.getItem(SKEY));if(s){hadSave=true;save=Object.assign(save,s);save.up=Object.assign({vit:0,mig:0,spd:0,mag:0,cdr:0,gf:0,mf:0},s.up||{});if((s.upV||0)<2){for(const k in save.up)save.up[k]=0}save.upV=2;save.xpV=s.xpV||1;save.bag=Object.assign({hpot:0,mpot:0,scroll:0},s.bag||{});if(s.scrolls)save.bag.scroll=Math.min(3,save.bag.scroll+s.scrolls);delete save.scrolls}}catch(e){}
-save.stashCap=Math.max(STASH_BASE,save.stashCap||0);save.opt=Object.assign({autoPick:true,gore:true,landscape:false},save.opt||{});save.test=Object.assign({pathfinder:false,glyphs:false,skills:false},save.test||{});save.camp=Object.assign({glyphs:[0,0,0,0,0,0,0],portal:false,met:false},save.camp||{});save.graves=save.graves||[];save.graveN=save.graveN||0;/* TESTING toggles: remove before release */save.way=save.way||{};
+save.stashCap=Math.max(STASH_BASE,save.stashCap||0);save.opt=Object.assign({autoPick:true,gore:true,landscape:false},save.opt||{});save.test=Object.assign({pathfinder:false,glyphs:false,skills:false},save.test||{});save.camp=Object.assign({glyphs:[0,0,0,0,0,0,0],portal:false,met:false},save.camp||{});save.graves=save.graves||[];save.graveN=save.graveN||0;/* TESTING toggles: remove before release */save.deep=save.deep||{};
 for(const k in CLASSES){save.lv[k]=Object.assign({l:1,x:0},save.lv[k]||{});save.gear[k]=save.gear[k]||{}}
 save.sk=save.sk||{};save.eq=save.eq||{};save.tsk=save.tsk||{};save.skRef=save.skRef||{};save.boons=save.boons||{};save.attr=save.attr||{};save.attrRef=save.attrRef||{};save.clr=save.clr||{};for(const k in CLASSES)save.attr[k]=save.attr[k]||{};save.bag.reveal=save.bag.reveal||0;for(const k in CLASSES)save.boons[k]=save.boons[k]||[];for(const k in CLASSES)save.sk[k]=save.sk[k]||{};
 if(save.v<3){save.v=3;save.stash=save.stash||[];
  const names={sword:'Rusty Sword',bow:'Short Bow',wand:'Gnarled Wand'};
  for(const k in CLASSES){const b=CLASSES[k].starter;if(!save.gear[k].main)save.gear[k].main=genItem(1,{base:b,rar:0,name:names[b]})}
  restockShop()}
-/* v84 characters: save.chars=[{id,cls,d:{lv,gear,way,sk,skRef,boons}}]. The active one (save.char) is played through the
+/* v84 characters: save.chars=[{id,cls,d:{lv,gear,deep,sk,skRef,boons}}]. The active one (save.char) is played through the
    per-class fields (save.lv[cls], save.gear[cls], ...); persist() copies those back into its record. */
 const CHAR_SLOTS=6,slotsFull=()=>save.chars.length>=CHAR_SLOTS;// six character slots (KRA); a save with more keeps them all
-const CHF=['lv','gear','way','sk','eq','tsk','skRef','boons','attr','attrRef','clr'],STARTER={sword:'Rusty Sword',bow:'Short Bow',wand:'Gnarled Wand'};
+const CHF=['lv','gear','deep','sk','eq','tsk','skRef','boons','attr','attrRef','clr'],STARTER={sword:'Rusty Sword',bow:'Short Bow',wand:'Gnarled Wand'};
 const activeChar=()=>save.chars.find(c=>c.id===save.char)||null;
 /* Hardcore (KRA): a hero with hc:1 owns everything in POOL (c.pool). While one is active, save.gold, save.stash... are theirs
    and the shared set used by all standard heroes waits in save.shared. Death removes the hero and their pool for good. */
@@ -707,12 +707,12 @@ const heroName=c=>c&&(c.n||CLASSES[c.cls].name)||'Hero';// plain text: wrap in e
 const NAME_MAX=16,cleanName=t=>String(t||'').replace(/\s+/g,' ').trim().slice(0,NAME_MAX).trim();
 function syncChar(){const c=activeChar();if(c){c.cls=save.cls;c.d={};for(const f of CHF)c.d[f]=save[f][save.cls];if(c.hc)c.pool=takePool()}}
 function loadChar(c){usePool(c);c.at=Date.now();save.char=c.id;save.cls=c.cls;const D=blankHero();for(const f of CHF)save[f][c.cls]=c.d[f]==null?D[f]:c.d[f];stowQuiver()}
-const blankHero=()=>({lv:{l:1,x:0},gear:{},way:0,sk:{},eq:{},tsk:null,skRef:0,boons:[],attr:{},attrRef:0,clr:0});
+const blankHero=()=>({lv:{l:1,x:0},gear:{},deep:0,sk:{},eq:{},tsk:null,skRef:0,boons:[],attr:{},attrRef:0,clr:0});
 // a hero saved with a quiver but no bow (possible before v101) gets the quiver back in the stash, even if the stash is full
 function stowQuiver(){const g=save.gear[save.cls];if(g&&g.off&&g.off.b==='quiver'&&!bowHeld(g)){save.stash.push(g.off);delete g.off}}
 function readRun(){try{const c=JSON.parse(localStorage.getItem(RKEY));return c&&CLASSES[c.cls]&&c.depth>0?c:null}catch(e){return null}}
 function selectChar(id){const c=save.chars.find(q=>q.id===id),o=activeChar();if(!c||c===o)return;syncChar();loadChar(c);persist()}
-function createChar(cls,name,hc){if(slotsFull())return false;const b=CLASSES[cls].starter,c={id:save.charN++,cls,d:{lv:{l:1,x:0},gear:{main:genItem(1,{base:b,rar:0,name:STARTER[b]})},way:0,sk:{},skRef:0,boons:[]}};if(name)c.n=name;
+function createChar(cls,name,hc){if(slotsFull())return false;const b=CLASSES[cls].starter,c={id:save.charN++,cls,d:{lv:{l:1,x:0},gear:{main:genItem(1,{base:b,rar:0,name:STARTER[b]})},deep:0,sk:{},skRef:0,boons:[]}};if(name)c.n=name;
  if(hc){c.hc=1;c.pool={gold:0,stash:[],stashCap:STASH_BASE,up:{vit:0,mig:0,spd:0,mag:0,cdr:0,gf:0,mf:0},bag:{hpot:1,mpot:0,scroll:0,reveal:0},shop:[],camp:{glyphs:[0,0,0,0,0,0,0],portal:false,met:!!save.camp.met}}}
  save.chars.push(c);selectChar(c.id);if(hc){restockShop();persist()}return true}
 // Take a hero out of their slot (hardcore death or Delete). A hardcore hero's own stash, gold and upgrades go with them; the last played survivor becomes active.
@@ -721,10 +721,13 @@ function dropChar(c){save.chars=save.chars.filter(q=>q!==c);if(save.char!==c.id)
 function loseHero(){const c=activeChar();if(!c||!c.hc)return;if(c.n)save.fallen=(save.fallen||[]).concat(c.n.toLowerCase());dropChar(c)}
 const RKEY='descent_run_v1';
 if(!save.chars){save.chars=[];save.charN=1;save.char=0;// first launch with characters: an existing save keeps its three heroes, a new player starts with none
- if(hadSave){const rn=readRun();if(rn)save.cls=rn.cls;for(const k in CLASSES){const d={};for(const f of CHF)d[f]=save[f][k];const c={id:save.charN++,cls:k,d};save.chars.push(c);if(k===save.cls)save.char=c.id}stowQuiver()}}
+ if(hadSave){const rn=readRun();if(rn)save.cls=rn.cls;for(const k in CLASSES){const d={};for(const f of CHF)d[f]=save[f][k];d.way=(save.way||{})[k];const c={id:save.charN++,cls:k,d};save.chars.push(c);if(k===save.cls)save.char=c.id}stowQuiver()}}
 else if(activeChar())loadChar(activeChar());
 // clr = deepest floor a hero has cleared (left by its stairs). Heroes from before it was tracked start from their waypoint and their graves
 for(const c of save.chars)if(c.d.clr==null){c.d.clr=Math.max(0,(c.d.way||0)-1,...save.graves.filter(g=>g.cls===c.cls&&!g.hc&&(g.n||'')===(c.n||'')).map(g=>g.floor-1));if(c.id===save.char)save.clr[c.cls]=c.d.clr}
+// deep = deepest floor a hero has set foot on, where the camp entrance takes them; it survives death. Before v133 only a waypoint (way) was kept
+for(const c of save.chars)if(c.d.deep==null){c.d.deep=Math.max(c.d.clr?c.d.clr+1:0,c.d.way||0);if(c.id===save.char)save.deep[c.cls]=c.d.deep}
+delete save.way;
 function persist(){if(window.__xfer)return;syncChar();try{localStorage.setItem(SKEY,JSON.stringify(save))}catch(e){}}
 persist();
 // heroes from before a leveling change keep their level and how full their experience bar was (xpV 1 = before v123, 2 = v123 to v125)
@@ -1073,8 +1076,8 @@ setInterval(saveRun,10000);
 // bring carried gold, supplies and loot home; returns how many items were sold because the stash was full
 function bankRun(gold,pack,bag){save.gold+=gold;for(const k in SUPPLY)save.bag[k]=Math.min(SUPPLY[k].max,(save.bag[k]||0)+(bag[k]||0));
  let sold=0;for(const it of pack){if(save.stash.length<save.stashCap||it.b==='glyph')save.stash.push(it);else{save.gold+=itemValue(it);sold++}}return sold}
-// death: worn gear, waypoint and boons are gone and a grave appears; returns how many items were worn
-function buryHero(cls,depth){const ch=activeChar(),worn=Object.keys(save.gear[cls]).length;save.gear[cls]={};save.graves.push({cls,lv:save.lv[cls].l,floor:depth,t:Date.now(),p:save.graveN++%21,...(ch&&ch.n?{n:ch.n}:{}),...(ch&&ch.hc?{hc:1}:{})});if(save.graves.length>21)save.graves.shift();delete save.way[cls];save.boons[cls]=[];return worn}
+// death: worn gear and boons are gone and a grave appears; returns how many items were worn
+function buryHero(cls,depth){const ch=activeChar(),worn=Object.keys(save.gear[cls]).length;save.gear[cls]={};save.graves.push({cls,lv:save.lv[cls].l,floor:depth,t:Date.now(),p:save.graveN++%21,...(ch&&ch.n?{n:ch.n}:{}),...(ch&&ch.hc?{hc:1}:{})});if(save.graves.length>21)save.graves.shift();save.boons[cls]=[];return worn}
 /* Crypt of the Fallen (KRA): every hardcore death, newest last, up to 999. Kept under its own key because it is only written on a death. */
 const CKEY='descent_crypt_v1',CRYPT_MAX=999;
 let crypt=null;try{crypt=JSON.parse(localStorage.getItem(CKEY))}catch(e){}
@@ -1122,6 +1125,7 @@ function enterFloor(boss,cond){const r=run;
  r.players.forEach((p,i)=>{p.x=fl.start.x+.5+i*.7;p.y=fl.start.y+.5;p.dash=null;p.channel=null;if(save.test.pathfinder&&fl.secrets.length)p.revGlow=5});
  if(!boss&&(r.wantSub||r.depth>=FL.from&&Math.random()<FL.odds))FLN.place();r.wantSub=0;
  TR.place(r);cam.x=r.players[0].x;cam.y=r.players[0].y;
+ save.deep[save.cls]=Math.max(save.deep[save.cls]||0,r.depth);
  if(r.depth>save.best){save.best=r.depth;persist()}
  if(boss)toast(`Floor ${r.depth} · a boss lair is sealed`,'#ff6b5b');
  else if(fl.curse)toast(`Floor ${r.depth} · ${CURSES[fl.curse].name}: ${CURSES[fl.curse].d}`,'#c890ff');
@@ -1130,7 +1134,7 @@ function enterFloor(boss,cond){const r=run;
 
 function endRun(kind){const r=run,p=r.players[0];if(r.ended)return;r.ended=true;p.channel=null;let s,cls='';const lv=save.lv[p.cls].l;
  if(G.inv)closeInv();
- if(kind==='escape'||kind==='test'){if(kind==='escape')save.way[p.cls]=Math.max(save.way[p.cls]||0,r.depth);const sold=bankRun(r.gold,r.pack,p.bag);
+ if(kind==='escape'||kind==='test'){const sold=bankRun(r.gold,r.pack,p.bag);
   s=`${kind==='test'?'Test exit from':'You escaped from'} floor ${r.depth} with <b>${r.gold}</b> gold and <b>${r.pack.length}</b> items.${sold?` The stash was full, so ${sold} were sold.`:''}`}
  else if(isHC()){const by=p.alive?'abandoned':p.by;s=hcEpitaph(heroName(activeChar()),p.cls,lv,r.depth,by)+`<br><small>${r.kills} kills · ${r.chests} chests · ${r.bosses} bosses</small>`;
   entomb(p.cls,r.depth,by);buryHero(p.cls,r.depth);loseHero();clearCheckpoint();persist();G.paused=false;document.getElementById('pause').classList.add('hidden');campTab='hero';heroTab='live';campMsg='';sel=null;multi=null;openSelect();deadSheet(s);return}
@@ -2798,7 +2802,7 @@ function skillsHTML(cls,view){if(skFor!==save.char){skFor=save.char;skReset()}if
  <p class="help"><b>${t.rt}.</b> ${t.rule} Elites resist slows, stuns, freezes, burns and the like by 25%, champions by 35% and bosses by 50%. Bosses cannot be stunned, frozen or pinned.</p>
  ${view?'':`<div class="skfoot"><button data-skrefund="1" ${!sp||save.gold<cost?'disabled':''}>${skConfirm?'Tap again to confirm':`Refund all points · ${cost?cost.toLocaleString()+' g':'free'}`}</button></div>
  <p class="help">${save.test.skills?`These are test points: taking them back is always free. Your real points and buttons return when you turn the switch off.`:`${cost?`This hero's next skill refund costs ${cost.toLocaleString()} gold.`:'The first skill refund for this hero is free.'} ${(n=>n>cost?`The one after that costs ${n.toLocaleString()} gold.`:'Every one after that costs the same.')(skPrice((save.skRef[cls]||0)+1))}`}</p>`}</div>`}
-let testCampArm=false;// TESTING ONLY: in-run button that exits to camp like an escape, without setting a waypoint. Remove before release.
+let testCampArm=false;// TESTING ONLY: in-run button that exits to camp like an escape. Remove before release.
 function renderInv(){const land=LAND();invEl.classList.toggle('land',land);invEl.innerHTML=`<button id="invClose" class="invx" aria-label="Close inventory"></button><div class="panel"><div class="invhead"><div class="tabs inv-tabs" role="tablist"><button role="tab" aria-selected="${invTab==='inv'}" class="${invTab==='inv'?'on':''}" data-itab="inv">Inventory</button><button role="tab" aria-selected="${invTab==='stats'}" class="${invTab==='stats'?'on':''}" data-itab="stats">Stats${atPoints(run.players[0].cls)?` <i class="ptdot" aria-label="attribute points to spend"></i>`:''}</button><button role="tab" aria-selected="${invTab==='skills'}" class="${invTab==='skills'?'on':''}" data-itab="skills">Skills${skPoints(run.players[0].cls)?` <i class="ptdot" aria-label="skill points to spend"></i>`:''}</button></div></div>
  <button id="testCamp" class="testcamp">${testCampArm?'Tap again to return to camp':'Testing: return to camp (keeps loot)'}</button>
  ${invTab==='inv'?gearHTML(invCtx):invTab==='skills'?skillsHTML(run.players[0].cls):statsHTML(run.players[0].cls)}</div>`}
@@ -2825,8 +2829,8 @@ let selId=0,selTab='stats';
 function asHero(c,fn){if(c.id===save.char)return fn();const k=c.cls,D=blankHero(),was={},up=save.up,id=save.char;for(const f of CHF){was[f]=save[f][k];save[f][k]=c.d[f]==null?D[f]:c.d[f]}
  save.up=c.hc?c.pool.up:(save.shared||save).up;save.char=c.id;
  try{return fn()}finally{for(const f of CHF)save[f][k]=was[f];save.up=up;save.char=id}}
-function previewHTML(c){const k=c.cls,C=CLASSES[k],L=save.lv[k],pct=Math.round(100*L.x/xpNeed(L.l)),st=heroStats(k),ap=atPoints(k),w=save.way[k]||0;
- const stats=()=>`<div class="statgrid"><span>Floors cleared<b>${save.clr[k]||'None yet'}</b></span><span>Waypoint<b>${w>1?`Floor ${w}`:'None'}</b></span></div>
+function previewHTML(c){const k=c.cls,C=CLASSES[k],L=save.lv[k],pct=Math.round(100*L.x/xpNeed(L.l)),st=heroStats(k),ap=atPoints(k),w=save.deep[k]||0;
+ const stats=()=>`<div class="statgrid"><span>Floors cleared<b>${save.clr[k]||'None yet'}</b></span><span>Deepest floor<b>${w||'None yet'}</b></span></div>
   ${c.hc?'<p class="help cshc">Hardcore: +20% experience and +20% magic find. Death is permanent.</p>':''}
   <h3>Attributes${ap?` <small class="help">${ap} point${ap===1?'':'s'} to spend</small>`:''}</h3><div class="statgrid">${attrSpans(st.attr)}</div>
   <h3>Stats</h3><div class="statgrid">${statRows(st)}</div>${boonsHTML(k)}`;
@@ -2886,7 +2890,7 @@ function showCamp(summary,cls){if(summary!==undefined){campMsg=summary;campCls=c
  <h1>DESCENT</h1><div class="sub">Camp · ${esc(heroName(activeChar()))}, level ${save.lv[save.cls].l}${isHC()?' · Hardcore':''}</div>
  <div class="tabs" role="tablist">${tabs.map(([k,n])=>`<button role="tab" aria-selected="${campTab===k}" class="${campTab===k?'on':''}" data-tab="${k}">${n}</button>`).join('')}</div>
  ${body}
- <button id="tocamp" class="big">Go to camp</button><p class="help" style="text-align:center">Walk to the labyrinth entrance in camp to descend${(save.way[save.cls]||0)>1?` or return to floor ${save.way[save.cls]}`:''}.</p>
+ <button id="tocamp" class="big">Go to camp</button><p class="help" style="text-align:center">Walk to the labyrinth entrance in camp to descend${(save.deep[save.cls]||0)>1?` to floor ${save.deep[save.cls]}, the deepest you have reached`:''}.</p>
  <details class="more testfloor"><summary>Testing: start on any floor</summary><div class="row" style="display:flex;gap:8px;margin-top:8px"><label for="tf" class="help" style="margin:0;align-self:center">Floor</label><input id="tf" type="number" min="1" max="300" value="${testFloor}" inputmode="numeric" style="flex:1;font:16px Inter,sans-serif;padding:10px;border-radius:10px;border:1px solid #4a3828;background:#120d09;color:var(--ink);min-height:44px"><button id="gotest">Start there</button></div><p class="help" style="margin:6px 0 0">For testing only. Bosses still appear 5 to 10 floors after where you start.</p></details>
  <button id="tomenu" style="width:100%;margin-top:10px">Main menu</button>
  <div class="proto">Prototype build · placeholder art · progress saved in this browser</div></div>`}
@@ -3002,7 +3006,7 @@ campEl.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)ret
  else if(t.id==='tocamp'){campMsg='';TOWN.enter('menu')}});
 sheetEl.addEventListener('click',e=>{const dc=e.target.closest('[data-delchar]');if(dc){deleteChar(+dc.dataset.delchar);return}if(wheelClick(e))return;if(TOWN.click(e))return;if(fountainClick(e))return;if(xferClick(e))return;const stb=e.target.closest('[data-stab]');if(stb){setTab=stb.dataset.stab;showSettings();return}const to=e.target.closest('[data-topt]');if(to){const k=to.dataset.topt;save.test[k]=!save.test[k];if(k==='skills'){skReset();skApply();if(G.mode==='camp')showCamp()}if(k==='glyphs'){TOWN.testGlyphs(save.test[k]);if(G.mode==='camp')showCamp()}persist();showTesting();return}const o=e.target.closest('[data-opt]');if(o){save.opt[o.dataset.opt]=!save.opt[o.dataset.opt];persist();if(o.dataset.opt==='landscape'){if(save.opt.landscape)tryLandscape();else leaveLandscape()}showSettings();return}if(e.target.closest('[data-close]'))closeSheet()});
 const portalEl=document.getElementById('portalAsk');
-function askPortal(){G.paused=true;input.joy=null;input.atk=null;const r=run;document.getElementById('portalInfo').innerHTML=`You keep everything you carry: <b>${r.gold}</b> gold and <b>${r.pack.length}</b> items. Your waypoint will be floor ${Math.max(save.way[save.cls]||0,r.depth)}.`;portalEl.classList.remove('hidden')}
+function askPortal(){G.paused=true;input.joy=null;input.atk=null;const r=run;document.getElementById('portalInfo').innerHTML=`You keep everything you carry: <b>${r.gold}</b> gold and <b>${r.pack.length}</b> items. From camp you can return to floor ${save.deep[save.cls]}.`;portalEl.classList.remove('hidden')}
 document.getElementById('portalGo').addEventListener('click',()=>{portalEl.classList.add('hidden');G.paused=false;endRun('escape')});
 document.getElementById('portalStay').addEventListener('click',()=>{portalEl.classList.add('hidden');G.paused=false});
 const pauseEl=document.getElementById('pause');
@@ -3205,9 +3209,9 @@ function use(t){if(busy()||st.rit)return;
  else if(t.k==='portal')uiNote('The portal hums, but it leads nowhere. Not yet.');
  else if(t.k==='grave'){const g=t.g,c=CLASSES[g.cls];sheet(`<h2>Here lies ${g.n?esc(g.n):`a ${c?c.name:'hero'}`}</h2><p class="help" style="font-style:italic">${g.hc?'Hardcore. ':''}Level ${g.lv}${g.n&&c?` ${c.name}`:''}. Fell on floor ${g.floor}${g.t?`, ${new Date(g.t).toLocaleDateString()}`:''}.</p><p class="help">${g.hc?'They had one life, and it ended here.':'Everything they carried was lost.'}</p><div class="row"><button data-close="1">Leave them be</button></div>`)}}
 function openMenu(tab){input.joy=null;st.go=null;closeSheet();G.mode='camp';campTab=tab;heroTab='live';sel=null;multi=null;mConfirm=false;confirmJunk=null;campMsg='';showCamp()}
-function askEnter(){const cls=save.cls,c=CLASSES[cls],w=save.way[cls]||0;
+function askEnter(){const cls=save.cls,c=CLASSES[cls],w=save.deep[cls]||0;
  sheet(`<h2>Enter the Labyrinth?</h2><p class="help">${esc(heroName(activeChar()))}, level ${save.lv[cls].l}. ${isHC()?'<b style="color:#ff7a66">Hardcore: if you die below, this hero is gone for good.</b>':'Dying below loses everything you carry.'}</p>
- ${w>1?`<button class="big" data-town="way" style="margin-top:8px">Return to floor ${w}</button><button data-town="d1" style="width:100%;margin-top:8px">Start again from floor 1</button><p class="help" style="text-align:center">${esc(heroName(activeChar()))}'s waypoint is the deepest floor they escaped from. It is lost if they die.</p>`:`<button class="big" data-town="d1" style="margin-top:8px">Descend</button>`}
+ ${w>1?`<button class="big" data-town="deep" style="margin-top:8px">Return to floor ${w}</button><button data-town="d1" style="width:100%;margin-top:8px">Start again from floor 1</button><p class="help" style="text-align:center">Floor ${w} is the deepest ${esc(heroName(activeChar()))} has reached.${isHC()?'':' Dying does not change that.'}</p>`:`<button class="big" data-town="d1" style="margin-top:8px">Descend</button>`}
  <button data-close="1" style="width:100%;margin-top:8px">Not yet</button>`)}
 const ELDER=[['who','Who are you?','“Someone who stayed. I keep the fire and the graves. Names wear thin down here, so call me Elder. The others did.”'],
  ['place','What is this place?','“The last camp above the dark. Folk came to dig beneath the hill. Something below dug back. These ruins are what is left of them.”'],
@@ -3234,8 +3238,8 @@ function touchStone(k){const g=save.camp.glyphs;
 function click(e){const b=e.target.closest('[data-town]');if(!b)return false;const a=b.dataset.town;
  if(a==='ask'){talk(b.dataset.q);return true}
  if(a==='ritual'){closeSheet();if(!st.rit&&!save.camp.portal)st.rit={t:0,seed:1};return true}
- if(a==='d1'||a==='way'){closeSheet();save.camp.portal=false;st.portalT=0;// v75: the portal closes when you leave camp; touch a stone to call it again
- if(save.opt.landscape)tryLandscape();G.mode='play';input.joy=null;input.atk=null;input.acts=[];campMsg='';newRun(a==='way'?save.way[save.cls]:1);return true}
+ if(a==='d1'||a==='deep'){closeSheet();save.camp.portal=false;st.portalT=0;// v75: the portal closes when you leave camp; touch a stone to call it again
+ if(save.opt.landscape)tryLandscape();G.mode='play';input.joy=null;input.atk=null;input.acts=[];campMsg='';newRun(a==='deep'?save.deep[save.cls]:1);return true}
  return false}
 function enter(from,msg,cls){build();buildGraves();if(st.x==null)save.camp.portal=false;campEl.classList.add('hidden');closeSheet();G.mode='town';G.paused=false;input.joy=null;input.atk=null;input.acts=[];st.go=null;
  if(from==='run'||st.x==null){if(from==='run'){st.x=12.5;st.y=14.6}else{st.x=32.5;st.y=30.4}st.fx=1;st.arm=from!=='run';st.cx=st.x;st.cy=st.y-.6}
@@ -3320,11 +3324,11 @@ function render(){if(!built)return;const s=TS/WP,f=Math.floor(st.t*FPS)%NF,t=st.
  X.font='600 11px Inter,sans-serif';X.textAlign='center';
  for(const q of TGT){if(!q.name||dist(q)>6)continue;const x=ox+q.hx*TS,y=oy+(q.hy-q.hr-.15)*TS,w=X.measureText(q.name).width+10;X.fillStyle='rgba(0,0,0,.55)';X.fillRect(x-w/2,y-9,w,15);X.fillStyle=st.cur===q?'#ffe9b0':'#efe2cc';X.fillText(q.name,x,y+2)}
  hud()}
-function hud(){const L=layout(),cls=save.cls,lv=save.lv[cls],c=CLASSES[cls],w=save.way[cls]||0;
+function hud(){const L=layout(),cls=save.cls,lv=save.lv[cls],c=CLASSES[cls],w=save.deep[cls]||0;
  X.fillStyle='rgba(0,0,0,.5)';X.fillRect(10,10,190,76);X.font='700 14px Cinzel,serif';X.textAlign='left';X.fillStyle=c.col||'#d9a441';X.fillText(`${heroName(activeChar())} · Lv ${lv.l}`,18,30,174);
  X.fillStyle='#2a2016';X.fillRect(18,37,174,6);X.fillStyle='#8fd36a';X.fillRect(18,37,174*lv.x/xpNeed(lv.l),6);
  X.font='600 13px Inter,sans-serif';X.fillStyle='#efe2cc';X.fillText('The Camp',18,60);X.fillStyle='#f0c070';X.fillText(`Gold ${save.gold}`,96,60);
- X.font='600 11px Inter,sans-serif';X.fillStyle='#b8a890';X.fillText(w>1?`Waypoint: floor ${w}`:'No waypoint yet',18,78);
+ X.font='600 11px Inter,sans-serif';X.fillStyle='#b8a890';X.fillText(w?`Deepest floor: ${w}`:'No floors reached yet',18,78);
  // minimap
  const ms=L.ms,mh=ms*TH/TW,mx=W-ms-10,my=10;X.fillStyle='rgba(0,0,0,.55)';X.fillRect(mx-4,my-4,ms+8,mh+8);X.imageSmoothingEnabled=true;X.drawImage(MINI,mx,my,ms,mh);X.imageSmoothingEnabled=false;
  const sc=ms/TW,dot=(a,b,col,r)=>{X.fillStyle=col;X.beginPath();X.arc(mx+a*sc,my+b*sc,r||2.2,0,TAU);X.fill()};
