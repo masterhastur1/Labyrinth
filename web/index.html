@@ -1579,12 +1579,12 @@ function step(dt,cmds){const r=run;if(r.ended)return;r.time+=dt;r.shake=Math.max
   for(const p of r.players)if(p.alive)p.ult=Math.min(100,p.ult+(e.boss?25:e.elite?4:e.spawner?2:.6)*(1+p.ultCharge));
   if(e.boss){r.pickups.push({kind:'gold',x:e.x,y:e.y,v:Math.round(e.gold*gm)});bossDefeated(e)}
   else if(e.spawner){r.pickups.push({kind:'gold',x:e.x,y:e.y,v:Math.round(e.gold*gm)});if(Math.random()<.1)dropItem(e.x,e.y,.1);fx({kind:'ring',x:e.x,y:e.y,col:'#d9a441',t:.5,max:.5,rad:1.2});if(!r.spawnMet&&r.spawnTot&&!spawnLock()){r.spawnMet=true;toast(r.fl.bossDoor?'Half the spawners are destroyed · the boss lair unlocks':'Half the spawners are destroyed · the stairs unlock','#8fd36a')}}
-  else if(e.cond){r.pickups.push({kind:'gold',x:e.x,y:e.y,v:Math.round(e.gold*(1+.1*r.depth)*gm)});
+  else if(e.cond){if(Math.random()<.5)r.pickups.push({kind:'gold',x:e.x,y:e.y,v:Math.round(e.gold*(1+.1*r.depth)*gm)});
    dropItem(e.x,e.y,1.8,{minRar:3,base:Math.random()<.5?rand(JEWEL):undefined});if(Math.random()<.5)dropItem(e.x,e.y,1.2,{base:rand(JEWEL)});if(Math.random()<.4)dropItem(e.x,e.y,1.8);
    r.pickups.push({kind:Math.random()<.6?'hpot':'mpot',x:e.x-.4,y:e.y});toast(`${e.cond} has fallen`,'#ff5a5a');fx({kind:'ring',x:e.x,y:e.y,col:'#ff3a3a',t:.8,max:.8,rad:2})}
   else if(e.minion){fx({kind:'ring',x:e.x,y:e.y,col:'#ff5a5a',t:.3,max:.3,rad:.6})}
-  else if(e.elite){r.pickups.push({kind:'gold',x:e.x,y:e.y,v:Math.round(e.gold*(1+.1*r.depth)*gm)});if(Math.random()<.25)dropItem(e.x,e.y,1);if(Math.random()<.4*scarce(r.depth,20))r.pickups.push({kind:Math.random()<.6?'hpot':'mpot',x:e.x+.4,y:e.y});fx({kind:'ring',x:e.x,y:e.y,col:'#ffd65a',t:.6,max:.6,rad:1.4})}
-  else{fx({kind:'ring',x:e.x,y:e.y,col:e.col,t:.3,max:.3,rad:.6});if(Math.random()<.45)r.pickups.push({kind:'gold',x:e.x,y:e.y,v:Math.round(e.gold*(1+.1*r.depth)*gm)});if(Math.random()<.05)dropItem(e.x,e.y,0);else if(Math.random()<.0357*scarce(r.depth,20))r.pickups.push({kind:'hpot',x:e.x,y:e.y})}}
+  else if(e.elite){if(Math.random()<.5)r.pickups.push({kind:'gold',x:e.x,y:e.y,v:Math.round(e.gold*(1+.1*r.depth)*gm)});if(Math.random()<.25)dropItem(e.x,e.y,1);if(Math.random()<.4*scarce(r.depth,20))r.pickups.push({kind:Math.random()<.6?'hpot':'mpot',x:e.x+.4,y:e.y});fx({kind:'ring',x:e.x,y:e.y,col:'#ffd65a',t:.6,max:.6,rad:1.4})}
+  else{fx({kind:'ring',x:e.x,y:e.y,col:e.col,t:.3,max:.3,rad:.6});if(Math.random()<.225)r.pickups.push({kind:'gold',x:e.x,y:e.y,v:Math.round(e.gold*(1+.1*r.depth)*gm)});if(Math.random()<.05)dropItem(e.x,e.y,0);else if(Math.random()<.0357*scarce(r.depth,20))r.pickups.push({kind:'hpot',x:e.x,y:e.y})}}
  r.enemies=es.filter(e=>e.hp>0);
  for(const f of r.fx)f.t-=dt;r.fx=r.fx.filter(f=>f.t>0);
  if(r.fl.gibs&&r.fl.gibs.length){for(const g of r.fl.gibs){g.t-=dt;if(g.z>0){g.vz-=14*dt;g.z+=g.vz*dt;const nx=g.x+g.vx*dt,ny=g.y+g.vy*dt;if(!wall(Math.floor(nx),Math.floor(g.y)))g.x=nx;else{if(g.wk&&Math.abs(g.vx)>.6)wallSplash(Math.floor(nx),Math.floor(g.y),nx,g.y,g.wk,.08);g.vx*=-.3}if(!wall(Math.floor(g.x),Math.floor(ny)))g.y=ny;else{if(g.wk&&Math.abs(g.vy)>.6)wallSplash(Math.floor(g.x),Math.floor(ny),g.x,ny,g.wk,.08);g.vy*=-.3}
