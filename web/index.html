@@ -57,7 +57,15 @@ button:disabled{opacity:.4;cursor:default}
 .skboard.off .skn i svg{filter:grayscale(1);opacity:.4}.skboard.off .skn.own i{border:2px solid #ff3b30;border-radius:50%;background:#1d1a18;box-shadow:none}.skoff{color:#ff8a80;font-weight:600;font-size:14px;margin:0 0 8px}
 .skinfo{position:sticky;bottom:6px;z-index:3;margin-top:10px;background:#221810;border:2px solid var(--c);border-radius:14px;padding:10px 12px;box-shadow:0 -6px 24px #000a}.skinfo strong{color:var(--c);font-size:17px}.skinfo p{margin:6px 0;font-size:14.5px;line-height:1.4}.skinfo small{display:block;font-size:12.5px;color:var(--quiet)}
 .skih{display:flex;gap:10px;align-items:flex-start}.skih>div:first-child{flex:1}.skpm{display:flex;gap:6px}.skpm button{width:48px;font-size:22px;line-height:1;padding:0}
-.skeq{margin-top:8px}.skeq>div{display:flex;gap:6px;margin:5px 0}.skeq button{flex:1;min-width:0;padding:5px 4px;font-size:13px;font-weight:600}.skeq button small{font-size:11px;font-weight:500}.skeq button.on{border-color:var(--c);color:var(--c);background:var(--g)}
+.skeq{margin-top:10px}.skeq button{width:100%;font-weight:700;font-size:16px;background:var(--g);border:2px solid var(--c);color:var(--c)}.skeq button.on{background:#261c14}.skeq button small{font-size:12px;font-weight:500}
+.skwheel{position:absolute;inset:0;margin:auto;width:fit-content;height:fit-content;display:flex;flex-direction:column;align-items:center;gap:14px;pointer-events:none}.skwheel button{pointer-events:auto}
+.whead{background:rgba(20,14,10,.92);border:1px solid var(--c);border-radius:12px;padding:8px 16px;text-align:center;width:330px;box-sizing:border-box;min-height:82px}.whead b{display:block;color:var(--c);font-size:18px}.whead span{font-size:14.5px}
+.wring{position:relative}.wring button,.watk{position:absolute;box-sizing:border-box;border-radius:50%;min-height:0;padding:0;display:flex;align-items:center;justify-content:center}
+.wring button{background:rgba(48,60,120,.8);border:2px solid rgba(255,230,190,.55)}.wring button.ult{background:rgba(110,80,20,.85)}.wring button:disabled{opacity:.3}
+.wring button.ok:not(.here){border:3px dashed #fff}.wring button.here{border:4px solid #8fd36a;box-shadow:0 0 18px #8fd36a}.wring button.off svg{filter:grayscale(1);opacity:.5}
+.wring svg{width:62%;height:62%}.wring em{font:700 13px Inter,sans-serif;text-transform:uppercase}.wring span{position:absolute;bottom:-9px;left:50%;transform:translateX(-50%);white-space:nowrap;background:#140e0a;border-radius:6px;padding:0 6px;font-size:12px;line-height:17px;font-weight:600}
+.watk{background:rgba(90,24,18,.55);border:2px solid rgba(255,230,190,.3);color:#efe2cc99;font-weight:700}.wdone{min-width:140px;font-weight:700}
+@media (orientation:landscape) and (max-height:600px){.skwheel{gap:6px}.whead{padding:4px 14px;width:430px;min-height:0}.wdone{position:absolute;right:-160px;bottom:12px}}
 .skok{display:flex;gap:8px;margin-top:10px}.skok button{flex:1}.skok .go{flex:2;background:#2a4a1c;border-color:#8fd36a;color:#c8f0a0;font-weight:700}
 @media (orientation:landscape) and (max-height:600px){.panel:has(.skmain){max-width:860px}.skmain{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:10px;align-items:start}.skinfo{bottom:auto;top:6px;margin-top:0;box-shadow:none;padding:8px 10px}}
 .kit.four{grid-template-columns:1fr 1fr}
@@ -2820,7 +2828,7 @@ const skCanDrop=(id,cls)=>{const P=skRanks(cls);if(!((save.test.skills?P:skPend)
 function skRefund(cls){const n=skSpent(cls),c=skRefundCost(cls);if(!n||save.gold<c)return;if(save.test.skills)save.tsk[cls]={sk:{},eq:{}};else{save.gold-=c;save.sk[cls]={};save.eq[cls]={};save.skRef[cls]=(save.skRef[cls]||0)+1}skReset();skApply();uiNote(`Refunded ${n} skill point${n===1?'':'s'}`)}
 // after any change to points or buttons: save, and update the hero if they are in the labyrinth
 function skApply(){persist();if(run&&!run.ended&&G.mode==='play'&&run.players[0])applyStats(run.players[0])}
-const SK_BTN=['Bottom left','Second','Third'];
+const SK_BTN=['Bottom left','Second','Third','Ultimate'];
 const actName=k=>k?(SKILLS[k]||ULTS[k]).name:'Empty';
 // what the hero's buttons do right now
 function kitHTML(cls){const K=kitOf(cls),txt=k=>NODE[k]?skText(NODE[k],skOf(cls)[k]).replace(/<.?b>/g,''):(SKILLS[k]||ULTS[k]).desc;
@@ -2830,7 +2838,8 @@ function skillsHTML(cls,view){if(skFor!==save.char){skFor=save.char;skReset()}if
  const s=NODE[skSel[t.k+cls]]||t.s[0],r=P[s.id]||0,real=skOf(cls)[s.id]||0,lock=skLock(s,P,lv),type={act:'Cast',pas:'Always on',ult:'Ultimate'}[s.t],css=t.col.map((c,i)=>`--${'cdg'[i]}:${c}`).join(';');
  const lines=t.s.flatMap(n=>n.q.map(q=>{const a=NODE[q];return`<line class="${P[q]&&P[n.id]?'on':''}" x1="${a.c+.5}" y1="${a.r+.36}" x2="${n.c+.5}" y2="${n.r+.36}"/>`})).join('');
  const slots=s.t==='act'?[0,1,2]:s.t==='ult'?[3]:[];
- const eq=!view&&slots.length?`<div class="skeq">${real?`<small>${s.t==='ult'?'Your ultimate button':'Put it on a button'}</small><div>${slots.map(i=>{const here=K[i]===s.id;return`<button data-skeq="${i}" class="${here?'on':''}"><small>${i===3?'Ultimate':SK_BTN[i]}</small>${here?'Take off':actName(K[i])}</button>`}).join('')}</div><small>${s.t==='ult'?'Tap to swap it in. Taking it off brings your own ultimate back.':'It replaces what is shown. Taking it off brings your own skill back.'}</small>`:`<small>${r?'Confirm the point, then you can put this on a button.':'Learn it to put it on a button.'}</small>`}</div>`:'';
+ const at=slots.find(i=>K[i]===s.id);
+ const eq=!view&&slots.length?`<div class="skeq">${real?`<button data-skwheel="1" class="${at==null?'':'on'}">${at==null?'Equip':`Equipped: ${SK_BTN[at]} button<small>Tap to move or remove it</small>`}</button>`:`<small>${r?'Confirm the point, then you can equip this.':'Learn it to equip it.'}</small>`}</div>`:'';
  return`<div class="inv skillsview" style="${css}"><div class="skhead"><div><b class="sname">${CLASSES[cls].name} skill trees</b><div class="help" style="margin:2px 0 0">Level ${lv} · 1 point per level-up${save.test.skills?`<br><b style="color:#8fd36a">Testing: ${TEST_SP} extra points</b>`:''}</div></div><div class="skpts"><b>${pts}</b><small>point${pts===1?'':'s'} to spend</small></div></div>
  <div class="tabs inv-tabs skpaths" role="tablist">${trees.map((q,i)=>`<button role="tab" aria-selected="${i===skPath}" class="${i===skPath?'on':''}" data-skpath="${i}">${q.n}<small>${q.s.reduce((a,n)=>a+(P[n.id]||0),0)} pts</small></button>`).join('')}</div>
  ${on?'':`<p class="skoff">Switched off: needs ${SK_NEED[t.need][0]} in hand. You keep the points.</p>`}
@@ -2975,12 +2984,27 @@ function xferClick(e){const m=document.getElementById('xMsg');
   window.__xfer=true;try{localStorage.setItem(SKEY,d.s);if(d.r)localStorage.setItem(RKEY,d.r);else localStorage.removeItem(RKEY);if(d.c)localStorage.setItem(CKEY,d.c);else localStorage.removeItem(CKEY)}catch(_){m.textContent='Could not save on this device.';return true}
   location.reload();return true}
  return false}
+/* v122 (KRA): the equip wheel, a see-through copy of the dungeon's buttons (same arc as skillArc, larger). Tap a button to put the skill
+   there, tap it again to take it off: the button goes back to the class's own ability. Buttons the skill can't use are dimmed. */
+let whCls='',whId='';
+function showWheel(cls,id){whCls=cls;whId=id;const s=NODE[id],K=kitOf(cls),L=layout(),Z=1.4,g=save.gear[cls],here=K.indexOf(id),
+ B=[L.s0,L.s1,L.s2,L.ult].map(b=>({x:(b.x-L.atk.x)*Z,y:(b.y-L.atk.y)*Z,r:b.r*Z})),A={x:0,y:0,r:L.atk.r*Z},all=[...B,A],
+ x0=Math.min(...all.map(b=>b.x-b.r)),y0=Math.min(...all.map(b=>b.y-b.r)),w=Math.max(...all.map(b=>b.x+b.r))-x0,h=Math.max(...all.map(b=>b.y+b.r))-y0+12,
+ pos=b=>`left:${(b.x-b.r-x0).toFixed(1)}px;top:${(b.y-b.r-y0).toFixed(1)}px;width:${(b.r*2).toFixed(1)}px;height:${(b.r*2).toFixed(1)}px`,
+ col=k=>NODE[k]?NODE[k].tree.col.map((c,i)=>`--${'cdg'[i]}:${c}`).join(';'):'';
+ sheetEl.innerHTML=`<div class="backdrop" data-close="1"></div><div class="skwheel skillsview" style="${col(id)}"><div class="whead"><b>${s.n}</b><span>${here<0?(s.t==='ult'?'Tap the ultimate button to equip it.':'Tap the button you want it on.'):s.t==='ult'?'Tap it again to remove it.':'Tap it again to remove it, or tap another button to move it.'}</span></div>
+ <div class="wring" style="width:${w.toFixed(1)}px;height:${h.toFixed(1)}px">${B.map((b,i)=>{const k=K[i],ok=s.t==='ult'?i===3:i<3,N=k&&NODE[k],off=N&&!treeOn(N.tree,g);
+  return`<button data-wslot="${i}" class="${ok?'ok':''} ${i===here?'here':''} ${i===3?'ult':''} ${off?'off':''}" style="${pos(b)};${col(k)}" ${ok?'':'disabled'} aria-label="${SK_BTN[i]} button: ${actName(k)}${i===here?', equipped here':''}">${N?skSvg(k):`<em>${actName(k)}</em>`}${N?`<span>${N.n}</span>`:''}</button>`}).join('')}<div class="watk" style="${pos(A)}">Attack</div></div>
+ <button data-close="1" class="wdone">Done</button></div>`;sheetEl.classList.remove('hidden')}
+function wheelClick(e){const t=e.target.closest('[data-wslot]');if(!t)return false;const i=t.dataset.wslot==='3'?'u':+t.dataset.wslot,q=eqOf(whCls),was=q[i]===whId;
+ for(const k in q)if(q[k]===whId)delete q[k];if(!was&&skOf(whCls)[whId]>0)q[i]=whId;skApply();
+ const el=G.inv?invEl:campEl,y=el.scrollTop;if(G.inv)renderInv();else showCamp();el.scrollTop=y;showWheel(whCls,whId);return true}
 function skClick(t,cls){const d=t.dataset;if(d.skpath){skPath=+d.skpath;skConfirm=false;return true}
  const tr=SKTREES[cls][skPath],s=NODE[skSel[tr.k+cls]]||tr.s[0];
  if(d.skn){skSel[tr.k+cls]=d.skn;skConfirm=false;return true}
  if(d.skadd){const P=skRanks(cls);/* test points apply at once, no Confirm */if(save.test.skills){const T=skOf(cls);if(+d.skadd>0){if(skPoints(cls)>0&&(P[s.id]||0)<s.max&&!skLock(s,P,save.lv[cls].l))T[s.id]=(T[s.id]||0)+1}else if(skCanDrop(s.id,cls)&&!--T[s.id]){delete T[s.id];const e=eqOf(cls);for(const k in e)if(e[k]===s.id)delete e[k]}skApply();return true}if(+d.skadd>0){if(skPoints(cls)-skStaged()>0&&(P[s.id]||0)<s.max&&!skLock(s,P,save.lv[cls].l))skPend[s.id]=(skPend[s.id]||0)+1}else if(skCanDrop(s.id,cls)&&!--skPend[s.id])delete skPend[s.id];return true}
  if(d.skok){if(d.skok==='1'){{const T=skOf(cls);for(const k in skPend)T[k]=(T[k]||0)+skPend[k]}skReset();skApply()}else skReset();return true}
- if(d.skeq){const i=d.skeq==='3'?'u':+d.skeq,e=eqOf(cls),was=e[i]===s.id;for(const k in e)if(e[k]===s.id)delete e[k];if(!was&&skOf(cls)[s.id]>0)e[i]=s.id;skApply();return true}
+ if(d.skwheel){showWheel(cls,s.id);return true}
  if(d.skrefund){if(skConfirm)skRefund(cls);else skConfirm=true;return true}return false}
 /* New Game: pick a class; adds a level 1 character and walks into camp. Existing characters, stash and gold are untouched. */
 /* Delete a hero (KRA): the hero previewed on Character Select, after a confirm sheet. Worn gear goes with them; stash, gold and other heroes stay (a hardcore hero's own stash and gold go too). */
@@ -3030,7 +3054,7 @@ campEl.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)ret
  else if(t.dataset.shop!=null){const i=+t.dataset.shop,s=save.shop[i];if(save.gold>=s.price&&save.stash.length<save.stashCap){save.gold-=s.price;save.stash.push(s.it);save.shop.splice(i,1);persist();showCamp()}}
  else if(t.id==='gotest'){const v=Math.max(1,Math.min(300,Math.floor(+document.getElementById('tf').value||1)));testFloor=v;campEl.classList.add('hidden');closeSheet();G.mode='play';input.joy=null;input.atk=null;input.acts=[];campMsg='';newRun(v)}
  else if(t.id==='tocamp'){campMsg='';TOWN.enter('menu')}});
-sheetEl.addEventListener('click',e=>{const dc=e.target.closest('[data-delchar]');if(dc){deleteChar(+dc.dataset.delchar);return}if(TOWN.click(e))return;if(fountainClick(e))return;if(xferClick(e))return;const stb=e.target.closest('[data-stab]');if(stb){setTab=stb.dataset.stab;showSettings();return}const to=e.target.closest('[data-topt]');if(to){const k=to.dataset.topt;save.test[k]=!save.test[k];if(k==='skills'){skReset();skApply();if(G.mode==='camp')showCamp()}if(k==='glyphs'){TOWN.testGlyphs(save.test[k]);if(G.mode==='camp')showCamp()}persist();showTesting();return}const o=e.target.closest('[data-opt]');if(o){save.opt[o.dataset.opt]=!save.opt[o.dataset.opt];persist();if(o.dataset.opt==='landscape'){if(save.opt.landscape)tryLandscape();else leaveLandscape()}showSettings();return}if(e.target.closest('[data-close]'))closeSheet()});
+sheetEl.addEventListener('click',e=>{const dc=e.target.closest('[data-delchar]');if(dc){deleteChar(+dc.dataset.delchar);return}if(wheelClick(e))return;if(TOWN.click(e))return;if(fountainClick(e))return;if(xferClick(e))return;const stb=e.target.closest('[data-stab]');if(stb){setTab=stb.dataset.stab;showSettings();return}const to=e.target.closest('[data-topt]');if(to){const k=to.dataset.topt;save.test[k]=!save.test[k];if(k==='skills'){skReset();skApply();if(G.mode==='camp')showCamp()}if(k==='glyphs'){TOWN.testGlyphs(save.test[k]);if(G.mode==='camp')showCamp()}persist();showTesting();return}const o=e.target.closest('[data-opt]');if(o){save.opt[o.dataset.opt]=!save.opt[o.dataset.opt];persist();if(o.dataset.opt==='landscape'){if(save.opt.landscape)tryLandscape();else leaveLandscape()}showSettings();return}if(e.target.closest('[data-close]'))closeSheet()});
 const portalEl=document.getElementById('portalAsk');
 function askPortal(){G.paused=true;input.joy=null;input.atk=null;const r=run;document.getElementById('portalInfo').innerHTML=`You keep everything you carry: <b>${r.gold}</b> gold and <b>${r.pack.length}</b> items. Your waypoint will be floor ${Math.max(save.way[save.cls]||0,r.depth)}.`;portalEl.classList.remove('hidden')}
 document.getElementById('portalGo').addEventListener('click',()=>{portalEl.classList.add('hidden');G.paused=false;endRun('escape')});
