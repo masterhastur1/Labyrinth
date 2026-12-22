@@ -287,12 +287,13 @@ function spawnTable(d){const t=['grunt','grunt','bat'];if(d>=2)t.push('skel','im
 const EQUIP_SLOTS=['head','amulet','chest','cloak','hands','legs','feet','main','off','ring1','ring2','ring3','ring4','ring5','ring6','trinket1','trinket2'];
 const SLOT_LABEL={head:'Head',amulet:'Amulet',chest:'Chest',cloak:'Cloak',hands:'Hands',legs:'Legs',feet:'Feet',main:'Main hand',off:'Off hand',ring1:'Ring L1',ring2:'Ring L2',ring3:'Ring L3',ring4:'Ring R1',ring5:'Ring R2',ring6:'Ring R3',trinket1:'Trinket 1',trinket2:'Trinket 2'};
 const RN=['Common','Magic','Rare','Epic','Legendary','Mythic','Celestial'],RCOL=['#d8d0c0','#5a9cff','#ffd24a','#b065ff','#ff8a2a','#ff3a5a','#8ff4ff'];
+// one-handers (KRA, v102): dagger hits lightest and swings a little faster, axe hits hardest and swings a little slower, sword sits between
 const BASES={
  sword:{name:'Sword',type:'main',hand:1,cls:['warrior'],imp:{dmg:[4,7]},icon:'sword'},
- axe:{name:'Axe',type:'main',hand:1,cls:['warrior'],imp:{dmg:[5,8]},icon:'axe'},
+ axe:{name:'Axe',type:'main',hand:1,cls:['warrior'],imp:{dmg:[5,8],atkSpd:[-.06,-.03]},icon:'axe'},
  greatsword:{name:'Greatsword',type:'main',hand:2,cls:['warrior'],imp:{dmg:[9,14]},icon:'great'},
  dblaxe:{name:'Double Axe',type:'main',hand:2,cls:['warrior'],imp:{dmg:[12,17],atkSpd:[-.15,-.1]},icon:'dblaxe'},
- dagger:{name:'Dagger',type:'main',hand:1,cls:['warrior','archer'],imp:{dmg:[2,4],crit:[.03,.05]},icon:'dagger'},
+ dagger:{name:'Dagger',type:'main',hand:1,cls:['warrior','archer'],imp:{dmg:[2,4],crit:[.03,.05],atkSpd:[.03,.06]},icon:'dagger'},
  bow:{name:'Bow',type:'main',hand:2,cls:['archer'],imp:{dmg:[5,9]},icon:'bow'},
  crossbow:{name:'Crossbow',type:'main',hand:2,cls:['archer'],imp:{dmg:[8,12],atkSpd:[-.15,-.1]},icon:'xbow'},
  wand:{name:'Wand',type:'main',hand:1,cls:['mage'],imp:{dmg:[4,7]},icon:'wand'},
@@ -398,8 +399,8 @@ const QUIVER_OK=new Set(['bow','crossbow']),bowHeld=g=>!!(g&&g.main&&QUIVER_OK.h
 const needsBow=(it,cls)=>it.b==='quiver'&&!bowHeld(save.gear[cls]);
 const canEquip=(it,cls)=>classOK(it,cls)&&levelOK(it,cls)&&!needsBow(it,cls);
 const whyNot=(it,cls)=>it.b==='glyph'?'Take this page to its stone in the camp\'s stone circle':!classOK(it,cls)?`Only ${who(it)} can use this`:!levelOK(it,cls)?`Requires level ${itemReq(it)}`:'Equip a bow or crossbow first';
-// v101 (KRA): dual wielding. Rangers: a dagger in each hand. Warriors: any pair of swords and daggers.
-const DUAL={warrior:['sword','dagger'],archer:['dagger']},PAIRS=new Set(['sword','dagger']);
+// v101-v102 (KRA): dual wielding. Rangers: a dagger in each hand. Warriors: any pair of swords, daggers and one-handed axes.
+const DUAL={warrior:['sword','dagger','axe'],archer:['dagger']},PAIRS=new Set(['sword','dagger','axe']);
 function slotsFor(it,cls=save.cls){const t=BASES[it.b].type;if(DUAL[cls]&&DUAL[cls].includes(it.b))return['main','off'];return t==='ring'?['ring1','ring2','ring3','ring4','ring5','ring6']:t==='trinket'?['trinket1','trinket2']:[t]}
 
 /* ================= Save data ================= */
@@ -1591,7 +1592,7 @@ const HWEAP={
 function paint(x,rows,pal,ox,oy){rows.forEach((r,y)=>{for(let i=0;i<r.length;i++){const ch=r[i];if(ch==='.')continue;const col=pal[ch]||PAL0[ch];if(!col)continue;x.fillStyle=col;x.fillRect(ox+i,oy+y,1,1)}})}
 const HPADT=2;// v71: spare rows above the hero so the long held sword's tip isn't clipped (SPR.h stays 18 for HUD offsets)
 // v101: second weapon, mirrored in the other hand
-function paintOff(x,od){if(!od)return;const[w,ax,ay]=HWEAP[od.b],hx=4;paint(x,w,Object.assign({},WPAL,{a:RCOL[od.r]}),hx-ax,12-ay);x.fillStyle=PAL0.k;x.fillRect(hx+1,11,1,1);x.fillRect(hx+1,13,1,1);x.fillStyle=PAL0.f;x.fillRect(hx,12,3,1)}
+function paintOff(x,od){if(!od)return;const[w0,ax0,ay]=HWEAP[od.b],w=w0.map(q=>[...q].reverse().join('')),ax=w0[0].length-1-ax0,hx=4;paint(x,w,Object.assign({},WPAL,{a:RCOL[od.r]}),hx-ax,12-ay);x.fillStyle=PAL0.k;x.fillRect(hx+1,11,1,1);x.fillRect(hx+1,13,1,1);x.fillStyle=PAL0.f;x.fillRect(hx,12,3,1)}
 function composeHero(cls,g){g=g||{};const od=g.off&&PAIRS.has(g.off.b)?g.off:null,id=s=>s?s.b+s.r:'-',key=`hero:${cls}:${id(g.head)}:${id(g.chest)}:${id(g.main)}${od?':'+id(od):''}`;if(SPR[key])return key;
  const P=Object.assign({},HPAL[cls]);if(g.chest){Object.assign(P,CHESTPAL[g.chest.b]||{},{C:RCOL[g.chest.r]})}
  const hg=g.head?HEADGEAR[g.head.b]:HEADGEAR[cls],hpal=Object.assign({},hg?hg.pal:{},{a:g.head?RCOL[g.head.r]:'#ffd24a'});
@@ -2089,7 +2090,7 @@ function act(a,ctx){const cls=save.cls,g=save.gear[cls],list=ctx.list,it=selItem
  if(!ok){uiNote(sel.from==='slot'?'Stash is full':'No room to swap');return}
  sel=sel.from==='slot'?{from:'slot',key:sel.key}:null;commit(ctx)}
 // two-handed weapons free the off hand, except bows and crossbows, which can still carry a quiver; a quiver goes with nothing else,
-// and a weapon in the off hand needs a sword or dagger in the main hand
+// and a weapon in the off hand needs a one-handed one (PAIRS) in the main hand
 const handsClash=(main,off)=>!!main&&!!off&&(off.b==='quiver'?!QUIVER_OK.has(main.b):BASES[off.b].type==='main'?!PAIRS.has(main.b):BASES[main.b].hand===2);
 // the quiver that has to come off when the main hand is emptied
 const looseQuiver=g=>g.off&&g.off.b==='quiver'?g.off:null;
