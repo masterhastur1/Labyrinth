@@ -401,6 +401,8 @@ const canEquip=(it,cls)=>classOK(it,cls)&&levelOK(it,cls)&&!needsBow(it,cls);
 const whyNot=(it,cls)=>it.b==='glyph'?'Take this page to its stone in the camp\'s stone circle':!classOK(it,cls)?`Only ${who(it)} can use this`:!levelOK(it,cls)?`Requires level ${itemReq(it)}`:'Equip a bow or crossbow first';
 // v101-v102 (KRA): dual wielding. Rangers: a dagger in each hand. Warriors: any pair of swords, daggers and one-handed axes.
 const DUAL={warrior:['sword','dagger','axe'],archer:['dagger']},PAIRS=new Set(['sword','dagger','axe']);
+// v103 (KRA: two-handed weapons should do the most damage): a weapon in the off hand gives only OFF_SHARE of its damage stats; everything else counts in full
+const OFF_SHARE=.5,OFF_CUT=new Set(['dmg','dmgPct','atkSpd','crit','critDmg','lifeSteal']),OFF_NOTE='<p class="help" style="margin:8px 0 0">In the off hand, a weapon gives half its damage, attack speed, critical and life steal.</p>';
 function slotsFor(it,cls=save.cls){const t=BASES[it.b].type;if(DUAL[cls]&&DUAL[cls].includes(it.b))return['main','off'];return t==='ring'?['ring1','ring2','ring3','ring4','ring5','ring6']:t==='trinket'?['trinket1','trinket2']:[t]}
 
 /* ================= Save data ================= */
@@ -458,7 +460,7 @@ const atSpent=k=>Object.values(save.attr[k]||{}).reduce((a,b)=>a+b,0),atPoints=k
 function attrGives(k,a,v){const o={},d=ATTR_DMG[k][a];if(d)o.dmg=d*v;for(const s in ATTR_PER[a])o[s]=Math.min(ATTR_CAP[s]||Infinity,ATTR_PER[a][s]*v);return o}
 function heroStats(k){const c=CLASSES[k],L=save.lv[k].l,u=save.up,g=save.gear[k];
  const s={};for(const key in STAT)s[key]=0;
- for(const sl in g){const it=g[sl];if(!it)continue;for(const a in it.imp)s[a]+=it.imp[a];for(const[a,v]of it.aff)s[a]+=v}
+ for(const sl in g){const it=g[sl];if(!it)continue;const w=a=>sl==='off'&&PAIRS.has(it.b)&&OFF_CUT.has(a)?OFF_SHARE:1;for(const a in it.imp)s[a]+=it.imp[a]*w(a);for(const[a,v]of it.aff)s[a]+=v*w(a)}
  const attr={};for(const a in ATTRS){attr[a]=c.attr[a]+((save.attr[k]||{})[a]||0)+s[a];const gv=attrGives(k,a,attr[a]);for(const q in gv)s[q]+=gv[q]}
  const o={attr,maxhp:Math.round((c.hp*(1+.06*(L-1))+s.hp)*(1+UP_PER.vit*u.vit)*(1+s.hpPct)),
   dmg:(c.dmg*(1+.05*(L-1))+s.dmg)*(1+UP_PER.mig*u.mig)*(1+s.dmgPct),
@@ -1987,7 +1989,7 @@ function cmpPair(nw,old){const n=cmpVals(nw),o=cmpVals(old);return{n,o}}
 function itemCard(it,note,vs){const B=BASES[it.b];
  if(it.b==='glyph')return`<div class="card"><div class="ihead">${iconSVG(it)}<div><b style="color:#e8d9a8">${it.n}</b><small>Glyph page</small>${note||''}</div></div><p class="help" style="font-style:italic;margin:8px 0">A mysterious page torn from some unknown book.</p><p class="help" style="font-style:italic;margin:8px 0 0;text-align:center;color:#a8957a">Cannot be sold</p></div>`;
  return`<div class="card${vs?' cmp':''}"><div class="ihead">${iconSVG(it)}<div><b class="rc${it.r}">${it.n}</b><small>${RN[it.r]} ${B.name}${B.type==='main'?(B.hand===2?(QUIVER_OK.has(it.b)?' · two-handed, quiver allowed':' · two-handed'):' · one-handed'+(slotsFor(it).length>1?', either hand':'')):it.b==='quiver'?' · needs a bow or crossbow':''} · ${(()=>{const ok=save.lv[save.cls].l>=itemReq(it);return`<span style="color:${ok?'inherit':'#ff6b5b'}">level ${it.l}${ok?'':' required'}</span>`})()}${B.cls?' · '+B.cls.map(c=>CLASSES[c].name).join(' or '):''}</small>${note||''}</div></div>
- <ul>${Object.entries(it.imp).map(([k,v])=>`<li class="imp">${fmtStat(k,v)}${triFor(vs,'i',k)}</li>`).join('')}${it.aff.map(([k,v])=>`<li${IMMUNITY.includes(k)?' class="immu"':''}>${fmtStat(k,v)}${triFor(vs,'a',k)}</li>`).join('')}</ul></div>`}
+ <ul>${Object.entries(it.imp).map(([k,v])=>`<li class="imp">${fmtStat(k,v)}${triFor(vs,'i',k)}</li>`).join('')}${it.aff.map(([k,v])=>`<li${IMMUNITY.includes(k)?' class="immu"':''}>${fmtStat(k,v)}${triFor(vs,'a',k)}</li>`).join('')}</ul>${!vs&&PAIRS.has(it.b)&&save.gear[save.cls].off===it?OFF_NOTE:''}</div>`}
 function statRows(st){const pc=v=>Math.round(v*100)+'%';
  return[['Health',st.maxhp],['Mana',st.mana],['Damage',Math.round(st.dmg)],['Armor',`${Math.round(st.armor)} (${pc(st.dr!=null?st.dr:armorDR(st.armor))})`],['Crit chance',pc(st.crit)],['Crit damage',pc(st.critMult)],['Attack speed',(st.atkSpd>=0?'+':'')+pc(st.atkSpd)],['Move speed',st.spd.toFixed(1)],['Block',pc(st.block)],['Life steal',pc(st.lifeSteal)],['Cooldowns',(st.cdr?'−':'')+pc(st.cdr)],['Magic find','+'+pc(st.mf)]].concat(st.immPoison||st.immBurn||st.immCold?[['Immune to',[st.immPoison&&'Poison',st.immBurn&&'Burning',st.immCold&&'Cold'].filter(Boolean).join(', ')]]:[])
   .map(([a,b])=>`<span>${a}<b>${b}</b></span>`).join('')}
@@ -2044,6 +2046,7 @@ function gearHTML(ctx,only,dollOnly){const cls=save.cls,g=save.gear[cls],st=hero
     <div><span class="cmptag">New</span>${itemCard(si,null,vs)}</div>
     <div><span class="cmptag eq">Equipped · ${SLOT_LABEL[cs]}</span>${cur?itemCard(cur,null,vs):'<div class="card"><p class="cmpempty">Nothing equipped here.</p></div>'}</div></div>
     ${also&&g[also]?`<p class="cmpwarn">Equipping this also takes off your ${SLOT_LABEL[also]} (${g[also].n}).</p>`:''}
+    ${cs==='off'&&PAIRS.has(si.b)?OFF_NOTE:''}
     <div class="row">${acts}<button data-act="desel">Close</button></div></div></div>`}
   else det=`<div class="detail" role="region" aria-label="Item details"><div class="row">${acts}<button data-act="desel">Close</button></div>${itemCard(si)}</div><div class="spacer"></div>`}
  if(dollOnly)return`<div class="inv"><div class="doll">${EQUIP_SLOTS.map(slot).join('')}</div></div>${det}`;
