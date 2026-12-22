@@ -608,8 +608,8 @@ const statRange=(k,type)=>(CAPS[type]&&CAPS[type][k])||[STAT[k][2],STAT[k][3]];
 const AFFIX_COUNT=[0,2,3,4,5,5,6];// common, magic, rare, epic, legendary, mythic, celestial
 const FLAT=new Set(['hp','mana','dmg','armor','str','dex','int','vit']);
 // v106 (KRA): an item's own `roll` table gives affix ranges for that item alone. Block chance rolls only where one lists it: shields and bucklers
-// affixes that only roll on some item types (KRA): magic find and gold find are for jewelry and trinkets
-const ONLY_ON={gf:['ring','amulet','trinket'],mf:['ring','amulet','trinket']},canRoll=(k,type)=>!ONLY_ON[k]||ONLY_ON[k].includes(type);
+// affixes that only roll on some item types (KRA): magic find and gold find are for jewelry and trinkets; move speed is for everything but weapons and off-hands (v127)
+const ONLY_ON={gf:['ring','amulet','trinket'],mf:['ring','amulet','trinket'],moveSpd:['head','chest','cloak','hands','legs','feet','ring','amulet','trinket']},canRoll=(k,type)=>!ONLY_ON[k]||ONLY_ON[k].includes(type);
 // ---------- name pools ----------
 // Plain names per item type (every rarity). Each type has its own list so names always match the item
 // (Cowl only on face-hiding hoods, Aegis only on heater shields, and so on).
