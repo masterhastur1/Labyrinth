@@ -684,7 +684,14 @@ const BOON_MAX=3,hasBoon=(cls,b)=>!!(save.boons&&save.boons[cls]&&save.boons[cls
 const SLOTS=['hpot','mpot','scroll','reveal'];
 const SAFE_ROOMS=3,MAX_UP=10,PACK_MAX=40,STASH_BASE=60,STASH_TOP=200;
 const expandCost=()=>Math.round(200*Math.pow(1.6,(save.stashCap-STASH_BASE)/10));
-const xpNeed=l=>Math.round(30*Math.pow(l,1.6));
+// Leveling pace (KRA: levels came too fast). XP for the next level = 30 x level^1.6 x mul: lo up to level `from`, rising evenly to hi at level `to`, then hi for good
+const XP_PACE={lo:1.3,hi:2.6,from:5,to:25};
+// a hero more than `grace` levels above the floor number earns `step` less experience per extra level, but never under `min`
+const XP_OVER={grace:10,step:.1,min:.1};
+// experience from what one spawner (or a summoning boss) makes: the first `full` monsters give all of it, the next `half` give half, the rest none
+const XP_SPAWN={full:10,half:10};
+const xpBase=l=>30*Math.pow(l,1.6),xpNeed=l=>Math.round(xpBase(l)*(XP_PACE.lo+(XP_PACE.hi-XP_PACE.lo)*Math.min(1,Math.max(0,(l-XP_PACE.from)/(XP_PACE.to-XP_PACE.from)))));
+const xpOver=(l,d)=>Math.max(XP_OVER.min,1-XP_OVER.step*Math.max(0,l-d-XP_OVER.grace));
 function spawnTable(d){const t=['grunt','grunt','bat'];if(d>=2)t.push('skel','imp');if(d>=3)t.push('brute','wisp');if(d>=4)t.push('hound');if(d>=5)t.push('skel','brute','slime');if(d>=6)t.push('eye');if(d>=8)t.push('golem');if(d>=10)t.push('knight');if(d>=12)t.push('warlock');return t}
 
 /* ================= Items ================= */
@@ -821,9 +828,9 @@ function slotsFor(it,cls=save.cls){const t=BASES[it.b].type;if(DUAL[cls]&&DUAL[c
 
 /* ================= Save data ================= */
 const SKEY='descent_save_v1';
-let save={v:0,upV:2,gold:0,best:0,cls:'warrior',up:{vit:0,mig:0,spd:0,mag:0},bag:{hpot:1,mpot:0,scroll:0,reveal:0},lv:{},nid:1,stash:[],gear:{},shop:[]};
+let save={v:0,upV:2,xpV:2,gold:0,best:0,cls:'warrior',up:{vit:0,mig:0,spd:0,mag:0},bag:{hpot:1,mpot:0,scroll:0,reveal:0},lv:{},nid:1,stash:[],gear:{},shop:[]};
 let hadSave=false;
-try{const s=JSON.parse(localStorage.getItem(SKEY));if(s){hadSave=true;save=Object.assign(save,s);save.up=Object.assign({vit:0,mig:0,spd:0,mag:0,cdr:0,gf:0,mf:0},s.up||{});if((s.upV||0)<2){for(const k in save.up)save.up[k]=0}save.upV=2;save.bag=Object.assign({hpot:0,mpot:0,scroll:0},s.bag||{});if(s.scrolls)save.bag.scroll=Math.min(3,save.bag.scroll+s.scrolls);delete save.scrolls}}catch(e){}
+try{const s=JSON.parse(localStorage.getItem(SKEY));if(s){hadSave=true;save=Object.assign(save,s);save.up=Object.assign({vit:0,mig:0,spd:0,mag:0,cdr:0,gf:0,mf:0},s.up||{});if((s.upV||0)<2){for(const k in save.up)save.up[k]=0}save.upV=2;save.xpV=s.xpV||1;save.bag=Object.assign({hpot:0,mpot:0,scroll:0},s.bag||{});if(s.scrolls)save.bag.scroll=Math.min(3,save.bag.scroll+s.scrolls);delete save.scrolls}}catch(e){}
 save.stashCap=Math.max(STASH_BASE,save.stashCap||0);save.opt=Object.assign({autoPick:true,gore:true,landscape:false},save.opt||{});save.test=Object.assign({pathfinder:false,glyphs:false,skills:false},save.test||{});save.camp=Object.assign({glyphs:[0,0,0,0,0,0,0],portal:false,met:false},save.camp||{});save.graves=save.graves||[];save.graveN=save.graveN||0;/* TESTING toggles: remove before release */save.way=save.way||{};
 for(const k in CLASSES){save.lv[k]=Object.assign({l:1,x:0},save.lv[k]||{});save.gear[k]=save.gear[k]||{}}
 save.sk=save.sk||{};save.eq=save.eq||{};save.tsk=save.tsk||{};save.skRef=save.skRef||{};save.boons=save.boons||{};save.attr=save.attr||{};save.attrRef=save.attrRef||{};save.clr=save.clr||{};for(const k in CLASSES)save.attr[k]=save.attr[k]||{};save.bag.reveal=save.bag.reveal||0;for(const k in CLASSES)save.boons[k]=save.boons[k]||[];for(const k in CLASSES)save.sk[k]=save.sk[k]||{};
@@ -868,6 +875,8 @@ else if(activeChar())loadChar(activeChar());
 for(const c of save.chars)if(c.d.clr==null){c.d.clr=Math.max(0,(c.d.way||0)-1,...save.graves.filter(g=>g.cls===c.cls&&!g.hc&&(g.n||'')===(c.n||'')).map(g=>g.floor-1));if(c.id===save.char)save.clr[c.cls]=c.d.clr}
 function persist(){if(window.__xfer)return;syncChar();try{localStorage.setItem(SKEY,JSON.stringify(save))}catch(e){}}
 persist();
+// heroes from before the slower leveling keep their level and how full their experience bar was
+if(save.xpV<2){for(const L of new Set([...Object.values(save.lv),...save.chars.map(c=>c.d&&c.d.lv)]))if(L&&L.x)L.x*=xpNeed(L.l)/Math.round(xpBase(L.l));save.xpV=2}
 function restockShop(){const lv=save.lv[save.cls]?save.lv[save.cls].l:1,il=Math.max(1,lv);
  save.shop=[genItem(il,{base:CLASSES[save.cls].starter,rar:0})].concat(Array.from({length:6},()=>genItem(il,{rar:Math.random()<.3?1:0}))).map(it=>({it,price:itemValue(it)*3}))}
 const HC_XP=1.2,HC_MF=.2;// hardcore reward (KRA): 20% more experience and +20% magic find
@@ -1184,6 +1193,8 @@ function makeEnemy(type,x,y,src,aff,o){o=o||{};const T=ETYPES[type],d=run.depth,
   if(o.cond){e.cond=o.cond;e.hp*=2.2;e.dmg*=1.6;e.r=Math.min(.62,e.r*1.15);e.gold*=3;e.xp*=3}
   for(const a of affs){if(a==='Swift')e.spd*=1.45;else if(a==='Brutal')e.dmg*=1.5;else if(a==='Armored')e.hp*=1.7;else if(a==='Vampiric')e.vamp=true;else if(a==='Poison')e.poison=true;else if(a==='Unstable')e.unstable=true;else if(a==='Frozen')e.frozen=true;else if(a==='Flaming')e.flaming=true;else if(a==='Rending')e.bleeds=1;else if(a==='Electric')e.electric=true}}
  e.spd=Math.min(e.spd,type==='bat'||T.swarm||affs.includes('Swift')?SWARM_CAP:SPD_CAP);
+ if(src){const n=src.made=(src.made||0)+1;e.xpk=n<=XP_SPAWN.full?1:n<=XP_SPAWN.full+XP_SPAWN.half?.5:0;e.xp*=e.xpk;
+  if(src.spawner&&n===XP_SPAWN.full+XP_SPAWN.half+1)toast('This spawner is spent: its monsters give no more experience','#c9b48a')}
  e.maxhp=e.hp;return e}
 function makeSpawner(x,y){const d=run.depth,hm=monHP(d);
  return{spawner:true,x,y,r:.45,hp:55*hm,maxhp:55*hm,t:1+Math.random()*2,count:0,cap:Math.min(8,3+Math.floor(d/3)),interval:Math.max(1.6,4.2-.2*d),flash:0,slow:0,gold:10+d*3,xp:12*(1+.15*(d-1))}}
@@ -1275,7 +1286,8 @@ function endRun(kind){const r=run,p=r.players[0];if(r.ended)return;r.ended=true;
  s+=`<br><small>${r.kills} kills · ${r.chests} chests · ${r.bosses} bosses · ${CLASSES[p.cls].name} is level ${lv}</small>`;
  restockShop();clearCheckpoint();persist();G.paused=false;document.getElementById('pause').classList.add('hidden');campTab='hero';campMsg='';TOWN.enter('run',s,cls)}
 
-function gainXP(amt){if(isHC())amt*=HC_XP;for(const p of run.players){if(!p.alive)continue;const s=save.lv[p.cls];s.x+=amt;
+function gainXP(amt){if(isHC())amt*=HC_XP;for(const p of run.players){if(!p.alive)continue;const s=save.lv[p.cls],k=xpOver(s.l,run.depth);s.x+=amt*k;
+ if(k<1&&!run.fl.xpTold){run.fl.xpTold=true;toast(`You have outgrown floor ${run.depth}: ${Math.round(k*100)}% experience`,'#c9b48a')}
  while(s.x>=xpNeed(s.l)){s.x-=xpNeed(s.l);s.l++;applyStats(p);p.hp=p.maxhp;p.mana=p.maxmana;
   toast(`Level ${s.l}! +1 skill point, +${ATTR_PTS} attribute points`,'#8fd36a');fx({kind:'ring',x:p.x,y:p.y,col:'#8fd36a',t:.8,max:.8,rad:2});persist()}}}
 
@@ -1582,7 +1594,7 @@ function step(dt,cmds){const r=run;if(r.ended)return;r.time+=dt;r.shake=Math.max
  for(const e of es){if(e.hp>0)continue;TR.died(e);
   if(e.src)e.src.count--;r.kills++;gainXP(e.xp);
   gore(e,e.unstable?1.8:1);
-  if(e.split&&!e.minion)for(let q=0;q<2;q++){const a=Math.random()*TAU,nx=e.x+Math.cos(a)*.5,ny=e.y+Math.sin(a)*.5;if(!blocked(nx,ny,.22))es.push(makeEnemy(e.split,nx,ny,null,null))}
+  if(e.split&&!e.minion)for(let q=0;q<2;q++){const a=Math.random()*TAU,nx=e.x+Math.cos(a)*.5,ny=e.y+Math.sin(a)*.5;if(!blocked(nx,ny,.22)){const q=makeEnemy(e.split,nx,ny,null,null);if(e.xpk!=null)q.xp*=e.xpk;es.push(q)}}
   if(e.unstable)r.bombs.push({x:e.x,y:e.y,t:3,max:3,rad:2.5,dmg:e.dmg*3,by:'the exploding corpse of '+foeName(e),key:sprKey(e),r:e.r,flip:r.players[0].x<e.x});else fx({kind:'corpse',key:sprKey(e),x:e.x,y:e.y,r:e.spawner?e.r*1.15:e.r*.95,big:!!e.boss,flip:r.players[0].x<e.x,t:.5,max:.5});
   for(const p of r.players)if(p.alive)p.ult=Math.min(100,p.ult+(e.boss?25:e.elite?4:e.spawner?2:.6)*(1+p.ultCharge));
   if(e.boss){r.pickups.push({kind:'gold',x:e.x,y:e.y,v:Math.round(e.gold*gm)});bossDefeated(e)}
