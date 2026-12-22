@@ -119,6 +119,7 @@ button:disabled{opacity:.4;cursor:default}
 #peek{position:fixed;top:8px;left:8px;right:8px;margin:0 auto;max-width:360px;z-index:20;touch-action:none;user-select:none;-webkit-user-select:none}#peek .card{margin:0;background:rgba(20,13,8,.93);box-shadow:0 4px 18px #000}#peek .card ul{font-size:13px;margin-top:6px}#peek .hint{margin-top:6px;font:600 12px sans-serif;color:var(--gold);text-align:center}#peek .hint.bad{color:#ff6b5b}
 .backdrop{position:absolute;inset:0;background:rgba(0,0,0,.55)}
 .sheet{position:absolute;left:0;right:0;bottom:0;max-height:86vh;overflow-y:auto;background:#140d08;border-top:2px solid #4a3828;padding:12px 16px 22px;margin:0 auto;max-width:560px;border-radius:16px 16px 0 0}
+.fpick{display:grid;grid-template-columns:52px 1fr 52px;gap:4px 10px;align-items:center;margin-top:8px}.fpick button{font-size:22px;min-height:44px;padding:0}.fpick input{width:100%;height:44px;margin:0;accent-color:#d65a3a}.fpick .help{grid-column:1/-1;margin:0;text-align:center}
 .sheet .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.sheet .row button{flex:1 1 40%}
 .sheet .row .pri{background:#6a4a18;border-color:var(--gold)}
 #inv{background:rgba(8,5,3,.96)}
@@ -725,8 +726,9 @@ if(!save.chars){save.chars=[];save.charN=1;save.char=0;// first launch with char
 else if(activeChar())loadChar(activeChar());
 // clr = deepest floor a hero has cleared (left by its stairs). Heroes from before it was tracked start from their waypoint and their graves
 for(const c of save.chars)if(c.d.clr==null){c.d.clr=Math.max(0,(c.d.way||0)-1,...save.graves.filter(g=>g.cls===c.cls&&!g.hc&&(g.n||'')===(c.n||'')).map(g=>g.floor-1));if(c.id===save.char)save.clr[c.cls]=c.d.clr}
-// deep = deepest floor a hero has set foot on, where the camp entrance takes them; it survives death. Before v133 only a waypoint (way) was kept
-for(const c of save.chars)if(c.d.deep==null){c.d.deep=Math.max(c.d.clr?c.d.clr+1:0,c.d.way||0);if(c.id===save.char)save.deep[c.cls]=c.d.deep}
+// deep = where the camp entrance takes a hero. Standard: the deepest floor they have set foot on, kept through death.
+// Hardcore: the deepest floor they escaped from. Before v133 only that waypoint (way) was kept, for everyone
+for(const c of save.chars)if(c.d.deep==null){c.d.deep=Math.max(c.d.clr&&!c.hc?c.d.clr+1:0,c.d.way||0);if(c.id===save.char)save.deep[c.cls]=c.d.deep}
 delete save.way;
 function persist(){if(window.__xfer)return;syncChar();try{localStorage.setItem(SKEY,JSON.stringify(save))}catch(e){}}
 persist();
@@ -1113,6 +1115,7 @@ function lairStep(p){const r=run,fl=r.fl,b=fl.bossDoor;if(!b||!b.open||b.done)re
  if(!b.slam){const tx=Math.floor(p.x),ty=Math.floor(p.y);if(!inLair(b,tx,ty)||(b.bottom?ty>b.y-3:ty<b.y+2))return;
   b.slam=true;b.wake=r.time+1.3;for(const x of lairXs(b))fl.t[b.y*fl.w+x]=2;r.flowT=0;r.shake=.8;p.channel=null;fx({kind:'ring',x:b.x+b.w/2,y:b.y+.5,col:'#ff3a2a',t:.7,max:.7,rad:2.5});toast('The door slams shut behind you','#ff6b5b');return}
  if(r.boss&&!r.boss.active&&r.time>=b.wake){r.boss.active=true;r.shake=.6;toast(`${BOSSES[r.boss.bt].name} emerges from the shadows`,'#ff6b5b')}}
+const markDeep=()=>{save.deep[save.cls]=Math.max(save.deep[save.cls]||0,run.depth)};
 function nextFloor(){const r=run;if(r.fl)save.clr[save.cls]=Math.max(save.clr[save.cls]||0,r.depth);r.depth++;const boss=r.depth===r.nextBoss?rand(Object.keys(BOSSES)):null;let cond=false;
  if(!boss&&r.depth>=3){cond=Math.random()<(1+(r.condMiss||0))/3;r.condMiss=cond?0:Math.min(2,(r.condMiss||0)+1)}
  enterFloor(boss,cond)}
@@ -1125,7 +1128,7 @@ function enterFloor(boss,cond){const r=run;
  r.players.forEach((p,i)=>{p.x=fl.start.x+.5+i*.7;p.y=fl.start.y+.5;p.dash=null;p.channel=null;if(save.test.pathfinder&&fl.secrets.length)p.revGlow=5});
  if(!boss&&(r.wantSub||r.depth>=FL.from&&Math.random()<FL.odds))FLN.place();r.wantSub=0;
  TR.place(r);cam.x=r.players[0].x;cam.y=r.players[0].y;
- save.deep[save.cls]=Math.max(save.deep[save.cls]||0,r.depth);
+ if(!isHC())markDeep();
  if(r.depth>save.best){save.best=r.depth;persist()}
  if(boss)toast(`Floor ${r.depth} · a boss lair is sealed`,'#ff6b5b');
  else if(fl.curse)toast(`Floor ${r.depth} · ${CURSES[fl.curse].name}: ${CURSES[fl.curse].d}`,'#c890ff');
@@ -1134,7 +1137,7 @@ function enterFloor(boss,cond){const r=run;
 
 function endRun(kind){const r=run,p=r.players[0];if(r.ended)return;r.ended=true;p.channel=null;let s,cls='';const lv=save.lv[p.cls].l;
  if(G.inv)closeInv();
- if(kind==='escape'||kind==='test'){const sold=bankRun(r.gold,r.pack,p.bag);
+ if(kind==='escape'||kind==='test'){if(kind==='escape')markDeep();const sold=bankRun(r.gold,r.pack,p.bag);
   s=`${kind==='test'?'Test exit from':'You escaped from'} floor ${r.depth} with <b>${r.gold}</b> gold and <b>${r.pack.length}</b> items.${sold?` The stash was full, so ${sold} were sold.`:''}`}
  else if(isHC()){const by=p.alive?'abandoned':p.by;s=hcEpitaph(heroName(activeChar()),p.cls,lv,r.depth,by)+`<br><small>${r.kills} kills · ${r.chests} chests · ${r.bosses} bosses</small>`;
   entomb(p.cls,r.depth,by);buryHero(p.cls,r.depth);loseHero();clearCheckpoint();persist();G.paused=false;document.getElementById('pause').classList.add('hidden');campTab='hero';heroTab='live';campMsg='';sel=null;multi=null;openSelect();deadSheet(s);return}
@@ -2830,7 +2833,7 @@ function asHero(c,fn){if(c.id===save.char)return fn();const k=c.cls,D=blankHero(
  save.up=c.hc?c.pool.up:(save.shared||save).up;save.char=c.id;
  try{return fn()}finally{for(const f of CHF)save[f][k]=was[f];save.up=up;save.char=id}}
 function previewHTML(c){const k=c.cls,C=CLASSES[k],L=save.lv[k],pct=Math.round(100*L.x/xpNeed(L.l)),st=heroStats(k),ap=atPoints(k),w=save.deep[k]||0;
- const stats=()=>`<div class="statgrid"><span>Floors cleared<b>${save.clr[k]||'None yet'}</b></span><span>Deepest floor<b>${w||'None yet'}</b></span></div>
+ const stats=()=>`<div class="statgrid"><span>Floors cleared<b>${save.clr[k]||'None yet'}</b></span><span>${c.hc?'Waypoint':'Deepest floor'}<b>${w||'None yet'}</b></span></div>
   ${c.hc?'<p class="help cshc">Hardcore: +20% experience and +20% magic find. Death is permanent.</p>':''}
   <h3>Attributes${ap?` <small class="help">${ap} point${ap===1?'':'s'} to spend</small>`:''}</h3><div class="statgrid">${attrSpans(st.attr)}</div>
   <h3>Stats</h3><div class="statgrid">${statRows(st)}</div>${boonsHTML(k)}`;
@@ -2890,7 +2893,7 @@ function showCamp(summary,cls){if(summary!==undefined){campMsg=summary;campCls=c
  <h1>DESCENT</h1><div class="sub">Camp · ${esc(heroName(activeChar()))}, level ${save.lv[save.cls].l}${isHC()?' · Hardcore':''}</div>
  <div class="tabs" role="tablist">${tabs.map(([k,n])=>`<button role="tab" aria-selected="${campTab===k}" class="${campTab===k?'on':''}" data-tab="${k}">${n}</button>`).join('')}</div>
  ${body}
- <button id="tocamp" class="big">Go to camp</button><p class="help" style="text-align:center">Walk to the labyrinth entrance in camp to descend${(save.deep[save.cls]||0)>1?` to floor ${save.deep[save.cls]}, the deepest you have reached`:''}.</p>
+ <button id="tocamp" class="big">Go to camp</button><p class="help" style="text-align:center">Walk to the labyrinth entrance in camp to descend${(save.deep[save.cls]||0)>1?` ${isHC()?`or return to floor ${save.deep[save.cls]}`:`to floor ${save.deep[save.cls]}, or any floor you have cleared`}`:''}.</p>
  <details class="more testfloor"><summary>Testing: start on any floor</summary><div class="row" style="display:flex;gap:8px;margin-top:8px"><label for="tf" class="help" style="margin:0;align-self:center">Floor</label><input id="tf" type="number" min="1" max="300" value="${testFloor}" inputmode="numeric" style="flex:1;font:16px Inter,sans-serif;padding:10px;border-radius:10px;border:1px solid #4a3828;background:#120d09;color:var(--ink);min-height:44px"><button id="gotest">Start there</button></div><p class="help" style="margin:6px 0 0">For testing only. Bosses still appear 5 to 10 floors after where you start.</p></details>
  <button id="tomenu" style="width:100%;margin-top:10px">Main menu</button>
  <div class="proto">Prototype build · placeholder art · progress saved in this browser</div></div>`}
@@ -3006,7 +3009,7 @@ campEl.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)ret
  else if(t.id==='tocamp'){campMsg='';TOWN.enter('menu')}});
 sheetEl.addEventListener('click',e=>{const dc=e.target.closest('[data-delchar]');if(dc){deleteChar(+dc.dataset.delchar);return}if(wheelClick(e))return;if(TOWN.click(e))return;if(fountainClick(e))return;if(xferClick(e))return;const stb=e.target.closest('[data-stab]');if(stb){setTab=stb.dataset.stab;showSettings();return}const to=e.target.closest('[data-topt]');if(to){const k=to.dataset.topt;save.test[k]=!save.test[k];if(k==='skills'){skReset();skApply();if(G.mode==='camp')showCamp()}if(k==='glyphs'){TOWN.testGlyphs(save.test[k]);if(G.mode==='camp')showCamp()}persist();showTesting();return}const o=e.target.closest('[data-opt]');if(o){save.opt[o.dataset.opt]=!save.opt[o.dataset.opt];persist();if(o.dataset.opt==='landscape'){if(save.opt.landscape)tryLandscape();else leaveLandscape()}showSettings();return}if(e.target.closest('[data-close]'))closeSheet()});
 const portalEl=document.getElementById('portalAsk');
-function askPortal(){G.paused=true;input.joy=null;input.atk=null;const r=run;document.getElementById('portalInfo').innerHTML=`You keep everything you carry: <b>${r.gold}</b> gold and <b>${r.pack.length}</b> items. From camp you can return to floor ${save.deep[save.cls]}.`;portalEl.classList.remove('hidden')}
+function askPortal(){G.paused=true;input.joy=null;input.atk=null;const r=run;document.getElementById('portalInfo').innerHTML=`You keep everything you carry: <b>${r.gold}</b> gold and <b>${r.pack.length}</b> items. From camp you can return to floor ${Math.max(save.deep[save.cls]||0,r.depth)}.`;portalEl.classList.remove('hidden')}
 document.getElementById('portalGo').addEventListener('click',()=>{portalEl.classList.add('hidden');G.paused=false;endRun('escape')});
 document.getElementById('portalStay').addEventListener('click',()=>{portalEl.classList.add('hidden');G.paused=false});
 const pauseEl=document.getElementById('pause');
@@ -3209,10 +3212,17 @@ function use(t){if(busy()||st.rit)return;
  else if(t.k==='portal')uiNote('The portal hums, but it leads nowhere. Not yet.');
  else if(t.k==='grave'){const g=t.g,c=CLASSES[g.cls];sheet(`<h2>Here lies ${g.n?esc(g.n):`a ${c?c.name:'hero'}`}</h2><p class="help" style="font-style:italic">${g.hc?'Hardcore. ':''}Level ${g.lv}${g.n&&c?` ${c.name}`:''}. Fell on floor ${g.floor}${g.t?`, ${new Date(g.t).toLocaleDateString()}`:''}.</p><p class="help">${g.hc?'They had one life, and it ended here.':'Everything they carried was lost.'}</p><div class="row"><button data-close="1">Leave them be</button></div>`)}}
 function openMenu(tab){input.joy=null;st.go=null;closeSheet();G.mode='camp';campTab=tab;heroTab='live';sel=null;multi=null;mConfirm=false;confirmJunk=null;campMsg='';showCamp()}
-function askEnter(){const cls=save.cls,c=CLASSES[cls],w=save.deep[cls]||0;
+// v134 (KRA): standard heroes may enter on any floor they have cleared, or the deepest they have reached (the default)
+let pickN=0;
+const floorsOpen=()=>{const n=Math.max(1,save.clr[save.cls]||0),w=save.deep[save.cls]||0;return{n,w,max:w>n?n+1:n,at:i=>i>n?w:i}};
+function setPick(i){const F=floorsOpen();pickN=Math.max(1,Math.min(F.max,i));const q=k=>sheetEl.querySelector(k),f=F.at(pickN);q('[data-town=pick]').textContent=`Enter floor ${f}`;q('#fpr').value=pickN;
+ q('[data-fstep="-1"]').disabled=pickN<=1;q('[data-fstep="1"]').disabled=pickN>=F.max;q('#fpn').textContent=f===F.w?'The deepest floor you have reached':f===1&&!save.clr[save.cls]?'The first floor':'A floor you have cleared'}
+sheetEl.addEventListener('input',e=>{if(e.target.id==='fpr')setPick(+e.target.value)});
+function askEnter(){const cls=save.cls,w=save.deep[cls]||0,F=floorsOpen(),pick=!isHC()&&F.max>1;
  sheet(`<h2>Enter the Labyrinth?</h2><p class="help">${esc(heroName(activeChar()))}, level ${save.lv[cls].l}. ${isHC()?'<b style="color:#ff7a66">Hardcore: if you die below, this hero is gone for good.</b>':'Dying below loses everything you carry.'}</p>
- ${w>1?`<button class="big" data-town="deep" style="margin-top:8px">Return to floor ${w}</button><button data-town="d1" style="width:100%;margin-top:8px">Start again from floor 1</button><p class="help" style="text-align:center">Floor ${w} is the deepest ${esc(heroName(activeChar()))} has reached.${isHC()?'':' Dying does not change that.'}</p>`:`<button class="big" data-town="d1" style="margin-top:8px">Descend</button>`}
- <button data-close="1" style="width:100%;margin-top:8px">Not yet</button>`)}
+ ${pick?`<button class="big" data-town="pick" style="margin-top:8px"></button><div class="fpick"><button data-fstep="-1" aria-label="One floor up">−</button><input id="fpr" type="range" min="1" max="${F.max}" aria-label="Floor"><button data-fstep="1" aria-label="One floor deeper">+</button><p id="fpn" class="help"></p></div>`:w>1?`<button class="big" data-town="deep" style="margin-top:8px">Return to floor ${w}</button><button data-town="d1" style="width:100%;margin-top:8px">Start again from floor 1</button><p class="help" style="text-align:center">Floor ${w} is the deepest ${esc(heroName(activeChar()))} has escaped from.</p>`:`<button class="big" data-town="d1" style="margin-top:8px">Descend</button>`}
+ <button data-close="1" style="width:100%;margin-top:8px">Not yet</button>`);
+ if(pick)setPick(F.max)}
 const ELDER=[['who','Who are you?','“Someone who stayed. I keep the fire and the graves. Names wear thin down here, so call me Elder. The others did.”'],
  ['place','What is this place?','“The last camp above the dark. Folk came to dig beneath the hill. Something below dug back. These ruins are what is left of them.”'],
  ['stones','What are the standing stones?','“Seven stones, seven marks, and a circle drawn in old blood. The pages that wake them were torn from a book and scattered below. Find one, bring it to its stone.”'],
@@ -3235,11 +3245,12 @@ function touchStone(k){const g=save.camp.glyphs;
  if(i<0){uiNote('A worn, dull mark. A page bearing it might wake the stone.');return}
  save.stash.splice(i,1);g[k]=1;st.flash[k]=1.4;persist();
  uiNote(g.every(Boolean)?'The last glyph wakes. All seven burn.':`Unknown Glyph ${k+1} crumbles to dust. The mark wakes.`)}
-function click(e){const b=e.target.closest('[data-town]');if(!b)return false;const a=b.dataset.town;
+function click(e){const fs=e.target.closest('[data-fstep]');if(fs){setPick(pickN+ +fs.dataset.fstep);return true}
+ const b=e.target.closest('[data-town]');if(!b)return false;const a=b.dataset.town;
  if(a==='ask'){talk(b.dataset.q);return true}
  if(a==='ritual'){closeSheet();if(!st.rit&&!save.camp.portal)st.rit={t:0,seed:1};return true}
- if(a==='d1'||a==='deep'){closeSheet();save.camp.portal=false;st.portalT=0;// v75: the portal closes when you leave camp; touch a stone to call it again
- if(save.opt.landscape)tryLandscape();G.mode='play';input.joy=null;input.atk=null;input.acts=[];campMsg='';newRun(a==='deep'?save.deep[save.cls]:1);return true}
+ if(a==='d1'||a==='deep'||a==='pick'){closeSheet();save.camp.portal=false;st.portalT=0;// v75: the portal closes when you leave camp; touch a stone to call it again
+ if(save.opt.landscape)tryLandscape();G.mode='play';input.joy=null;input.atk=null;input.acts=[];campMsg='';newRun(a==='pick'?floorsOpen().at(pickN):a==='deep'?save.deep[save.cls]:1);return true}
  return false}
 function enter(from,msg,cls){build();buildGraves();if(st.x==null)save.camp.portal=false;campEl.classList.add('hidden');closeSheet();G.mode='town';G.paused=false;input.joy=null;input.atk=null;input.acts=[];st.go=null;
  if(from==='run'||st.x==null){if(from==='run'){st.x=12.5;st.y=14.6}else{st.x=32.5;st.y=30.4}st.fx=1;st.arm=from!=='run';st.cx=st.x;st.cy=st.y-.6}
@@ -3328,7 +3339,7 @@ function hud(){const L=layout(),cls=save.cls,lv=save.lv[cls],c=CLASSES[cls],w=sa
  X.fillStyle='rgba(0,0,0,.5)';X.fillRect(10,10,190,76);X.font='700 14px Cinzel,serif';X.textAlign='left';X.fillStyle=c.col||'#d9a441';X.fillText(`${heroName(activeChar())} · Lv ${lv.l}`,18,30,174);
  X.fillStyle='#2a2016';X.fillRect(18,37,174,6);X.fillStyle='#8fd36a';X.fillRect(18,37,174*lv.x/xpNeed(lv.l),6);
  X.font='600 13px Inter,sans-serif';X.fillStyle='#efe2cc';X.fillText('The Camp',18,60);X.fillStyle='#f0c070';X.fillText(`Gold ${save.gold}`,96,60);
- X.font='600 11px Inter,sans-serif';X.fillStyle='#b8a890';X.fillText(w?`Deepest floor: ${w}`:'No floors reached yet',18,78);
+ X.font='600 11px Inter,sans-serif';X.fillStyle='#b8a890';X.fillText(isHC()?(w>1?`Waypoint: floor ${w}`:'No waypoint yet'):w?`Deepest floor: ${w}`:'No floors reached yet',18,78);
  // minimap
  const ms=L.ms,mh=ms*TH/TW,mx=W-ms-10,my=10;X.fillStyle='rgba(0,0,0,.55)';X.fillRect(mx-4,my-4,ms+8,mh+8);X.imageSmoothingEnabled=true;X.drawImage(MINI,mx,my,ms,mh);X.imageSmoothingEnabled=false;
  const sc=ms/TW,dot=(a,b,col,r)=>{X.fillStyle=col;X.beginPath();X.arc(mx+a*sc,my+b*sc,r||2.2,0,TAU);X.fill()};
