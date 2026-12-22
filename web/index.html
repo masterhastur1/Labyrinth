@@ -3101,17 +3101,17 @@ function render(){if(!lab)build();
  const by=beside?Math.round(yL+lab.height-BRH+4):yL+lab.height+20,bl=beside?Math.round(side/2-BRW/2):Math.round(cx-LW*.36-BRW/2),brs=[[bl,by,3],[aw-bl-BRW,by,8]],
   // upright, the braziers stand a little further out than the light they cast (KRA: move them, keep the glow and shadows on the stairs as they were)
   out=below?Math.max(0,Math.min(12,bl-4)):0,
-  // sideways, before the menu, they stand under LA and TH on either side of the stairs (v99); the light on the stone stays put here too
+  // sideways, before the menu, they stand under LA and TH on either side of the stairs (v99)
   fy=yL+lab.height+1,under=beside&&!menu&&stH>=24&&fy+BRH<=ah,fx=under?Math.round(cx-LW*.42-BRW/2):0,
-  spots=under?[[fx,fy,3],[aw-fx-BRW,fy,8]]:brs.map(([a0,b0,k],i)=>[a0+(i?out:-out),b0,k]);
+  spots=under?[[fx,fy,3],[aw-fx-BRW,fy,8]]:brs.map(([a0,b0,k],i)=>[a0+(i?out:-out),b0,k]),
+  // where the firelight on LABYRINTH and the stairs comes from: sideways it sits by the stairs as it does upright, so both glow equally warm (v100)
+  lx0=Math.round(cx-LW*.36-BRW/2),ly0=yL+lab.height+3+Math.round(Math.max(stH,24)*.45)-20,lights=beside?[[lx0,ly0,3],[aw-lx0-BRW,ly0,8]]:brs;
  const flick=k=>.85+.1*Math.sin(t*11+k)+.05*Math.sin(t*23+k*2);
  const put=(img,y,a)=>{if(a>0){x.globalAlpha=a;x.drawImage(img,Math.round(cx-img.width/2),y);x.globalAlpha=1}};
  put(des,top,fade('des'));put(into,yI,fade('into'));put(lab,yL,fade('lab'));if(stH>=24&&fade('stair')>0){const sc=stairs(stH),sy=yL+lab.height+(below?8:3);put(sc,sy,fade('stair'));stairShade(x,sc,Math.round(cx-STW/2),sy,fade('stair'),beside||below?g:0)}
  if(beside||below){const a=ease((t-T0.lab[0]+.4)/1);
   // firelight only catches what is already there (multiply-style warm tint), then a soft glow in the air
-  if(g>0){x.globalCompositeOperation='overlay';for(const[a0,b0,k]of brs)glow(x,a0+BRW/2,b0+20,100,.75*g*flick(k));x.globalCompositeOperation='lighter';x.save();if(under){// the glow in the air follows the flames, but never spills onto the stairs
-    const sy=yL+lab.height+3;x.beginPath();x.rect(0,0,aw,ah);x.moveTo(cx-13,sy);x.lineTo(cx+13,sy);x.lineTo(cx+52,sy+stH);x.lineTo(cx-52,sy+stH);x.closePath();x.clip('evenodd')}
-   for(const[a0,b0,k]of under?spots:brs)glow(x,a0+BRW/2,b0+20,46,.26*g*flick(k));x.restore();x.globalCompositeOperation='source-over'}
+  if(g>0){x.globalCompositeOperation='overlay';for(const[a0,b0,k]of lights)glow(x,a0+BRW/2,b0+20,100,.75*g*flick(k));x.globalCompositeOperation='lighter';for(const[a0,b0,k]of under?lights:brs)glow(x,a0+BRW/2,b0+20,46,.26*g*flick(k));x.globalCompositeOperation='source-over'}
   if(a>0){x.save();const lay=mk(aw,ah),lx=lay.getContext('2d');for(const[a0,b0,k]of spots)brazier(lx,a0,b0,k,g);x.globalAlpha=a;x.drawImage(lay,0,0);x.restore()}}
  const o=menu?1-ease(menuT/.6):Math.max(ease((t-FULL-TITLE_HOLD)/OUT),skip&&ease((t-skip)/.35));if(o>0){x.globalAlpha=o;x.fillStyle='#000';x.fillRect(0,0,aw,ah);x.globalAlpha=1}
  X.imageSmoothingEnabled=false;X.drawImage(buf,Math.round((W-aw*s)/2*2)/2,Math.round((H-ah*s)/2*2)/2,aw*s,ah*s)}
