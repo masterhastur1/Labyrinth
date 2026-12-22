@@ -390,6 +390,8 @@ const iconSVG=it=>`<img class="pix" draggable="false" src="${iconCanvas(it.b,it.
 function fmtStat(k,v){if(STAT[k][1]==='flag')return STAT[k][0];const[l,f]=STAT[k],s=v<0?'−':'+',a=Math.abs(v);return`${s}${f==='pct'?Math.round(a*100)+'%':f==='dec'?a.toFixed(1):Math.round(a)} ${l}`}
 function rnd(k,v){const f=STAT[k][1];return f==='int'?Math.max(1,Math.round(v)):f==='dec'?Math.round(v*10)/10:Math.round(v*100)/100}
 function rollRarity(q){const w=[60/(1+q*1.5),28/(1+q*.5),9*(1+q*1.5),2.5*(1+q*3),.5*(1+q*5),.08*(1+q*7),.012*(1+q*10)];let x=Math.random()*w.reduce((a,b)=>a+b);for(let i=0;i<w.length;i++)if((x-=w[i])<0)return i;return 0}
+// v110 (KRA): the rune stone look (9 of the 11 TRINKETS shapes) is saved for later, so new trinkets never roll it; ones already owned keep it
+const lookRoll=type=>{let v;do v=Math.floor(Math.random()*1000);while(type==='trinket'&&v%11===9);return v};
 function genItem(ilvl,o={}){const bk=o.base||rand(Object.keys(BASES).filter(k=>!BASES[k].quest)),B=BASES[bk];
  const r=o.rar!=null?o.rar:rollRarity((o.q||0)+ilvl*.04),sc=1+.12*(ilvl-1),qmin=[0,0,.2,.4,.7,.85,.95][r],roll=()=>qmin+(1-qmin)*Math.random();
  const imp={};for(const k in B.imp){const[lo,hi]=B.imp[k];imp[k]=rnd(k,(lo+(hi-lo)*roll())*(FLAT.has(k)?sc:1)*[1,1,1,1,1.3,1.55,1.85][r])}
@@ -402,7 +404,7 @@ function genItem(ilvl,o={}){const bk=o.base||rand(Object.keys(BASES).filter(k=>!
  const name=o.name||(r===0?bn:r<5?`${rand(PRE[na[0][0]])} ${bn} of ${rand(SUF[na[1][0]])}`
   :r===5?rand([()=>`${rand(MYTH)}, ${rand(TITLE)}`,()=>`${rand(W1)} ${fn()}`,()=>`${rand(W1)}${rand(FORGE)} ${fn()}`,()=>`${fn()} of ${rand(W3)}`])()
   :`${rand(CEL)} ${fn()}`);
- return{id:save.nid++,b:bk,r,l:ilvl,imp,aff,n:name,v:Math.floor(Math.random()*1000)}}
+ return{id:save.nid++,b:bk,r,l:ilvl,imp,aff,n:name,v:lookRoll(B.type)}}
 const itemValue=it=>it.b==='glyph'?0:Math.round((5+it.l*3)*[1,2.5,6,15,40,100,250][it.r]);
 const who=it=>{const n=BASES[it.b].cls.map(c=>CLASSES[c].name).join(' or ');return(/^[AEIOU]/.test(n)?'an ':'a ')+n};
 const itemReq=it=>reqOf(it.l);
