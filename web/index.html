@@ -247,11 +247,11 @@ const ATTR_PER={str:{armor:.4},dex:{crit:.0002,atkSpd:.0005,moveSpd:.0003},int:{
 const ATTR_CAP={crit:.1,atkSpd:.2,moveSpd:.1,cdr:.2,block:.05};// most that attributes alone can add to each percentage
 const SKILLS={
  spin:{name:'Whirl',cost:20,cd:4,desc:'Spin, hitting everything around you.'},
- charge:{name:'Charge',cost:15,cd:6,desc:'Dash forward through enemies.'},
+ charge:{name:'Charge',cost:15,cd:6,ch:2,desc:'Dash forward through enemies. Holds 2 charges.'},
  volley:{name:'Volley',cost:18,cd:3,desc:'Fire five arrows in a fan.'},
- roll:{name:'Roll',cost:10,cd:4,desc:'Quick dodge, untouchable.'},
+ roll:{name:'Roll',cost:10,cd:4,ch:2,desc:'Quick dodge, untouchable. Holds 2 charges.'},
  nova:{name:'Nova',cost:25,cd:6,desc:'Frost burst that slows enemies.'},
- blink:{name:'Blink',cost:15,cd:5,desc:'Teleport a short distance.'}};
+ blink:{name:'Blink',cost:15,cd:5,ch:2,desc:'Teleport a short distance. Holds 2 charges.'}};
 const ULTS={
  berserk:{name:'Berserk',desc:'7s of +60% damage and faster swings.'},
  rain:{name:'Rain',desc:'3s of arrows on every nearby enemy.'},
@@ -1227,10 +1227,13 @@ const SKILL_FN={
  rain(p){p.rain={t:3,tick:0}},
  meteor(p){p.meteor={t:3,tick:0}}};
 const noTool=k=>toast('Needs '+SK_NEED[NODE[k].tree.need][0]+' in hand','#ff6b5b');
+/* v132 (KRA): the movement abilities hold 2 charges (`ch`), refilled one at a time. p.scd[k] is the time until every charge is back, so each use adds one cooldown. */
+function skCharge(p,k){const S=SKILLS[k],n=S.ch||1,one=S.cd*(1-p.cdr),left=Math.max(0,p.scd[k]||0),have=Math.max(0,n-Math.ceil(left/one-1e-6));return{n,one,have,next:have<n?left-(n-have-1)*one:0}}
 function useSkill(p,i){const k=p.skills[i],S=SKILLS[k];if(!k)return;
  if(p.iceb>0){if(k==='mi5'){p.iceb=0;p.ifr=.2}return}
- if(p.scd[k]>0)return;if(!TR.usable(p,k)){noTool(k);return}
- if(TR.cast(p,k,SKILL_FN[k]))p.scd[k]=S.cd*(1-p.cdr)}
+ const c=skCharge(p,k);if(!c.have)return;if(!TR.usable(p,k)){noTool(k);return}
+ if(S.ch&&p.dash&&p.dash.k===k){p.dash.next=i;return}/* a quick second tap waits for the first dash to finish instead of cutting it short */
+ if(TR.cast(p,k,SKILL_FN[k])){p.scd[k]=Math.max(0,p.scd[k]||0)+c.one;if(S.ch&&p.dash)p.dash.k=k}}
 function useUlt(p){if(p.ult<100||p.iceb>0)return;if(!TR.usable(p,p.ultK)){noTool(p.ultK);return}if(!TR.cast(p,p.ultK,SKILL_FN[p.ultK]))return;p.ult=0;toast(ULTS[p.ultK].name+'!')}
 function useItem(p,k){if(!k||p.bag[k]<=0)return;
 // each potion type has its own fixed 3 s cooldown; cooldown reduction does not apply
@@ -1377,7 +1380,7 @@ function step(dt,cmds){const r=run;if(r.ended)return;r.time+=dt;r.shake=Math.max
     g.stuck+=dt;if(hyp(p.x-g.lx,p.y-g.ly)>.25){g.stuck=0;g.lx=p.x;g.ly=p.y}if(g.stuck>1.2)p.goTo=null}}
   if(p.dash){const d=p.dash;move(p,d.vx*dt,d.vy*dt);d.t-=dt;
    if(d.dmg||d.fn)for(const e of es){if(!d.hit.has(e)&&e.hp>0&&hyp(e.x-p.x,e.y-p.y)<p.r+e.r+.25){d.hit.add(e);if(d.dmg)hitEnemy(e,d.dmg,p);if(d.fn)d.fn(e);else if(!d.soft)knock(e,p.x,p.y,.7)}}
-   if(d.t<=0)p.dash=null}
+   if(d.t<=0){p.dash=null;if(d.next!=null&&!fz){if(m>.12)p.face={x:mx/m,y:my/m};useSkill(p,d.next)}}}
   else if(m>.12&&!fz){p.face={x:mx/m,y:my/m};const s=Math.min(m,1)*p.spd*TR.pace(p)*(1-.1*p.chill.length)*dt;move(p,p.face.x*s,p.face.y*s)}
   if(p.bleed)trailBlood(p);
   if(p.channel){if(m>.35||c.attack){p.channel=null;toast('Escape interrupted','#ff6b5b')}else{p.channel.t-=dt;if(p.channel.t<=0){p.bag.scroll--;endRun('escape');return}}}
@@ -2392,6 +2395,8 @@ function artBtn(b,k,o){const im=skPic(k,o.off?'off':o.dim?'dim':'');
  X.save();X.beginPath();X.arc(b.x,b.y,24,0,TAU);X.clip();X.imageSmoothingEnabled=false;if(im)X.drawImage(im,Math.round(b.x*2)/2-24,Math.round(b.y*2)/2-24,48,48);
  if(o.cd>0){X.fillStyle='rgba(0,0,0,.62)';X.beginPath();X.moveTo(b.x,b.y);X.arc(b.x,b.y,b.r,-Math.PI/2,-Math.PI/2+TAU*o.cd);X.closePath();X.fill()}
  if(o.press){X.fillStyle='rgba(255,255,255,.25)';X.fillRect(b.x-24,b.y-24,48,48)}X.restore();
+ if(o.ch){const c=o.ch;if(c.have&&c.have<c.n&&!o.off){X.strokeStyle='#ffe6a8';X.lineWidth=3;X.beginPath();X.arc(b.x,b.y,b.r-1.5,-Math.PI/2,-Math.PI/2+TAU*(1-c.next/c.one));X.stroke()}/* rim fills while the next charge comes back */
+  for(let i=0;i<c.n;i++)circle(b.x+(i-(c.n-1)/2)*13,b.y+b.r-3,4.5,i<c.have&&!o.off?'#ffd45c':'#2a221c','#000',2)}
  if(o.txt){X.font=`800 ${o.fs||18}px Inter,sans-serif`;X.textAlign='center';X.fillStyle='#fff';X.strokeStyle='#000';X.lineWidth=4;X.strokeText(o.txt,b.x,b.y+6);X.fillText(o.txt,b.x,b.y+6)}}
 function roundBtn(b,draw){circle(b.x,b.y,b.r,'rgba(0,0,0,.5)','#a8957a',1.5);X.fillStyle='#efe2cc';draw(b.x,b.y)}
 /* minimap at (mx,my), ms wide; d scales the markers (the big tap-to-open map uses d>1) */
@@ -2436,8 +2441,8 @@ function hud(){const r=run,p=r.players[0],L=layout(),lv=save.lv[p.cls];
  const pr=k=>input.press[k]>0;
  circle(L.atk.x,L.atk.y,L.atk.r,input.atk!==null?'rgba(220,80,50,.6)':'rgba(200,60,40,.35)','rgba(255,200,160,.6)',2);
  X.font='800 13px Cinzel,serif';X.textAlign='center';X.fillStyle='#fff';X.fillText('ATTACK',L.atk.x,L.atk.y+5);
- p.skills.forEach((k,i)=>{if(!k)return;const S=SKILLS[k],b=L['s'+i],mx=S.cd*(1-p.cdr),cd=Math.max(0,p.scd[k]||0),off=!TR.usable(p,k);/* off, KRA: the weapon or shield it needs is not in hand */
-  artBtn(b,k,{off,press:pr('s'+i),dim:cd>0||p.mana<S.cost,cd:off?0:Math.min(1,cd/mx),txt:!off&&cd>0?Math.ceil(cd):''})});
+ p.skills.forEach((k,i)=>{if(!k)return;const S=SKILLS[k],b=L['s'+i],ch=skCharge(p,k),cd=ch.have?0:ch.next,off=!TR.usable(p,k);/* off, KRA: the weapon or shield it needs is not in hand */
+  artBtn(b,k,{off,press:pr('s'+i),dim:cd>0||p.mana<S.cost,cd:off?0:Math.min(1,cd/ch.one),txt:!off&&cd>0?Math.ceil(cd):'',ch:S.ch?ch:null})});
  for(let i=0;i<3;i++){if(p.skills[i])continue;const b=L['s'+i];/* empty slot: swallows taps until a tree skill is put on it */
   circle(b.x,b.y,b.r,'rgba(20,16,14,.5)');X.setLineDash([5,5]);circle(b.x,b.y,b.r-1,null,'rgba(255,230,190,.35)',1.5);X.setLineDash([]);
   X.font='600 10px Inter,sans-serif';X.textAlign='center';X.fillStyle='rgba(239,226,204,.45)';X.fillText('EMPTY',b.x,b.y+4)}
