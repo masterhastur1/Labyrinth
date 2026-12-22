@@ -477,7 +477,7 @@ const ETYPES={
  warlock:{hp:30,spd:2,dmg:10,r:.3,col:'#3a1a4a',gold:6,xp:10,beh:'caster',ranged:true}};
 const FLYERS=new Set(['bat','eye','wisp']);
 const BOSSES={
- colossus:{name:'Bone Colossus',col:'#cfc6a8',hp:900,spd:1.7,dmg:24,r:.75,moves:['slam','summon','charge'],add:'grunt'},
+ colossus:{name:'Bone Colossus',col:'#cfc6a8',hp:900,spd:1.7,dmg:24,r:1.125,big:3,moves:['slam','summon','charge'],add:'grunt'},
  lich:{name:'The Pale Lich',col:'#7ad0c0',hp:700,spd:1.5,dmg:18,r:.6,moves:['nova','summon','slam'],add:'skel',ranged:true},
  brood:{name:'Brood Mother',col:'#9a4ab0',hp:800,spd:2.1,dmg:20,r:.7,moves:['summon','charge','nova'],add:'bat'}};
 const CURSES={
@@ -1047,7 +1047,7 @@ function makeEnemy(type,x,y,src,aff,o){o=o||{};const T=ETYPES[type],d=run.depth,
 function makeSpawner(x,y){const d=run.depth,hm=monHP(d);
  return{spawner:true,x,y,r:.45,hp:55*hm,maxhp:55*hm,t:1+Math.random()*2,count:0,cap:Math.min(8,3+Math.floor(d/3)),interval:Math.max(1.6,4.2-.2*d),flash:0,slow:0,gold:10+d*3,xp:12*(1+.15*(d-1))}}
 function makeBoss(bt,x,y){const d=run.depth,B=BOSSES[bt],hm=monHP(d);
- return{boss:true,bt,name:B.name,x,y,r:B.r,hp:B.hp*hm,maxhp:B.hp*hm,spd:B.spd,dmg:B.dmg*monDMG(d),col:B.col,cd:1,mcd:2,active:false,count:0,flash:0,slow:0,charge:null,xp:150*(1+.15*(d-1)),gold:60+d*10}}
+ return{boss:true,big:B.big||2,bt,name:B.name,x,y,r:B.r,hp:B.hp*hm,maxhp:B.hp*hm,spd:B.spd,dmg:B.dmg*monDMG(d),col:B.col,cd:1,mcd:2,active:false,count:0,flash:0,slow:0,charge:null,xp:150*(1+.15*(d-1)),gold:60+d*10}}
 
 function applyStats(p){const st=heroStats(p.cls),hr=p.maxhp?p.hp/p.maxhp:1,mr=p.maxmana?p.mana/p.maxmana:1;
  p.sprK=composeHero(p.cls,save.gear[p.cls]);Object.assign(p,{immPoison:st.immPoison,immBurn:st.immBurn,immCold:st.immCold,immStun:st.immStun,immBleed:st.immBleed,immPin:st.immPin,maxhp:st.maxhp,maxmana:st.mana,mreg:st.mreg,dmg:st.dmg,spd:st.spd,atkSpd:st.atkSpd,crit:st.crit,critMult:st.critMult,armor:st.armor,lifeSteal:st.lifeSteal,cdr:st.cdr,ultCharge:st.ultCharge,gf:st.gf,mf:st.mf,block:st.block,parry:st.parry||0});
@@ -1334,8 +1334,8 @@ function bossThink(e,tp,td,dt){const r=run,B=BOSSES[e.bt];
  e.mcd-=dt;
  if(e.mcd<=0){e.mcd=enr?1.8:2.7;const mv=rand(B.moves);
   if(mv==='slam'){const n=enr?3:1;for(let i=0;i<n;i++){const a=Math.random()*TAU,d=i?1.5+Math.random():0;r.tele.push({x:tp.x+Math.cos(a)*d,y:tp.y+Math.sin(a)*d,rad:1.8,t:.9,max:.9,dmg:e.dmg*1.3,by:foeName(e)})}}
-  else if(mv==='summon'){if(e.count<8)for(let i=0;i<3;i++){const a=i/3*TAU+Math.random(),x=e.x+Math.cos(a)*1.5,y=e.y+Math.sin(a)*1.5;if(!blocked(x,y,.35)){r.enemies.push(makeEnemy(B.add,x,y,e,null));e.count++;fx({kind:'ring',x,y,col:'#b04040',t:.3,max:.3,rad:.5})}}}
-  else if(mv==='charge'){const d=td||1;e.charge={vx:(tp.x-e.x)/d*9,vy:(tp.y-e.y)/d*9,t:.55,hit:false};fx({kind:'ring',x:e.x,y:e.y,col:'#ff6b5b',t:.3,max:.3,rad:1.2})}
+  else if(mv==='summon'){if(e.count<8)for(let i=0;i<3;i++){const a=i/3*TAU+Math.random(),q=Math.max(1.5,e.r+.75),x=e.x+Math.cos(a)*q,y=e.y+Math.sin(a)*q;if(!blocked(x,y,.35)){r.enemies.push(makeEnemy(B.add,x,y,e,null));e.count++;fx({kind:'ring',x,y,col:'#b04040',t:.3,max:.3,rad:.5})}}}
+  else if(mv==='charge'){const d=td||1;e.charge={vx:(tp.x-e.x)/d*9,vy:(tp.y-e.y)/d*9,t:.55,hit:false};fx({kind:'ring',x:e.x,y:e.y,col:'#ff6b5b',t:.3,max:.3,rad:.6*e.big})}
   else if(mv==='nova'){const n=enr?16:12,o=Math.random();for(let i=0;i<n;i++){const a=i/n*TAU+o;r.proj.push({owner:'e',kind:'bolt',src:e,x:e.x,y:e.y,vx:Math.cos(a)*5,vy:Math.sin(a)*5,r:.18,dmg:e.dmg*.6,life:2.5})}}}
  const see=los(e.x,e.y,tp.x,tp.y);let vx,vy;
  if(see){vx=tp.x-e.x;vy=tp.y-e.y;if(B.ranged&&td<3.5){vx=-vx;vy=-vy}}else[vx,vy]=flowDir(e);
@@ -1445,7 +1445,7 @@ function step(dt,cmds){const r=run;if(r.ended)return;r.time+=dt;r.shake=Math.max
   if(e.src)e.src.count--;r.kills++;gainXP(e.xp);
   gore(e,e.unstable?1.8:1);
   if(e.split&&!e.minion)for(let q=0;q<2;q++){const a=Math.random()*TAU,nx=e.x+Math.cos(a)*.5,ny=e.y+Math.sin(a)*.5;if(!blocked(nx,ny,.22)){const q=makeEnemy(e.split,nx,ny,null,null);if(e.xpk!=null)q.xp*=e.xpk;es.push(q)}}
-  if(e.unstable)r.bombs.push({x:e.x,y:e.y,t:3,max:3,rad:2.5,dmg:e.dmg*3,by:'the exploding corpse of '+foeName(e),key:sprKey(e),r:e.r,flip:r.players[0].x<e.x});else fx({kind:'corpse',key:sprKey(e),x:e.x,y:e.y,r:e.spawner?e.r*1.15:e.r*.95,big:e.boss?2:e.subboss?e.big:0,flip:r.players[0].x<e.x,t:.5,max:.5});
+  if(e.unstable)r.bombs.push({x:e.x,y:e.y,t:3,max:3,rad:2.5,dmg:e.dmg*3,by:'the exploding corpse of '+foeName(e),key:sprKey(e),r:e.r,flip:r.players[0].x<e.x});else fx({kind:'corpse',key:sprKey(e),x:e.x,y:e.y,r:e.spawner?e.r*1.15:e.r*.95,big:e.boss||e.subboss?e.big:0,flip:r.players[0].x<e.x,t:.5,max:.5});
   for(const p of r.players)if(p.alive)p.ult=Math.min(100,p.ult+(e.boss?25:e.subboss?12:e.elite?4:e.spawner?2:.6)*(1+p.ultCharge));
   if(e.boss){r.pickups.push({kind:'gold',x:e.x,y:e.y,v:Math.round(e.gold*gm)});bossDefeated(e)}
   else if(e.subboss)FLN.died(e);
@@ -2271,7 +2271,7 @@ function render(){
  // ----- creatures, sorted by depth -----
  const list=r.enemies.filter(e=>vis(e.x,e.y)).concat(r.players,r.allies).sort((a,b)=>a.y-b.y);
  X.textAlign='center';
- for(const e of list){const isP=!!e.cls,key=sprKey(e);let SP=SPR[key],sc=px1*(e.boss?2:e.big||1),[sx,sy]=S(e.x,e.y);
+ for(const e of list){const isP=!!e.cls,key=sprKey(e);let SP=SPR[key],sc=px1*(e.big||1),[sx,sy]=S(e.x,e.y);
   const mv=e._lx!==undefined&&hyp(e.x-e._lx,e.y-e._ly)>.0015;e._lx=e.x;e._ly=e.y;
   const fly=FLYERS.has(key);let foot=sy+(fly?TS*.15:e.r*TS*(e.spawner?1.15:.95));
   // shadow
@@ -2295,7 +2295,7 @@ function render(){
   if(e.beam){const L=e.beam.len,[bx,by]=S(e.x+e.beam.dx*L,e.y+e.beam.dy*L),a=1-e.beam.t/.8;X.strokeStyle=`rgba(255,60,60,${.25+.5*a})`;X.lineWidth=1+a*3;X.beginPath();X.moveTo(sx,sy-TS*.4);X.lineTo(bx,by-TS*.4);X.stroke()}
   if(e.chg&&e.chg.wind>0){const[bx,by]=S(e.x+e.chg.dx*6,e.y+e.chg.dy*6);X.strokeStyle='rgba(255,120,30,.5)';X.lineWidth=TS*.6;X.beginPath();X.moveTo(sx,sy);X.lineTo(bx,by);X.stroke()}
   if(!isP&&e.swing>0)circle(sx,sy,TS*(.9-e.swing),'rgba(255,40,30,.15)','rgba(255,60,40,.7)',2);// knight wind-up only (v69: no red ring on the hero)
-  if(e.boss&&e.charge)circle(sx,sy,TS*1.1,'rgba(255,60,40,.25)');
+  if(e.boss&&e.charge)circle(sx,sy,TS*.55*e.big,'rgba(255,60,40,.25)');
   if(e.elite||e.minion){const g=e.cond||e.minion?tintOf(SP,'#ff2a2a',fr):SP.gold[fr];for(const[ax,ay]of[[-1,0],[1,0],[0,-1],[0,1]])blit(g,fx0+ax*px1,fy0+ay*px1,sc,flip)}
   X.globalAlpha=e.ghost?.55:e.kind==='twin'?.8:isP&&TR.hid(e)?.4:1;blit((e.flash>0?SP.white:SP.frames)[fr],fx0,fy0,sc,flip);X.globalAlpha=1;
   if(isP&&e.swingDir!=null&&e.swing>-.09)swipeFx(e,fx0,fy0-8*sc);
