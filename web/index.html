@@ -595,12 +595,17 @@ const SK_NEED={sword:['a sword',['sword','greatsword']],axe:['an axe',['axe','db
 // either hand is enough (KRA): a sword and an axe run both trees
 const treeOn=(t,g)=>!t.need||['main','off'].some(h=>g&&g[h]&&SK_NEED[t.need][1].includes(g[h].b));
 // points per skill that count right now: skills whose weapon or shield is not in hand are left out
-function liveRanks(cls,g){const o={},sk=save.sk[cls]||{};for(const t of SKTREES[cls])if(treeOn(t,g))for(const s of t.s)if(sk[s.id]>0){o[s.id]=Math.min(s.max,sk[s.id]);o[t.k]=1}return o}
+/* Points and buttons in use: the hero's own, or a test copy while the Testing switch is on (KRA). The copy lives in save.tsk[cls],
+   starts as the real build, and never touches save.sk or save.eq. */
+const TEST_SP=500,buildOf=cls=>{if(!save.test.skills)return{sk:save.sk[cls]=save.sk[cls]||{},eq:save.eq[cls]=save.eq[cls]||{}};
+ return save.tsk[cls]=save.tsk[cls]||{sk:Object.assign({},save.sk[cls]),eq:Object.assign({},save.eq[cls])}};
+const skOf=cls=>buildOf(cls).sk,eqOf=cls=>buildOf(cls).eq;
+function liveRanks(cls,g){const o={},sk=skOf(cls);for(const t of SKTREES[cls])if(treeOn(t,g))for(const s of t.s)if(sk[s.id]>0){o[s.id]=Math.min(s.max,sk[s.id]);o[t.k]=1}return o}
 const nodeVal=(id,rank,k)=>{const v=rank&&NODE[id].v[k||'a'];return v?v[0]+v[1]*(rank-1):0};
 const rk=(p,id)=>p.k&&p.k[id]||0,tv=(p,id,k)=>nodeVal(id,rk(p,id),k),tp=(p,id,k)=>tv(p,id,k)/100;
 /* What is on a hero's buttons: [bottom left, second, third, ultimate]. The class's own movement ability, skill and ultimate sit there
    until a tree skill is put in their place, and come back when it is taken off (KRA). The third starts empty. */
-function kitOf(cls){const C=CLASSES[cls],e=save.eq[cls]||{},sk=save.sk[cls]||{},ok=id=>id&&NODE[id]&&NODE[id].cls===cls&&sk[id]>0?id:null;return[ok(e[0])||C.skills[0],ok(e[1])||C.skills[1],ok(e[2]),ok(e.u)||C.ult]}
+function kitOf(cls){const C=CLASSES[cls],{sk,eq:e}=buildOf(cls),ok=id=>id&&NODE[id]&&NODE[id].cls===cls&&sk[id]>0?id:null;return[ok(e[0])||C.skills[0],ok(e[1])||C.skills[1],ok(e[2]),ok(e.u)||C.ult]}
 // always-on skills that change the hero's stats (called from heroStats)
 function treeStats(o,k,g){const r=liveRanks(k,g),v=id=>nodeVal(id,r[id])/100;
  o.crit=Math.min(.6,o.crit+v('ws3')+v('rb1'));o.critMult+=v('ws12')+v('rb9');o.atkSpd+=v('ws1');o.block=Math.min(.5,o.block+v('wp4'));o.parry=Math.min(.5-o.block,v('ws2'));
@@ -807,9 +812,9 @@ const SKEY='descent_save_v1';
 let save={v:0,upV:2,gold:0,best:0,cls:'warrior',up:{vit:0,mig:0,spd:0,mag:0},bag:{hpot:1,mpot:0,scroll:0,reveal:0},lv:{},nid:1,stash:[],gear:{},shop:[]};
 let hadSave=false;
 try{const s=JSON.parse(localStorage.getItem(SKEY));if(s){hadSave=true;save=Object.assign(save,s);save.up=Object.assign({vit:0,mig:0,spd:0,mag:0,cdr:0,gf:0,mf:0},s.up||{});if((s.upV||0)<2){for(const k in save.up)save.up[k]=0}save.upV=2;save.bag=Object.assign({hpot:0,mpot:0,scroll:0},s.bag||{});if(s.scrolls)save.bag.scroll=Math.min(3,save.bag.scroll+s.scrolls);delete save.scrolls}}catch(e){}
-save.stashCap=Math.max(STASH_BASE,save.stashCap||0);save.opt=Object.assign({autoPick:true,gore:true,landscape:false},save.opt||{});save.test=Object.assign({pathfinder:false,glyphs:false},save.test||{});save.camp=Object.assign({glyphs:[0,0,0,0,0,0,0],portal:false,met:false},save.camp||{});save.graves=save.graves||[];save.graveN=save.graveN||0;/* TESTING toggles: remove before release */save.way=save.way||{};
+save.stashCap=Math.max(STASH_BASE,save.stashCap||0);save.opt=Object.assign({autoPick:true,gore:true,landscape:false},save.opt||{});save.test=Object.assign({pathfinder:false,glyphs:false,skills:false},save.test||{});save.camp=Object.assign({glyphs:[0,0,0,0,0,0,0],portal:false,met:false},save.camp||{});save.graves=save.graves||[];save.graveN=save.graveN||0;/* TESTING toggles: remove before release */save.way=save.way||{};
 for(const k in CLASSES){save.lv[k]=Object.assign({l:1,x:0},save.lv[k]||{});save.gear[k]=save.gear[k]||{}}
-save.sk=save.sk||{};save.eq=save.eq||{};save.skRef=save.skRef||{};save.boons=save.boons||{};save.attr=save.attr||{};save.attrRef=save.attrRef||{};save.clr=save.clr||{};for(const k in CLASSES)save.attr[k]=save.attr[k]||{};save.bag.reveal=save.bag.reveal||0;for(const k in CLASSES)save.boons[k]=save.boons[k]||[];for(const k in CLASSES)save.sk[k]=save.sk[k]||{};
+save.sk=save.sk||{};save.eq=save.eq||{};save.tsk=save.tsk||{};save.skRef=save.skRef||{};save.boons=save.boons||{};save.attr=save.attr||{};save.attrRef=save.attrRef||{};save.clr=save.clr||{};for(const k in CLASSES)save.attr[k]=save.attr[k]||{};save.bag.reveal=save.bag.reveal||0;for(const k in CLASSES)save.boons[k]=save.boons[k]||[];for(const k in CLASSES)save.sk[k]=save.sk[k]||{};
 if(save.v<3){save.v=3;save.stash=save.stash||[];
  const names={sword:'Rusty Sword',bow:'Short Bow',wand:'Gnarled Wand'};
  for(const k in CLASSES){const b=CLASSES[k].starter;if(!save.gear[k].main)save.gear[k].main=genItem(1,{base:b,rar:0,name:names[b]})}
@@ -817,7 +822,7 @@ if(save.v<3){save.v=3;save.stash=save.stash||[];
 /* v84 characters: save.chars=[{id,cls,d:{lv,gear,way,sk,skRef,boons}}]. The active one (save.char) is played through the
    per-class fields (save.lv[cls], save.gear[cls], ...); persist() copies those back into its record. */
 const CHAR_SLOTS=6,slotsFull=()=>save.chars.length>=CHAR_SLOTS;// six character slots (KRA); a save with more keeps them all
-const CHF=['lv','gear','way','sk','eq','skRef','boons','attr','attrRef','clr'],STARTER={sword:'Rusty Sword',bow:'Short Bow',wand:'Gnarled Wand'};
+const CHF=['lv','gear','way','sk','eq','tsk','skRef','boons','attr','attrRef','clr'],STARTER={sword:'Rusty Sword',bow:'Short Bow',wand:'Gnarled Wand'};
 const activeChar=()=>save.chars.find(c=>c.id===save.char)||null;
 /* Hardcore (KRA): a hero with hc:1 owns everything in POOL (c.pool). While one is active, save.gold, save.stash... are theirs
    and the shared set used by all standard heroes waits in save.shared. Death removes the hero and their pool for good. */
@@ -831,7 +836,7 @@ const heroName=c=>c&&(c.n||CLASSES[c.cls].name)||'Hero';// plain text: wrap in e
 const NAME_MAX=16,cleanName=t=>String(t||'').replace(/\s+/g,' ').trim().slice(0,NAME_MAX).trim();
 function syncChar(){const c=activeChar();if(c){c.cls=save.cls;c.d={};for(const f of CHF)c.d[f]=save[f][save.cls];if(c.hc)c.pool=takePool()}}
 function loadChar(c){usePool(c);c.at=Date.now();save.char=c.id;save.cls=c.cls;const D=blankHero();for(const f of CHF)save[f][c.cls]=c.d[f]==null?D[f]:c.d[f];stowQuiver()}
-const blankHero=()=>({lv:{l:1,x:0},gear:{},way:0,sk:{},eq:{},skRef:0,boons:[],attr:{},attrRef:0,clr:0});
+const blankHero=()=>({lv:{l:1,x:0},gear:{},way:0,sk:{},eq:{},tsk:null,skRef:0,boons:[],attr:{},attrRef:0,clr:0});
 // a hero saved with a quiver but no bow (possible before v101) gets the quiver back in the stash, even if the stash is full
 function stowQuiver(){const g=save.gear[save.cls];if(g&&g.off&&g.off.b==='quiver'&&!bowHeld(g)){save.stash.push(g.off);delete g.off}}
 function readRun(){try{const c=JSON.parse(localStorage.getItem(RKEY));return c&&CLASSES[c.cls]&&c.depth>0?c:null}catch(e){return null}}
@@ -2746,8 +2751,8 @@ function statsHTML(cls){const st=heroStats(cls),L=save.lv[cls];
  ${boonsHTML(cls)}
  <h3>Skills</h3>${kitHTML(cls)}</div>`}
 const SK_REFUND=[0,100000,500000,1000000],skPrice=n=>SK_REFUND[Math.min(n,SK_REFUND.length-1)];
-const skSpent=cls=>Object.values(save.sk[cls]||{}).reduce((a,b)=>a+b,0),skPoints=cls=>Math.max(0,save.lv[cls].l-1-skSpent(cls));
-const skRefundCost=cls=>skPrice(save.skRef[cls]||0);
+const skSpent=cls=>Object.values(skOf(cls)).reduce((a,b)=>a+b,0),skPoints=cls=>Math.max(0,save.lv[cls].l-1+(save.test.skills?TEST_SP:0)-skSpent(cls));
+const skRefundCost=cls=>save.test.skills?0:skPrice(save.skRef[cls]||0);
 /* The skill screen (Diablo II style): a tab per tree, tap a skill to read it. + and - only stage points (skPend); Confirm spends them.
    A learned cast or ultimate is put on a button from the same panel. Refund prices (KRA) are in SK_REFUND. */
 let skPath=0,skConfirm=false,skPend={},skFor=null,skSel={};
@@ -2755,27 +2760,27 @@ const skStaged=()=>Object.values(skPend).reduce((a,b)=>a+b,0),skReset=()=>{skPen
 const skNum=x=>String(+x.toFixed(2)),skText=(s,r)=>s.d.replace(/\{(.)\}/g,(_,k)=>`<b>${skNum(nodeVal(s.id,r,k))}${s.v[k][2]}</b>`);
 const skPer=s=>s.v?'Each extra point: '+Object.values(s.v).map(v=>`+${skNum(v[1])}${v[2]}${v[2].trim()===v[3]?'':' '+v[3]}`).join(', ')+'.':'';
 const skSvg=id=>`<svg viewBox="0 0 24 24" aria-hidden="true">${SK_IC[id]}</svg>`;
-const skRanks=cls=>{const o=Object.assign({},save.sk[cls]);for(const k in skPend)o[k]=(o[k]||0)+skPend[k];return o};
+const skRanks=cls=>{const o=Object.assign({},skOf(cls));for(const k in skPend)o[k]=(o[k]||0)+skPend[k];return o};
 const skAbove=(s,P)=>s.tree.s.reduce((a,x)=>a+(x.r<s.r?P[x.id]||0:0),0);
 // why a skill can't take its first point yet; '' when it can
 function skLock(s,P,lv){if(s.tree.gate){const a=skAbove(s,P),g=s.tree.gate[s.r];if(a<g)return`Opens with ${g} points in the rows above. You have ${a}.`}else if(lv<SK_TIER_LV[s.r])return`Opens at level ${SK_TIER_LV[s.r]}.`;
  return!s.q.length||s.q.some(q=>P[q]>0)?'':`Needs a point in ${s.q.map(q=>NODE[q].n).join(' or ')}.`}
-const skCanDrop=(id,cls)=>{if(!(skPend[id]>0))return false;const P=skRanks(cls);P[id]--;return SKTREES[cls].every(t=>t.s.every(x=>!(P[x.id]>0)||!skLock(x,P,save.lv[cls].l)))};
-function skRefund(cls){const n=skSpent(cls),c=skRefundCost(cls);if(!n||save.gold<c)return;save.gold-=c;save.sk[cls]={};save.eq[cls]={};save.skRef[cls]=(save.skRef[cls]||0)+1;skReset();skApply();uiNote(`Refunded ${n} skill point${n===1?'':'s'}`)}
+const skCanDrop=(id,cls)=>{const P=skRanks(cls);if(!((save.test.skills?P:skPend)[id]>0))return false;P[id]--;return SKTREES[cls].every(t=>t.s.every(x=>!(P[x.id]>0)||!skLock(x,P,save.lv[cls].l)))};
+function skRefund(cls){const n=skSpent(cls),c=skRefundCost(cls);if(!n||save.gold<c)return;if(save.test.skills)save.tsk[cls]={sk:{},eq:{}};else{save.gold-=c;save.sk[cls]={};save.eq[cls]={};save.skRef[cls]=(save.skRef[cls]||0)+1}skReset();skApply();uiNote(`Refunded ${n} skill point${n===1?'':'s'}`)}
 // after any change to points or buttons: save, and update the hero if they are in the labyrinth
 function skApply(){persist();if(run&&!run.ended&&G.mode==='play'&&run.players[0])applyStats(run.players[0])}
 const SK_BTN=['Bottom left','Second','Third'];
 const actName=k=>k?(SKILLS[k]||ULTS[k]).name:'Empty';
 // what the hero's buttons do right now
-function kitHTML(cls){const K=kitOf(cls),txt=k=>NODE[k]?skText(NODE[k],save.sk[cls][k]).replace(/<.?b>/g,''):(SKILLS[k]||ULTS[k]).desc;
+function kitHTML(cls){const K=kitOf(cls),txt=k=>NODE[k]?skText(NODE[k],skOf(cls)[k]).replace(/<.?b>/g,''):(SKILLS[k]||ULTS[k]).desc;
  return`<div class="kit${K[2]?' four':''}">${K.slice(0,3).filter(Boolean).map(k=>`<div><b>${SKILLS[k].name}</b>${txt(k)} ${SKILLS[k].cost} mana.</div>`).join('')}<div class="u"><b>${ULTS[K[3]].name}</b>${txt(K[3])}</div></div>`}
 function skillsHTML(cls,view){if(skFor!==save.char){skFor=save.char;skReset()}if(view)skPend={};
  const lv=save.lv[cls].l,staged=skStaged(),pts=skPoints(cls)-staged,trees=SKTREES[cls],t=trees[skPath],P=skRanks(cls),sp=skSpent(cls),cost=skRefundCost(cls),g=save.gear[cls],on=treeOn(t,g),K=kitOf(cls),cols=t.paths?3:4;
- const s=NODE[skSel[t.k+cls]]||t.s[0],r=P[s.id]||0,real=save.sk[cls][s.id]||0,lock=skLock(s,P,lv),type={act:'Cast',pas:'Always on',ult:'Ultimate'}[s.t],css=t.col.map((c,i)=>`--${'cdg'[i]}:${c}`).join(';');
+ const s=NODE[skSel[t.k+cls]]||t.s[0],r=P[s.id]||0,real=skOf(cls)[s.id]||0,lock=skLock(s,P,lv),type={act:'Cast',pas:'Always on',ult:'Ultimate'}[s.t],css=t.col.map((c,i)=>`--${'cdg'[i]}:${c}`).join(';');
  const lines=t.s.flatMap(n=>n.q.map(q=>{const a=NODE[q];return`<line class="${P[q]&&P[n.id]?'on':''}" x1="${a.c+.5}" y1="${a.r+.36}" x2="${n.c+.5}" y2="${n.r+.36}"/>`})).join('');
  const slots=s.t==='act'?[0,1,2]:s.t==='ult'?[3]:[];
  const eq=!view&&slots.length?`<div class="skeq">${real?`<small>${s.t==='ult'?'Your ultimate button':'Put it on a button'}</small><div>${slots.map(i=>{const here=K[i]===s.id;return`<button data-skeq="${i}" class="${here?'on':''}"><small>${i===3?'Ultimate':SK_BTN[i]}</small>${here?'Take off':actName(K[i])}</button>`}).join('')}</div><small>${s.t==='ult'?'Tap to swap it in. Taking it off brings your own ultimate back.':'It replaces what is shown. Taking it off brings your own skill back.'}</small>`:`<small>${r?'Confirm the point, then you can put this on a button.':'Learn it to put it on a button.'}</small>`}</div>`:'';
- return`<div class="inv skillsview" style="${css}"><div class="skhead"><div><b class="sname">${CLASSES[cls].name} skill trees</b><div class="help" style="margin:2px 0 0">Level ${lv} · 1 point per level-up</div></div><div class="skpts"><b>${pts}</b><small>point${pts===1?'':'s'} to spend</small></div></div>
+ return`<div class="inv skillsview" style="${css}"><div class="skhead"><div><b class="sname">${CLASSES[cls].name} skill trees</b><div class="help" style="margin:2px 0 0">Level ${lv} · 1 point per level-up${save.test.skills?`<br><b style="color:#8fd36a">Testing: ${TEST_SP} extra points</b>`:''}</div></div><div class="skpts"><b>${pts}</b><small>point${pts===1?'':'s'} to spend</small></div></div>
  <div class="tabs inv-tabs skpaths" role="tablist">${trees.map((q,i)=>`<button role="tab" aria-selected="${i===skPath}" class="${i===skPath?'on':''}" data-skpath="${i}">${q.n}<small>${q.s.reduce((a,n)=>a+(P[n.id]||0),0)} pts</small></button>`).join('')}</div>
  ${on?'':`<p class="skoff">Switched off: needs ${SK_NEED[t.need][0]} in hand. You keep the points.</p>`}
  <div class="skmain"><div class="skboard ${on?'':'off'}">${t.paths?`<div class="skcols" style="--n:${cols}">${t.paths.map(p=>`<b>${p}</b>`).join('')}</div>`:''}<div class="sklv">${(t.gate||SK_TIER_LV).map(l=>`<span>${t.gate?l?l+' pts':'':'Lv '+l}</span>`).join('')}</div>
@@ -2786,7 +2791,7 @@ function skillsHTML(cls,view){if(skFor!==save.char){skFor=save.char;skReset()}if
   ${staged?`<div class="skok"><button data-skok="0">Undo</button><button data-skok="1" class="go">Confirm ${staged} point${staged===1?'':'s'}</button></div>`:''}</div></div>
  <p class="help"><b>${t.rt}.</b> ${t.rule} Elites resist slows, stuns, freezes, burns and the like by 25%, champions by 35% and bosses by 50%. Bosses cannot be stunned, frozen or pinned.</p>
  ${view?'':`<div class="skfoot"><button data-skrefund="1" ${!sp||save.gold<cost?'disabled':''}>${skConfirm?'Tap again to confirm':`Refund all points · ${cost?cost.toLocaleString()+' g':'free'}`}</button></div>
- <p class="help">${cost?`This hero's next skill refund costs ${cost.toLocaleString()} gold.`:'The first skill refund for this hero is free.'} ${(n=>n>cost?`The one after that costs ${n.toLocaleString()} gold.`:'Every one after that costs the same.')(skPrice((save.skRef[cls]||0)+1))}</p>`}</div>`}
+ <p class="help">${save.test.skills?`These are test points: taking them back is always free. Your real points and buttons return when you turn the switch off.`:`${cost?`This hero's next skill refund costs ${cost.toLocaleString()} gold.`:'The first skill refund for this hero is free.'} ${(n=>n>cost?`The one after that costs ${n.toLocaleString()} gold.`:'Every one after that costs the same.')(skPrice((save.skRef[cls]||0)+1))}`}</p>`}</div>`}
 let testCampArm=false;// TESTING ONLY: in-run button that exits to camp like an escape, without setting a waypoint. Remove before release.
 function renderInv(){const land=LAND();invEl.classList.toggle('land',land);invEl.innerHTML=`<button id="invClose" class="invx" aria-label="Close inventory"></button><div class="panel"><div class="invhead"><div class="tabs inv-tabs" role="tablist"><button role="tab" aria-selected="${invTab==='inv'}" class="${invTab==='inv'?'on':''}" data-itab="inv">Inventory</button><button role="tab" aria-selected="${invTab==='stats'}" class="${invTab==='stats'?'on':''}" data-itab="stats">Stats${atPoints(run.players[0].cls)?` <i class="ptdot" aria-label="attribute points to spend"></i>`:''}</button><button role="tab" aria-selected="${invTab==='skills'}" class="${invTab==='skills'?'on':''}" data-itab="skills">Skills${skPoints(run.players[0].cls)?` <i class="ptdot" aria-label="skill points to spend"></i>`:''}</button></div></div>
  <button id="testCamp" class="testcamp">${testCampArm?'Tap again to return to camp':'Testing: return to camp (keeps loot)'}</button>
@@ -2883,6 +2888,7 @@ const campCtx={where:'camp',get list(){return save.stash},get cap(){return save.
 function showTesting(){const o=save.test;sheetEl.innerHTML=`<div class="backdrop" data-close="1"></div><div class="sheet"><h2>Testing</h2><p class="help">Testing-only toggles. They will be removed before release.</p>
  <div class="optrow"><div><b>Pathfinder</b><small>${o.pathfinder?'On every new floor that hides a secret room, your hero glows purple for 5 seconds. A secret door glows while you are within 1 tile of it.':'Off. Secret rooms stay hidden as normal.'}</small></div><button class="tgl" data-topt="pathfinder" aria-pressed="${o.pathfinder}">${o.pathfinder?'On':'Off'}</button></div>
  <div class="optrow"><div><b>Add glyph pages</b><small>${o.glyphs?'On. Unknown Glyph 1 to 7 are in your camp stash. Turning this off removes them and resets the stones and the portal.':'Off. Turn on to put Unknown Glyph 1 to 7 in your camp stash.'}</small></div><button class="tgl" data-topt="glyphs" aria-pressed="${o.glyphs}">${o.glyphs?'On':'Off'}</button></div>
+ <div class="optrow"><div><b>Extra skill points</b><small>${o.skills?`On. Every hero has ${TEST_SP} extra skill points and can take points back for free. Turning this off brings back their real points and buttons.`:`Off. Turn on to give every hero ${TEST_SP} extra skill points for trying out the skill trees.`}</small></div><button class="tgl" data-topt="skills" aria-pressed="${o.skills}">${o.skills?'On':'Off'}</button></div>
  <div class="row"><button data-close="1">Close</button></div></div>`;sheetEl.classList.remove('hidden')}
 /* v68 settings sub-tabs: General, Display, Audio (Audio is an empty placeholder for now). */
 let setTab='gen';
@@ -2921,9 +2927,9 @@ function xferClick(e){const m=document.getElementById('xMsg');
 function skClick(t,cls){const d=t.dataset;if(d.skpath){skPath=+d.skpath;skConfirm=false;return true}
  const tr=SKTREES[cls][skPath],s=NODE[skSel[tr.k+cls]]||tr.s[0];
  if(d.skn){skSel[tr.k+cls]=d.skn;skConfirm=false;return true}
- if(d.skadd){const P=skRanks(cls);if(+d.skadd>0){if(skPoints(cls)-skStaged()>0&&(P[s.id]||0)<s.max&&!skLock(s,P,save.lv[cls].l))skPend[s.id]=(skPend[s.id]||0)+1}else if(skCanDrop(s.id,cls)&&!--skPend[s.id])delete skPend[s.id];return true}
- if(d.skok){if(d.skok==='1'){for(const k in skPend)save.sk[cls][k]=(save.sk[cls][k]||0)+skPend[k];skReset();skApply()}else skReset();return true}
- if(d.skeq){const i=d.skeq==='3'?'u':+d.skeq,e=save.eq[cls]=save.eq[cls]||{},was=e[i]===s.id;for(const k in e)if(e[k]===s.id)delete e[k];if(!was&&save.sk[cls][s.id]>0)e[i]=s.id;skApply();return true}
+ if(d.skadd){const P=skRanks(cls);/* test points apply at once, no Confirm */if(save.test.skills){const T=skOf(cls);if(+d.skadd>0){if(skPoints(cls)>0&&(P[s.id]||0)<s.max&&!skLock(s,P,save.lv[cls].l))T[s.id]=(T[s.id]||0)+1}else if(skCanDrop(s.id,cls)&&!--T[s.id]){delete T[s.id];const e=eqOf(cls);for(const k in e)if(e[k]===s.id)delete e[k]}skApply();return true}if(+d.skadd>0){if(skPoints(cls)-skStaged()>0&&(P[s.id]||0)<s.max&&!skLock(s,P,save.lv[cls].l))skPend[s.id]=(skPend[s.id]||0)+1}else if(skCanDrop(s.id,cls)&&!--skPend[s.id])delete skPend[s.id];return true}
+ if(d.skok){if(d.skok==='1'){{const T=skOf(cls);for(const k in skPend)T[k]=(T[k]||0)+skPend[k]}skReset();skApply()}else skReset();return true}
+ if(d.skeq){const i=d.skeq==='3'?'u':+d.skeq,e=eqOf(cls),was=e[i]===s.id;for(const k in e)if(e[k]===s.id)delete e[k];if(!was&&skOf(cls)[s.id]>0)e[i]=s.id;skApply();return true}
  if(d.skrefund){if(skConfirm)skRefund(cls);else skConfirm=true;return true}return false}
 /* New Game: pick a class; adds a level 1 character and walks into camp. Existing characters, stash and gold are untouched. */
 /* Delete a hero (KRA): the hero previewed on Character Select, after a confirm sheet. Worn gear goes with them; stash, gold and other heroes stay (a hardcore hero's own stash and gold go too). */
@@ -2973,7 +2979,7 @@ campEl.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)ret
  else if(t.dataset.shop!=null){const i=+t.dataset.shop,s=save.shop[i];if(save.gold>=s.price&&save.stash.length<save.stashCap){save.gold-=s.price;save.stash.push(s.it);save.shop.splice(i,1);persist();showCamp()}}
  else if(t.id==='gotest'){const v=Math.max(1,Math.min(300,Math.floor(+document.getElementById('tf').value||1)));testFloor=v;campEl.classList.add('hidden');closeSheet();G.mode='play';input.joy=null;input.atk=null;input.acts=[];campMsg='';newRun(v)}
  else if(t.id==='tocamp'){campMsg='';TOWN.enter('menu')}});
-sheetEl.addEventListener('click',e=>{const dc=e.target.closest('[data-delchar]');if(dc){deleteChar(+dc.dataset.delchar);return}if(TOWN.click(e))return;if(fountainClick(e))return;if(xferClick(e))return;const stb=e.target.closest('[data-stab]');if(stb){setTab=stb.dataset.stab;showSettings();return}const to=e.target.closest('[data-topt]');if(to){const k=to.dataset.topt;save.test[k]=!save.test[k];if(k==='glyphs'){TOWN.testGlyphs(save.test[k]);if(G.mode==='camp')showCamp()}persist();showTesting();return}const o=e.target.closest('[data-opt]');if(o){save.opt[o.dataset.opt]=!save.opt[o.dataset.opt];persist();if(o.dataset.opt==='landscape'){if(save.opt.landscape)tryLandscape();else leaveLandscape()}showSettings();return}if(e.target.closest('[data-close]'))closeSheet()});
+sheetEl.addEventListener('click',e=>{const dc=e.target.closest('[data-delchar]');if(dc){deleteChar(+dc.dataset.delchar);return}if(TOWN.click(e))return;if(fountainClick(e))return;if(xferClick(e))return;const stb=e.target.closest('[data-stab]');if(stb){setTab=stb.dataset.stab;showSettings();return}const to=e.target.closest('[data-topt]');if(to){const k=to.dataset.topt;save.test[k]=!save.test[k];if(k==='skills'){skReset();skApply();if(G.mode==='camp')showCamp()}if(k==='glyphs'){TOWN.testGlyphs(save.test[k]);if(G.mode==='camp')showCamp()}persist();showTesting();return}const o=e.target.closest('[data-opt]');if(o){save.opt[o.dataset.opt]=!save.opt[o.dataset.opt];persist();if(o.dataset.opt==='landscape'){if(save.opt.landscape)tryLandscape();else leaveLandscape()}showSettings();return}if(e.target.closest('[data-close]'))closeSheet()});
 const portalEl=document.getElementById('portalAsk');
 function askPortal(){G.paused=true;input.joy=null;input.atk=null;const r=run;document.getElementById('portalInfo').innerHTML=`You keep everything you carry: <b>${r.gold}</b> gold and <b>${r.pack.length}</b> items. Your waypoint will be floor ${Math.max(save.way[save.cls]||0,r.depth)}.`;portalEl.classList.remove('hidden')}
 document.getElementById('portalGo').addEventListener('click',()=>{portalEl.classList.add('hidden');G.paused=false;endRun('escape')});
