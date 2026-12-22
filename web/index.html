@@ -3098,14 +3098,16 @@ function render(){if(!lab)build();
  // braziers stand beside LABYRINTH in landscape and below it upright; the staircase always sits under the word, between them
  const side=(aw-LW)/2,beside=land&&side>=BRW+6,below=!beside&&ah>=textH+BRH+30,cx=aw/2,area=(menu?(land?H-189:H*.52)/s:ah),stH=below?BRH+12:Math.min(56,Math.floor(area-textH-(menu?11:5))),top=Math.max(land?6:1,Math.round((area-textH-(below?BRH+20:stH>=24?stH+4:0))/2));
  const yI=top+des.height+gap,yL=yI+into.height+gap,g=ease((t-T0.lab[0]-.3)/1.5);
- const by=beside?Math.round(yL+lab.height-BRH+4):yL+lab.height+20,bl=beside?Math.round(side/2-BRW/2):Math.round(cx-LW*.36-BRW/2),brs=[[bl,by,3],[aw-bl-BRW,by,8]];
+ const by=beside?Math.round(yL+lab.height-BRH+4):yL+lab.height+20,bl=beside?Math.round(side/2-BRW/2):Math.round(cx-LW*.36-BRW/2),brs=[[bl,by,3],[aw-bl-BRW,by,8]],
+  // upright, the braziers stand a little further out than the light they cast (KRA: move them, keep the glow and shadows on the stairs as they were)
+  out=below?Math.max(0,Math.min(12,bl-4)):0;
  const flick=k=>.85+.1*Math.sin(t*11+k)+.05*Math.sin(t*23+k*2);
  const put=(img,y,a)=>{if(a>0){x.globalAlpha=a;x.drawImage(img,Math.round(cx-img.width/2),y);x.globalAlpha=1}};
  put(des,top,fade('des'));put(into,yI,fade('into'));put(lab,yL,fade('lab'));if(stH>=24&&fade('stair')>0){const sc=stairs(stH),sy=yL+lab.height+(below?8:3);put(sc,sy,fade('stair'));stairShade(x,sc,Math.round(cx-STW/2),sy,fade('stair'),beside||below?g:0)}
  if(beside||below){const a=ease((t-T0.lab[0]+.4)/1);
   // firelight only catches what is already there (multiply-style warm tint), then a soft glow in the air
   if(g>0){x.globalCompositeOperation='overlay';for(const[a0,b0,k]of brs)glow(x,a0+BRW/2,b0+20,100,.75*g*flick(k));x.globalCompositeOperation='lighter';for(const[a0,b0,k]of brs)glow(x,a0+BRW/2,b0+20,46,.26*g*flick(k));x.globalCompositeOperation='source-over'}
-  if(a>0){x.save();const lay=mk(aw,ah),lx=lay.getContext('2d');for(const[a0,b0,k]of brs)brazier(lx,a0,b0,k,g);x.globalAlpha=a;x.drawImage(lay,0,0);x.restore()}}
+  if(a>0){x.save();const lay=mk(aw,ah),lx=lay.getContext('2d');brs.forEach(([a0,b0,k],i)=>brazier(lx,a0+(i?out:-out),b0,k,g));x.globalAlpha=a;x.drawImage(lay,0,0);x.restore()}}
  const o=menu?1-ease(menuT/.6):Math.max(ease((t-FULL-TITLE_HOLD)/OUT),skip&&ease((t-skip)/.35));if(o>0){x.globalAlpha=o;x.fillStyle='#000';x.fillRect(0,0,aw,ah);x.globalAlpha=1}
  X.imageSmoothingEnabled=false;X.drawImage(buf,Math.round((W-aw*s)/2*2)/2,Math.round((H-ah*s)/2*2)/2,aw*s,ah*s)}
 function step(dt){t+=dt;if(G.mode==='menu'){menuT+=dt;return}if((t>=END||skip&&t-skip>=.35)&&done){const f=done;done=null;f()}}
