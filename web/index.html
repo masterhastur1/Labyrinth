@@ -165,6 +165,18 @@ img.pix{-webkit-user-drag:none;user-select:none;pointer-events:none;image-render
 .testcamp{width:100%;margin:0 0 8px;padding:6px;font-size:12px;border:1px dashed #6a5a44;background:none;color:var(--quiet)}
 .invhead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
 #inv{padding-top:62px}#inv.land{padding-top:24px;padding-right:64px}.invx{position:fixed;top:10px;right:10px;z-index:5;width:44px;height:44px;padding:0;min-height:0;display:flex;align-items:center;justify-content:center;background:#1c140e;border:2px solid #6a5a44;border-radius:4px;color:var(--ink)}.invx::before,.invx::after{content:"";position:absolute;width:22px;height:3px;background:currentColor;border-radius:1px}.invx::before{transform:rotate(45deg)}.invx::after{transform:rotate(-45deg)}.invx:active{border-color:var(--gold);color:var(--gold)}
+.csel{position:absolute;inset:0;display:flex;flex-direction:column;gap:8px;padding:10px 12px;overflow:hidden}
+.cstop{display:flex;align-items:center;gap:8px;flex:none}.cstop>button{font-size:13px;font-weight:600;padding:8px 14px;color:var(--quiet)}.cstop .tabs{flex:1;max-width:420px;margin:0 0 0 auto!important;padding:0}.cstop .tabs button{flex:1 1 0}
+.csmain{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
+.cspv{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;background:#140e0a;border:2px solid #5a4a30;border-radius:8px;padding:10px}
+.cshead{display:flex;gap:12px;align-items:center;flex:none}.cshead>div{flex:1}.cshead .help{margin:2px 0 6px}.cshead .sname{overflow-wrap:anywhere;line-height:1.15}.sname .skull{width:18px;height:18px}
+.inv-tabs.cstabs{flex:none}.csbody{flex:1;min-height:0;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain}.csbody h3{margin:12px 0 6px}.csbody h3 .help{font-family:Inter,sans-serif;color:var(--gold)}.cshc{margin:8px 0 0;color:#ff9a88}.csnone{margin:auto;text-align:center}
+.csact{display:flex;gap:8px;flex:none}.csact button{flex:1;font-weight:600;font-size:14px;padding:8px 6px}.csact .csdel{flex:0 0 auto;padding:8px 12px;color:#e08a78;border-color:#5a2a20}.csact .csgo{flex:1.4;font:800 15px Cinzel,serif;background:#8a2a1a;border-color:#d65a3a;color:#fff}
+.cslist{flex:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;max-height:40%;overflow-y:auto;touch-action:pan-y}
+.csslot{display:flex;align-items:center;gap:8px;text-align:left;padding:4px 8px;min-height:52px;border-radius:8px}.csslot img{width:44px;height:36px;object-fit:contain;flex:none}.csslot span{flex:1}.csslot b,.csslot small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.25}.csslot b{font-size:14px}.csslot small{font-size:12px;color:var(--quiet)}.csslot .skull{flex:none;margin:0;width:16px;height:16px}
+.csslot.hc{border:2px solid #e0342a}.csslot.on{background:#3a2814;box-shadow:inset 0 0 0 2px var(--gold)}.csslot:not(.hc).on{border-color:var(--gold)}.csslot.none{border-style:dashed;background:none;color:var(--quiet);text-align:center}
+.cscrypt{flex:1;min-height:0;overflow-y:auto;touch-action:pan-y;width:100%;max-width:640px;margin:0 auto}
+@media (orientation:landscape){.csmain{flex-direction:row}.cslist{width:min(36%,300px);max-height:none;grid-template-columns:minmax(0,1fr);grid-auto-rows:minmax(44px,1fr)}.csslot{min-height:44px;padding:2px 10px}.csel{padding:8px 12px;gap:6px}.cslist{gap:4px}.cspv{padding:6px 10px;gap:6px;display:grid;grid-template-columns:minmax(0,1fr) 40%;grid-template-rows:auto minmax(0,1fr) auto}.inv-tabs.cstabs{align-self:center}.csbody,.csact,.csnone{grid-column:1/-1}.csnone{grid-row:2}.cshead .heroprev{width:62px;height:50px}.cshead .help{margin:0 0 4px}}
 #menu{position:fixed;left:0;right:0;bottom:0;height:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:0 24px 24px}
 #menu button{width:100%;max-width:280px;min-height:52px;padding:4px 10px;font:800 17px/1.2 Cinzel,serif;letter-spacing:1px;color:#e4e1e8;background:linear-gradient(#34323a,#1d1b21);border:2px solid #5a585e;border-radius:3px;box-shadow:inset 0 1px 0 #77757f,0 3px 0 #0d0c0f}
 #menu button:active{background:#4a3018;border-color:var(--gold);color:var(--gold)}#menu small{display:block;font:600 11px/1.3 Inter,sans-serif;letter-spacing:0;color:#ffb060}
@@ -416,7 +428,7 @@ let hadSave=false;
 try{const s=JSON.parse(localStorage.getItem(SKEY));if(s){hadSave=true;save=Object.assign(save,s);save.up=Object.assign({vit:0,mig:0,spd:0,mag:0,cdr:0,gf:0,mf:0},s.up||{});if((s.upV||0)<2){for(const k in save.up)save.up[k]=0}save.upV=2;save.bag=Object.assign({hpot:0,mpot:0,scroll:0},s.bag||{});if(s.scrolls)save.bag.scroll=Math.min(3,save.bag.scroll+s.scrolls);delete save.scrolls}}catch(e){}
 save.stashCap=Math.max(STASH_BASE,save.stashCap||0);save.opt=Object.assign({autoPick:true,gore:true,landscape:false},save.opt||{});save.test=Object.assign({pathfinder:false,glyphs:false},save.test||{});save.camp=Object.assign({glyphs:[0,0,0,0,0,0,0],portal:false,met:false},save.camp||{});save.graves=save.graves||[];save.graveN=save.graveN||0;/* TESTING toggles: remove before release */save.way=save.way||{};
 for(const k in CLASSES){save.lv[k]=Object.assign({l:1,x:0},save.lv[k]||{});save.gear[k]=save.gear[k]||{}}
-save.sk=save.sk||{};save.skRef=save.skRef||{};save.boons=save.boons||{};save.attr=save.attr||{};save.attrRef=save.attrRef||{};for(const k in CLASSES)save.attr[k]=save.attr[k]||{};save.bag.reveal=save.bag.reveal||0;for(const k in CLASSES)save.boons[k]=save.boons[k]||[];for(const k in CLASSES)save.sk[k]=save.sk[k]||{};
+save.sk=save.sk||{};save.skRef=save.skRef||{};save.boons=save.boons||{};save.attr=save.attr||{};save.attrRef=save.attrRef||{};save.clr=save.clr||{};for(const k in CLASSES)save.attr[k]=save.attr[k]||{};save.bag.reveal=save.bag.reveal||0;for(const k in CLASSES)save.boons[k]=save.boons[k]||[];for(const k in CLASSES)save.sk[k]=save.sk[k]||{};
 if(save.v<3){save.v=3;save.stash=save.stash||[];
  const names={sword:'Rusty Sword',bow:'Short Bow',wand:'Gnarled Wand'};
  for(const k in CLASSES){const b=CLASSES[k].starter;if(!save.gear[k].main)save.gear[k].main=genItem(1,{base:b,rar:0,name:names[b]})}
@@ -424,7 +436,7 @@ if(save.v<3){save.v=3;save.stash=save.stash||[];
 /* v84 characters: save.chars=[{id,cls,d:{lv,gear,way,sk,skRef,boons}}]. The active one (save.char) is played through the
    per-class fields (save.lv[cls], save.gear[cls], ...); persist() copies those back into its record. */
 const CHAR_SLOTS=6,slotsFull=()=>save.chars.length>=CHAR_SLOTS;// six character slots (KRA); a save with more keeps them all
-const CHF=['lv','gear','way','sk','skRef','boons','attr','attrRef'],STARTER={sword:'Rusty Sword',bow:'Short Bow',wand:'Gnarled Wand'};
+const CHF=['lv','gear','way','sk','skRef','boons','attr','attrRef','clr'],STARTER={sword:'Rusty Sword',bow:'Short Bow',wand:'Gnarled Wand'};
 const activeChar=()=>save.chars.find(c=>c.id===save.char)||null;
 /* Hardcore (KRA): a hero with hc:1 owns everything in POOL (c.pool). While one is active, save.gold, save.stash... are theirs
    and the shared set used by all standard heroes waits in save.shared. Death removes the hero and their pool for good. */
@@ -437,7 +449,8 @@ const SKULL='<svg class="skull" viewBox="0 0 9 9" role="img" aria-label="Hardcor
 const heroName=c=>c&&(c.n||CLASSES[c.cls].name)||'Hero';// plain text: wrap in esc() for HTML. Heroes made before names existed go by their class
 const NAME_MAX=16,cleanName=t=>String(t||'').replace(/\s+/g,' ').trim().slice(0,NAME_MAX).trim();
 function syncChar(){const c=activeChar();if(c){c.cls=save.cls;c.d={};for(const f of CHF)c.d[f]=save[f][save.cls];if(c.hc)c.pool=takePool()}}
-function loadChar(c){usePool(c);c.at=Date.now();save.char=c.id;save.cls=c.cls;const D={lv:{l:1,x:0},gear:{},way:0,sk:{},skRef:0,boons:[],attr:{},attrRef:0};for(const f of CHF)save[f][c.cls]=c.d[f]==null?D[f]:c.d[f];stowQuiver()}
+function loadChar(c){usePool(c);c.at=Date.now();save.char=c.id;save.cls=c.cls;const D=blankHero();for(const f of CHF)save[f][c.cls]=c.d[f]==null?D[f]:c.d[f];stowQuiver()}
+const blankHero=()=>({lv:{l:1,x:0},gear:{},way:0,sk:{},skRef:0,boons:[],attr:{},attrRef:0,clr:0});
 // a hero saved with a quiver but no bow (possible before v101) gets the quiver back in the stash, even if the stash is full
 function stowQuiver(){const g=save.gear[save.cls];if(g&&g.off&&g.off.b==='quiver'&&!bowHeld(g)){save.stash.push(g.off);delete g.off}}
 function readRun(){try{const c=JSON.parse(localStorage.getItem(RKEY));return c&&CLASSES[c.cls]&&c.depth>0?c:null}catch(e){return null}}
@@ -453,6 +466,8 @@ const RKEY='descent_run_v1';
 if(!save.chars){save.chars=[];save.charN=1;save.char=0;// first launch with characters: an existing save keeps its three heroes, a new player starts with none
  if(hadSave){const rn=readRun();if(rn)save.cls=rn.cls;for(const k in CLASSES){const d={};for(const f of CHF)d[f]=save[f][k];const c={id:save.charN++,cls:k,d};save.chars.push(c);if(k===save.cls)save.char=c.id}stowQuiver()}}
 else if(activeChar())loadChar(activeChar());
+// clr = deepest floor a hero has cleared (left by its stairs). Heroes from before it was tracked start from their waypoint and their graves
+for(const c of save.chars)if(c.d.clr==null){c.d.clr=Math.max(0,(c.d.way||0)-1,...save.graves.filter(g=>g.cls===c.cls&&!g.hc&&(g.n||'')===(c.n||'')).map(g=>g.floor-1));if(c.id===save.char)save.clr[c.cls]=c.d.clr}
 function persist(){if(window.__xfer)return;syncChar();try{localStorage.setItem(SKEY,JSON.stringify(save))}catch(e){}}
 persist();
 function restockShop(){const lv=save.lv[save.cls]?save.lv[save.cls].l:1,il=Math.max(1,lv);
@@ -811,7 +826,7 @@ function lairStep(p){const r=run,fl=r.fl,b=fl.bossDoor;if(!b||!b.open||b.done)re
  if(!b.slam){const tx=Math.floor(p.x),ty=Math.floor(p.y);if(!inLair(b,tx,ty)||(b.bottom?ty>b.y-3:ty<b.y+2))return;
   b.slam=true;b.wake=r.time+1.3;for(const x of lairXs(b))fl.t[b.y*fl.w+x]=2;r.flowT=0;r.shake=.8;p.channel=null;fx({kind:'ring',x:b.x+b.w/2,y:b.y+.5,col:'#ff3a2a',t:.7,max:.7,rad:2.5});toast('The door slams shut behind you','#ff6b5b');return}
  if(r.boss&&!r.boss.active&&r.time>=b.wake){r.boss.active=true;r.shake=.6;toast(`${BOSSES[r.boss.bt].name} emerges from the shadows`,'#ff6b5b')}}
-function nextFloor(){const r=run;r.depth++;const boss=r.depth===r.nextBoss?rand(Object.keys(BOSSES)):null;let cond=false;
+function nextFloor(){const r=run;if(r.fl)save.clr[save.cls]=Math.max(save.clr[save.cls]||0,r.depth);r.depth++;const boss=r.depth===r.nextBoss?rand(Object.keys(BOSSES)):null;let cond=false;
  if(!boss&&r.depth>=3){cond=Math.random()<(1+(r.condMiss||0))/3;r.condMiss=cond?0:Math.min(2,(r.condMiss||0)+1)}
  enterFloor(boss,cond)}
 function enterFloor(boss,cond){const r=run;
@@ -833,7 +848,7 @@ function endRun(kind){const r=run,p=r.players[0];if(r.ended)return;r.ended=true;
  if(kind==='escape'||kind==='test'){if(kind==='escape')save.way[p.cls]=Math.max(save.way[p.cls]||0,r.depth);const sold=bankRun(r.gold,r.pack,p.bag);
   s=`${kind==='test'?'Test exit from':'You escaped from'} floor ${r.depth} with <b>${r.gold}</b> gold and <b>${r.pack.length}</b> items.${sold?` The stash was full, so ${sold} were sold.`:''}`}
  else if(isHC()){const by=p.alive?'abandoned':p.by;s=hcEpitaph(heroName(activeChar()),p.cls,lv,r.depth,by)+`<br><small>${r.kills} kills · ${r.chests} chests · ${r.bosses} bosses</small>`;
-  entomb(p.cls,r.depth,by);buryHero(p.cls,r.depth);loseHero();clearCheckpoint();persist();G.paused=false;document.getElementById('pause').classList.add('hidden');campTab='hero';heroTab='live';campMsg='';sel=null;multi=null;G.mode='camp';showCamp();campEl.scrollTop=0;deadSheet(s);return}
+  entomb(p.cls,r.depth,by);buryHero(p.cls,r.depth);loseHero();clearCheckpoint();persist();G.paused=false;document.getElementById('pause').classList.add('hidden');campTab='hero';heroTab='live';campMsg='';sel=null;multi=null;openSelect();deadSheet(s);return}
  else{const worn=buryHero(p.cls,r.depth);cls='dead';
   s=`You died on floor ${r.depth}. Lost everything you carried: <b>${r.gold}</b> gold, <b>${r.pack.length}</b> looted items, <b>${worn}</b> equipped items and your supplies.`}
  s+=`<br><small>${r.kills} kills · ${r.chests} chests · ${r.bosses} bosses · ${CLASSES[p.cls].name} is level ${lv}</small>`;
@@ -2194,7 +2209,7 @@ const skSpent=cls=>Object.values(save.sk[cls]||{}).reduce((a,b)=>a+b,0),skPoints
 const skRefundCost=cls=>skPrice(save.skRef[cls]||0);
 let skPath=0,skConfirm=false;
 function skRefund(cls){const n=skSpent(cls),c=skRefundCost(cls);if(!n||save.gold<c)return;save.gold-=c;save.sk[cls]={};save.skRef[cls]=(save.skRef[cls]||0)+1;skConfirm=false;persist();uiNote(`Refunded ${n} skill point${n===1?'':'s'}`)}
-function skillsHTML(cls){const pts=skPoints(cls),tree=SKTREES[cls],path=tree[skPath],sp=skSpent(cls),cost=skRefundCost(cls),pathPts=t=>t.nodes.reduce((a,n)=>a+(save.sk[cls][n.id]||0),0);
+function skillsHTML(cls,view){const pts=skPoints(cls),tree=SKTREES[cls],path=tree[skPath],sp=skSpent(cls),cost=skRefundCost(cls),pathPts=t=>t.nodes.reduce((a,n)=>a+(save.sk[cls][n.id]||0),0);
  const at={};path.nodes.forEach(n=>at[n.id]=n);
  const lines=path.nodes.flatMap(n=>n.req.map(q=>{const a=at[q];return`<line x1="${a.col+.5}" y1="${a.row+.78}" x2="${n.col+.5}" y2="${n.row+.2}"/>`})).join('');
  return`<div class="inv skillsview"><div class="skhead"><div><b class="sname">${CLASSES[cls].name} skill tree</b><div class="help" style="margin:2px 0 0">Level ${save.lv[cls].l} · 1 point per level-up</div></div><div class="skpts"><b>${pts}</b><small>point${pts===1?'':'s'} to spend</small></div></div>
@@ -2202,8 +2217,8 @@ function skillsHTML(cls){const pts=skPoints(cls),tree=SKTREES[cls],path=tree[skP
  <div class="skboard"><div class="sklv">${SK_TIER_LV.map(l=>`<span>Lv ${l}</span>`).join('')}</div>
   <div class="skgrid"><svg class="skarrows" viewBox="0 0 3 6" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>
   ${path.nodes.map(n=>`<div class="sknode${save.lv[cls].l<SK_TIER_LV[n.row]?' lvlock':''}" style="grid-row:${n.row+1};grid-column:${n.col+1}" aria-label="${path.name}, tier ${n.row+1}, empty slot"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M5 7V5a3 3 0 016 0v2h1v7H4V7zm1.5 0h3V5a1.5 1.5 0 00-3 0z"/></svg><small>Empty</small></div>`).join('')}</div></div>
- <div class="skfoot"><button data-skrefund="1" ${!sp||save.gold<cost?'disabled':''}>${skConfirm?'Tap again to confirm':`Refund all points · ${cost?cost.toLocaleString()+' g':'free'}`}</button></div>
- <p class="help">${cost?`This hero's next skill refund costs ${cost.toLocaleString()} gold.`:'The first skill refund for this hero is free.'} ${(n=>n>cost?`The one after that costs ${n.toLocaleString()} gold.`:'Every one after that costs the same.')(skPrice((save.skRef[cls]||0)+1))} The tree is empty for now. Skills arrive in a later update, and the points you earn until then are kept.</p></div>`}
+ ${view?'':`<div class="skfoot"><button data-skrefund="1" ${!sp||save.gold<cost?'disabled':''}>${skConfirm?'Tap again to confirm':`Refund all points · ${cost?cost.toLocaleString()+' g':'free'}`}</button></div>
+ <p class="help">${cost?`This hero's next skill refund costs ${cost.toLocaleString()} gold.`:'The first skill refund for this hero is free.'} ${(n=>n>cost?`The one after that costs ${n.toLocaleString()} gold.`:'Every one after that costs the same.')(skPrice((save.skRef[cls]||0)+1))} The tree is empty for now. Skills arrive in a later update, and the points you earn until then are kept.</p>`}</div>`}
 let testCampArm=false;// TESTING ONLY: in-run button that exits to camp like an escape, without setting a waypoint. Remove before release.
 function renderInv(){const land=LAND();invEl.classList.toggle('land',land);invEl.innerHTML=`<button id="invClose" class="invx" aria-label="Close inventory"></button><div class="panel"><div class="invhead"><div class="tabs inv-tabs" role="tablist"><button role="tab" aria-selected="${invTab==='inv'}" class="${invTab==='inv'?'on':''}" data-itab="inv">Inventory</button><button role="tab" aria-selected="${invTab==='stats'}" class="${invTab==='stats'?'on':''}" data-itab="stats">Stats${atPoints(run.players[0].cls)?` <i class="ptdot" aria-label="attribute points to spend"></i>`:''}</button><button role="tab" aria-selected="${invTab==='skills'}" class="${invTab==='skills'?'on':''}" data-itab="skills">Skills</button></div></div>
  <button id="testCamp" class="testcamp">${testCampArm?'Tap again to return to camp':'Testing: return to camp (keeps loot)'}</button>
@@ -2213,7 +2228,6 @@ invEl.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)retu
 
 /* ================= Camp (HTML) ================= */
 const campEl=document.getElementById('camp');let testFloor=1,newCls=null,campTab='hero',campMsg='',campCls='',confirmJunk=null;
-const EMPTY_SLOT='<button class="cls open" data-newchar="1"><b>Empty slot</b><small>New hero</small></button>';
 /* Character Select sub-tabs: living heroes, and the crypt of dead hardcore heroes */
 let heroTab='live',cryptPg=1;const CRYPT_PAGE=6;
 const heroTabs=()=>`<div class="tabs" role="tablist" style="position:static;background:none;margin:4px 0 0">${[['live','Heroes'],['crypt','Crypt of the Fallen']].map(([k,n])=>`<button role="tab" aria-selected="${heroTab===k}" class="${heroTab===k?'on':''}" data-htab="${k}">${n}</button>`).join('')}</div>`;
@@ -2225,17 +2239,50 @@ function cryptHTML(){const N=crypt.length,pages=Math.max(1,Math.ceil(N/CRYPT_PAG
  return`<h3>${N} fallen hero${N===1?'':'es'}</h3><div class="classes">${cells.join('')}</div>${pages>1?`<div class="pager">${pg}</div>`:''}<p class="help" style="text-align:center">${N?'Tap a hero to see their stats.':'Hardcore heroes who die are remembered here.'}</p>`}
 const cap1=t=>(t=t.replace(/^was /,''))[0].toUpperCase()+t.slice(1),tombURL=h=>heroURL(h.cls,h.look||{main:{b:CLASSES[h.cls].starter,r:0}});
 function showTomb(h){const C=CLASSES[h.cls];sheetEl.innerHTML=`<div class="backdrop" data-close="1"></div><div class="sheet"><h2>${esc(h.n||C.name)}</h2><p class="help" style="margin-top:4px">Level ${h.lv} ${C.name}. ${esc(cap1(fate(h.by,h.floor)))}, ${new Date(h.t).toLocaleDateString()}.</p>${h.st?`<div class="statgrid">${h.st.attr?attrSpans(h.st.attr):''}${statRows(h.st)}</div>`:'<p class="help">Their stats were not recorded.</p>'}<div class="row"><button data-close="1">Close</button></div></div>`;sheetEl.classList.remove('hidden')}
+/* Character Select (KRA): the six slots on the right (below in portrait) and a view-only preview of the tapped hero on the left.
+   Looking at a hero does not make them the active one; Go to camp and Manage hero do. */
+let selId=0,selTab='stats';
+// run fn with hero c in the per-class fields that heroStats and the other views read, then put everything back
+function asHero(c,fn){if(c.id===save.char)return fn();const k=c.cls,D=blankHero(),was={},up=save.up,id=save.char;for(const f of CHF){was[f]=save[f][k];save[f][k]=c.d[f]==null?D[f]:c.d[f]}
+ save.up=c.hc?c.pool.up:(save.shared||save).up;save.char=c.id;
+ try{return fn()}finally{for(const f of CHF)save[f][k]=was[f];save.up=up;save.char=id}}
+function previewHTML(c){const k=c.cls,C=CLASSES[k],L=save.lv[k],pct=Math.round(100*L.x/xpNeed(L.l)),st=heroStats(k),ap=atPoints(k),w=save.way[k]||0;
+ const stats=()=>`<div class="statgrid"><span>Floors cleared<b>${save.clr[k]||'None yet'}</b></span><span>Waypoint<b>${w>1?`Floor ${w}`:'None'}</b></span></div>
+  ${c.hc?'<p class="help cshc">Hardcore: +20% experience and +20% magic find. Death is permanent.</p>':''}
+  <h3>Attributes${ap?` <small class="help">${ap} point${ap===1?'':'s'} to spend</small>`:''}</h3><div class="statgrid">${attrSpans(st.attr)}</div>
+  <h3>Stats</h3><div class="statgrid">${statRows(st)}</div>${boonsHTML(k)}`;
+ const skills=()=>`<div class="kit" style="margin-top:0">${C.skills.map(q=>`<div><b>${SKILLS[q].name}</b>${SKILLS[q].desc} ${SKILLS[q].cost} mana.</div>`).join('')}<div class="u"><b>${ULTS[C.ult].name}</b>${ULTS[C.ult].desc}</div></div>${skillsHTML(k,true)}`;
+ return`<div class="cshead"><img class="pix heroprev" draggable="false" src="${heroURL(k)}" alt="${C.name} in current gear"><div><b class="sname">${esc(heroName(c))}${c.hc?SKULL:''}</b><div class="help">Level ${L.l} ${C.name}</div><div class="xpb wide"><i style="width:${pct}%"></i></div></div></div>
+ <div class="tabs inv-tabs cstabs" role="tablist">${[['stats','Stats'],['skills','Skills']].map(([q,n])=>`<button role="tab" aria-selected="${selTab===q}" class="${selTab===q?'on':''}" data-seltab="${q}">${n}</button>`).join('')}</div>
+ <div class="csbody">${selTab==='skills'?skills():stats()}</div>
+ <div class="csact"><button data-csel="del" class="csdel">Delete</button><button data-csel="manage">Manage hero</button><button data-csel="go" class="csgo">Go to camp</button></div>`}
+function showSelect(keep){const old=campEl.querySelector('.csbody'),y=keep&&old?old.scrollTop:0;campEl.classList.remove('hidden');newCls=null;syncChar();
+ const c=save.chars.find(q=>q.id===selId)||activeChar();selId=c?c.id:0;
+ const slot=h=>{const on=h.id===selId;return`<button class="csslot${on?' on':''}${h.hc?' hc':''}" data-view="${h.id}" aria-pressed="${on}"><img class="pix" src="${heroURL(h.cls,h.d.gear)}" alt=""><span><b>${esc(heroName(h))}</b><small>Level ${h.d.lv.l} ${CLASSES[h.cls].name}</small></span>${h.hc?SKULL:''}</button>`};
+ campEl.innerHTML=`<div class="csel"><div class="cstop"><button id="tomenu">Main menu</button>${heroTabs()}</div>${heroTab==='crypt'?`<div class="cscrypt">${cryptHTML()}</div>`:`<div class="csmain">
+ <section class="cspv" aria-label="Hero preview">${c?asHero(c,()=>previewHTML(c)):'<p class="help csnone">No heroes yet. Tap an empty slot to make one.</p>'}</section>
+ <div class="cslist">${save.chars.map(slot).join('')}${'<button class="csslot none" data-newchar="1"><span><b>Empty slot</b><small>New hero</small></span></button>'.repeat(Math.max(0,CHAR_SLOTS-save.chars.length))}</div></div>`}</div>`;
+ campEl.scrollTop=0;const b=campEl.querySelector('.csbody');if(b)b.scrollTop=y}
+function selectClick(t){const d=t.dataset,c=save.chars.find(q=>q.id===selId);
+ if(d.view){if(+d.view!==selId){selId=+d.view;skPath=0;showSelect();fadeIn(campEl.querySelector('.cspv'))}return true}
+ if(d.seltab){selTab=d.seltab;showSelect();return true}
+ if(d.skpath){skPath=+d.skpath;showSelect(true);return true}
+ if(d.htab){heroTab=d.htab;cryptPg=1;showSelect();return true}
+ if(d.cpage){cryptPg=+d.cpage;showSelect();return true}
+ if(!d.csel||!c)return false;
+ if(d.csel==='del'){askDelete(c);return true}
+ const same=c.id===save.char;selectChar(c.id);sel=null;multi=null;campMsg='';campTab='hero';
+ if(d.csel==='manage'){showCamp();campEl.scrollTop=0}else if(same)intoCamp();else{if(save.opt.landscape)tryLandscape();TOWN.enter('menu')}
+ return true}
+function openSelect(){G.mode='camp';heroTab='live';selId=save.char;selTab='stats';skPath=0;showSelect()}
 function showCamp(summary,cls){if(summary!==undefined){campMsg=summary;campCls=cls||''}campEl.classList.remove('hidden');newCls=null;syncChar();
- if(!activeChar()){campEl.innerHTML=`<div class="panel"><h1>DESCENT</h1>${heroTabs()}${heroTab==='crypt'?cryptHTML():`<h3>Choose your hero · 0 of ${CHAR_SLOTS} slots</h3><div class="classes">${EMPTY_SLOT.repeat(CHAR_SLOTS)}</div>`}<button id="tomenu" style="width:100%;margin-top:14px">Main menu</button></div>`;return}// no living heroes
+ if(!activeChar()){showSelect();return}// no living heroes
  const sel=CLASSES[save.cls],tabs=[['hero','Hero'],['gear','Gear'],['skills','Skills'],['stash','Stash'],['vendor','Vendor'],['upgrades','Upgrades']];
  let body='';
- if(campTab==='hero'&&heroTab==='crypt')body=heroTabs()+cryptHTML();
- else if(campTab==='hero'){
-  body=heroTabs()+`${campMsg?`<div class="summary ${campCls}">${campMsg}</div>`:''}
+ if(campTab==='hero'){
+  body=`${campMsg?`<div class="summary ${campCls}">${campMsg}</div>`:''}
   <div class="stats"><span>Gold <b>${save.gold}</b></span><span>Deepest floor <b>${save.best}</b></span></div>
-  <h3>Choose your hero · ${save.chars.length} of ${CHAR_SLOTS} slots</h3>
-  <div class="classes">${save.chars.map(ch=>{const k=ch.cls,d=ch.d,L=d.lv,n=Object.keys(d.gear).length,on=ch.id===save.char;return`<button class="cls ${on?'sel':''}${ch.hc?' hc':''}" data-char="${ch.id}"><img class="pix clsprev" src="${heroURL(k,d.gear)}" alt=""><b>${esc(heroName(ch))}${ch.hc?SKULL:''}</b><span class="lv">Level ${L.l}${ch.n?` ${CLASSES[k].name}`:''}</span><span class="xpb"><i style="width:${Math.round(100*L.x/xpNeed(L.l))}%"></i></span><small>${n} item${n===1?'':'s'} worn${d.way>1?` · waypoint ${d.way}`:''}</small></button>`}).join('')}${EMPTY_SLOT.repeat(Math.max(0,CHAR_SLOTS-save.chars.length))}</div>
-  <button id="delChar" style="width:100%;margin-top:8px;color:#e08a78;border-color:#5a2a20">Delete ${esc(heroName(activeChar()))}, level ${save.lv[save.cls].l}</button>
+  <button id="chHero" style="width:100%">Change hero</button>
   <div class="kit">${sel.skills.map(k=>`<div><b>${SKILLS[k].name}</b>${SKILLS[k].desc} ${SKILLS[k].cost} mana.</div>`).join('')}<div class="u"><b>${ULTS[sel.ult].name}</b>${ULTS[sel.ult].desc}</div></div>
   ${attrHTML(save.cls)}
   <h3>${sel.name} stats</h3><div class="herohead"><img class="pix heroprev" draggable="false" src="${heroURL(save.cls)}" alt="${sel.name} in current gear"><div class="statgrid" style="flex:1">${statRows(heroStats(save.cls))}</div></div>
@@ -2306,10 +2353,10 @@ function xferClick(e){const m=document.getElementById('xMsg');
 function skClick(t,cls){if(t.dataset.skpath){skPath=+t.dataset.skpath;skConfirm=false;return true}
  if(t.dataset.skrefund){if(skConfirm)skRefund(cls);else skConfirm=true;return true}return false}
 /* New Game: pick a class; adds a level 1 character and walks into camp. Existing characters, stash and gold are untouched. */
-/* Delete a hero (KRA): the selected hero, after a confirm sheet. Worn gear goes with them; stash, gold and other heroes stay (a hardcore hero's own stash and gold go too). */
-function askDelete(){const c=activeChar();if(!c)return;syncChar();const n=Object.keys(c.d.gear).length,nm=esc(heroName(c));
+/* Delete a hero (KRA): the hero previewed on Character Select, after a confirm sheet. Worn gear goes with them; stash, gold and other heroes stay (a hardcore hero's own stash and gold go too). */
+function askDelete(c){syncChar();const n=Object.keys(c.d.gear).length,nm=esc(heroName(c));
  sheetEl.innerHTML=`<div class="backdrop" data-close="1"></div><div class="sheet"><h2>Delete this hero?</h2><p class="help"><b>${nm}, level ${c.d.lv.l}${c.n?` ${CLASSES[c.cls].name}`:''}</b>, will be gone for good, with their levels, skills${n?` and the ${n===1?'item':n+' items'} they are wearing`:''}. This cannot be undone.</p><p class="help">${c.hc?'This hardcore hero\'s own stash, gold, supplies and upgrades are deleted too. Your other heroes and the stash they share are kept.':'Your stash, gold and other heroes are kept.'}</p><div class="row"><button data-close="1">Keep hero</button><button data-delchar="${c.id}" style="background:#6a1a12;border-color:#d65a3a;color:#fff">Delete forever</button></div></div>`;sheetEl.classList.remove('hidden')}
-function deleteChar(id){const c=save.chars.find(q=>q.id===id);if(c)dropChar(c);persist();sel=null;closeSheet();if(save.chars.length)showCamp();else{campEl.classList.add('hidden');showMenu()}}
+function deleteChar(id){const c=save.chars.find(q=>q.id===id);if(c)dropChar(c);persist();sel=null;closeSheet();if(save.chars.length)showSelect();else{campEl.classList.add('hidden');showMenu()}}
 function showFull(){sheetEl.innerHTML=`<div class="backdrop" data-close="1"></div><div class="sheet"><h2>All ${CHAR_SLOTS} character slots are full</h2><p class="help">Delete a hero on Character Select to free a slot. Nobody is overwritten.</p><div class="row"><button data-close="1">OK</button></div></div>`;sheetEl.classList.remove('hidden')}
 let newName='',newHC=false,newHCok=false;// kept while the class is being picked
 // Hardcore (KRA): ticking the box opens the warning with its own confirm button; the hero can't begin until it is confirmed
@@ -2330,10 +2377,9 @@ campEl.addEventListener('keydown',e=>{if(e.target.id==='newName'&&e.key==='Enter
 campEl.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
  if(t.id==='tomenu'){campMsg='';sel=null;multi=null;campEl.classList.add('hidden');showMenu();return}
  if(t.dataset.newcls){showNew(t.dataset.newcls);return}
- if(t.dataset.htab){heroTab=t.dataset.htab;cryptPg=1;showCamp();return}
- if(t.dataset.cpage){cryptPg=+t.dataset.cpage;const y=campEl.scrollTop;showCamp();campEl.scrollTop=y;return}
+ if(campEl.querySelector('.csel')&&selectClick(t))return;
+ if(t.id==='chHero'){sel=null;multi=null;openSelect();return}
  if(t.dataset.tomb){showTomb(crypt[+t.dataset.tomb]);return}
- if(t.id==='delChar'){askDelete();return}
  if(t.dataset.newchar){resetNew();showNew(save.cls);return}
  if(t.id==='hcOk'){newHCok=true;drawHC();return}
  if(t.id==='newGo'){const n=cleanName(newName),err=!n?'Give your hero a name first.':(save.fallen||[]).includes(n.toLowerCase())?`${n} died a hardcore death. Choose a new name.`:newHC&&!newHCok?'Confirm hardcore first, or untick the box.':'';
@@ -2348,8 +2394,7 @@ campEl.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)ret
  if(t.dataset.junk!=null){const r=+t.dataset.junk;if(confirmJunk!==r){confirmJunk=r;showCamp();return}
   let g=0,n=0;save.stash=save.stash.filter(it=>{if(it.r===r&&it.b!=='glyph'){g+=itemValue(it);n++;return false}return true});save.gold+=g;confirmJunk=null;sel=null;persist();showCamp();uiNote(`Sold ${n} items for ${g} gold`);return}
  if(handleGearClick(e,t,campCtx))return;
- if(t.dataset.char){selectChar(+t.dataset.char);sel=null;showCamp()}
- else if(t.dataset.up){const u=UPS.find(x=>x.k===t.dataset.up),l=save.up[u.k]||0,c=(u.cost||upCost)(l);if(l<(u.max||MAX_UP)&&save.gold>=c){save.gold-=c;save.up[t.dataset.up]++;persist();showCamp()}}
+ if(t.dataset.up){const u=UPS.find(x=>x.k===t.dataset.up),l=save.up[u.k]||0,c=(u.cost||upCost)(l);if(l<(u.max||MAX_UP)&&save.gold>=c){save.gold-=c;save.up[t.dataset.up]++;persist();showCamp()}}
  else if(t.dataset.buy){const k=t.dataset.buy,s=SUPPLY[k];if(save.gold>=s.cost&&save.bag[k]<s.max){save.gold-=s.cost;save.bag[k]++;persist();showCamp()}}
  else if(t.dataset.peek!=null){const s=save.shop[+t.dataset.peek];sheetEl.innerHTML=`<div class="backdrop" data-close="1"></div><div class="sheet">${itemCard(s.it)}<div class="row"><button data-close="1">Close</button></div></div>`;sheetEl.classList.remove('hidden')}
  else if(t.dataset.shop!=null){const i=+t.dataset.shop,s=save.shop[i];if(save.gold>=s.price&&save.stash.length<save.stashCap){save.gold-=s.price;save.stash.push(s.it);save.shop.splice(i,1);persist();showCamp()}}
@@ -3190,7 +3235,7 @@ function showMenu(){TITLESCR.menu();const ch=activeChar(),b=menuEl.querySelector
 function intoCamp(){if(save.opt.landscape)tryLandscape();const m=backMsg;backMsg=null;TOWN.enter('menu',m&&m.s,m&&m.cls)}
 menuEl.addEventListener('click',e=>{const t=e.target.closest('[data-menu]');if(!t||t.disabled)return;const a=t.dataset.menu;if(a==='set'){setTab='gen';showSettings();return}if(a==='new'&&slotsFull()){showFull();return}
  menuEl.classList.add('hidden');if(a==='cont'){intoCamp();return}
- G.mode='camp';if(a==='new'){resetNew();showNew(save.cls)}else{campTab='hero';heroTab='live';campMsg='';showCamp()}fadeIn(campEl)});
+ G.mode='camp';if(a==='new'){resetNew();showNew(save.cls)}else{campMsg='';openSelect()}fadeIn(campEl)});
 settleRun();
 TITLESCR.start(showMenu);
 requestAnimationFrame(frame);
