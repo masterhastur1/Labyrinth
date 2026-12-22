@@ -1362,7 +1362,7 @@ function step(dt,cmds){const r=run;if(r.ended)return;r.time+=dt;r.shake=Math.max
  // players
  for(const p of r.players){p.ifr-=dt;p.flash-=dt;p.swing-=dt;if(p.knife&&(p.knife.t-=dt)<=0)p.knife=null;p.lunge=(p.lunge||0)-dt;p.spin=(p.spin||0)-dt;if(!p.alive)continue;
   const c=cmds[p.slot]||{};
-  p.mana=Math.min(p.maxmana,p.mana+p.mreg*dt);p.ult=Math.min(100,p.ult+dt*.5*(1+p.ultCharge));p.berserk-=dt;p.pcd.hpot-=dt;p.pcd.mpot-=dt;
+  p.mana=Math.min(p.maxmana,p.mana+p.mreg*dt);p.ult=Math.min(100,p.ult+dt*.2*(1+p.ultCharge));p.berserk-=dt;p.pcd.hpot-=dt;p.pcd.mpot-=dt;
   // status effects: poison stacks and burn tick down; chill stacks decay one by one; freeze then 4 s immunity
   let dot=0;p.poison=p.poison.filter(z=>(z.t-=dt)>0);for(const z of p.poison)dot+=z.dps;
   if(p.burn){p.burn.t-=dt;if(p.burn.t<=0)p.burn=null;else dot+=p.burn.dps}
