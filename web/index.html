@@ -873,8 +873,20 @@ const pdmg=p=>p.dmg*(p.berserk>0?1.6:1);
 
 function findTarget(p,range){let best=null,bd=range;for(const e of run.enemies){const d=hyp(e.x-p.x,e.y-p.y);if(d<bd&&los(p.x,p.y,e.x,e.y)){bd=d;best=e}}return best}
 function aim(p,range){const t=findTarget(p,range);if(t){const d=hyp(t.x-p.x,t.y-p.y)||1;p.face={x:(t.x-p.x)/d,y:(t.y-p.y)/d}}return p.face}
-function shoot(p,kind,f,mul){const sp=kind==='fire'?8:12;run.proj.push({owner:'p',p,kind,x:p.x,y:p.y,vx:f.x*sp,vy:f.y*sp,r:kind==='fire'?.2:.12,dmg:pdmg(p)*(mul||1),life:kind==='fire'?.95:.75})}
-function attack(p){p.lunge=.12;const f=aim(p,p.atk==='melee'?3:p.range+.5);
+function shoot(p,kind,f,mul){const sp=kind==='fire'?8:12;run.proj.push({owner:'p',p,kind,x:p.x,y:p.y,vx:f.x*sp,vy:f.y*sp,r:kind==='fire'?.2:.12,dmg:pdmg(p)*(mul||1),life:kind==='fire'?.95:kind==='knife'?KNIFE.throw/sp:.75})}
+// v104 (KRA): a ranger holding daggers throws them at monsters up to KNIFE.throw tiles away and stabs anything within KNIFE.stab tiles.
+// Both distances run to the monster's edge and the stab reaches exactly as far as the switch, so there is no gap between the two.
+const KNIFE={throw:4,stab:2,cone:.8};
+const knifeHands=p=>{const g=save.gear[p.cls]||{};return p.cls!=='archer'||bowHeld(g)?[]:['main','off'].filter(h=>g[h]&&g[h].b==='dagger')};
+function knifeAttack(p,hands){let t=null,bd=KNIFE.throw;
+ for(const e of run.enemies){if(e.hp<=0)continue;const d=hyp(e.x-p.x,e.y-p.y)-e.r;if(d<bd&&los(p.x,p.y,e.x,e.y)){bd=d;t=e}}
+ if(t){const d=hyp(t.x-p.x,t.y-p.y)||1;p.face={x:(t.x-p.x)/d,y:(t.y-p.y)/d}}
+ const f=p.face,h=hands[p.knifeN=((p.knifeN||0)+1)%hands.length],stab=!!t&&bd<=KNIFE.stab;// two daggers take turns
+ p.knife={t:.14,h,stab,a:Math.atan2(f.y,f.x)};
+ if(!stab){shoot(p,'knife',f);run.proj[run.proj.length-1].rar=save.gear[p.cls][h].r;return}
+ for(const e of run.enemies){if(e.hp<=0)continue;const dx=e.x-p.x,dy=e.y-p.y,d=hyp(dx,dy);
+  if(e===t||d-e.r<=KNIFE.stab&&(d<.05||(dx*f.x+dy*f.y)/d>KNIFE.cone)&&los(p.x,p.y,e.x,e.y))hitEnemy(e,pdmg(p),p)}}
+function attack(p){p.lunge=.12;const kh=knifeHands(p);if(kh.length){knifeAttack(p,kh);return}const f=aim(p,p.atk==='melee'?3:p.range+.5);
  if(p.atk==='melee'){p.swing=.16;p.swingDir=Math.atan2(f.y,f.x);p.swingSide=-(p.swingSide||1);
   for(const e of run.enemies){const dx=e.x-p.x,dy=e.y-p.y,d=hyp(dx,dy);if(d<p.range+e.r&&(d<.05||(dx*f.x+dy*f.y)/d>-.7071)){hitEnemy(e,pdmg(p),p);knock(e,p.x,p.y,.25)}}}// v69: 270-degree arc in front, nothing directly behind
  else shoot(p,p.atk,f)}
@@ -1012,7 +1024,7 @@ function step(dt,cmds){const r=run;if(r.ended)return;r.time+=dt;r.shake=Math.max
  if(r.msg){r.msg.t-=dt;if(r.msg.t<=0)r.msg=null}
  const es=r.enemies;
  // players
- for(const p of r.players){p.ifr-=dt;p.flash-=dt;p.swing-=dt;p.lunge=(p.lunge||0)-dt;p.spin=(p.spin||0)-dt;if(!p.alive)continue;
+ for(const p of r.players){p.ifr-=dt;p.flash-=dt;p.swing-=dt;if(p.knife&&(p.knife.t-=dt)<=0)p.knife=null;p.lunge=(p.lunge||0)-dt;p.spin=(p.spin||0)-dt;if(!p.alive)continue;
   const c=cmds[p.slot]||{};
   p.mana=Math.min(p.maxmana,p.mana+p.mreg*dt);p.ult=Math.min(100,p.ult+dt*.5*(1+p.ultCharge));p.scd[0]-=dt;p.scd[1]-=dt;p.berserk-=dt;p.pcd.hpot-=dt;p.pcd.mpot-=dt;
   // status effects: poison stacks and burn tick down; chill stacks decay one by one; freeze then 4 s immunity
@@ -1620,6 +1632,11 @@ function explore(){const r=run,fl=r.fl,p=r.players[0],px=Math.floor(p.x),py=Math
 /* v69 (KRA): blurred sword swipe. A soft crescent that trails the blade across the 270-degree hit arc (SWA = 135 deg each side of the aim),
    brightest at the blade, fading toward where the swing began, then fading out ~0.09 s after the swing ends. */
 const SWA=2.356;
+// a loose dagger (thrown or stabbing), pointing along angle a
+const knifeC={};
+function drawKnife(x,y,a,rar,sc){const w=HWEAP.dagger[0];let c=knifeC[rar];
+ if(!c){c=knifeC[rar]=document.createElement('canvas');c.width=w[0].length;c.height=w.length;paint(c.getContext('2d'),w,Object.assign({},WPAL,{a:RCOL[rar]}),0,0)}
+ X.save();X.imageSmoothingEnabled=false;X.translate(x,y);X.rotate(a+Math.PI/2);X.drawImage(c,-c.width*sc/2,-c.height*sc/2,c.width*sc,c.height*sc);X.restore()}
 function swipeFx(p,cx,cy){const u=Math.min(1,1-p.swing/.16),side=p.swingSide||1,ee=1-(1-u)*(1-u),fade=p.swing<0?Math.max(0,1+p.swing/.09):1;
  const a0=p.swingDir-side*SWA,a1=p.swingDir+side*(-SWA+2*SWA*ee),span=Math.abs(a1-a0);if(span<.05||fade<=0)return;
  const ri=TS*.55,ro=TS*(p.range||1.6)*.95,cw=side>0,from=cw?a0:a1;
@@ -1794,6 +1811,7 @@ function render(){
   if(isP){if(Math.abs(e.face.x)>.15)e.fx=Math.sign(e.face.x)}
   const flip=isP?(e.fx||1)<0:e.spawner?false:p.x<e.x;
   const swg=isP&&e.swing>0&&SP.wep?SP:null;if(swg)SP=SP.nw;
+  const kn=isP&&e.knife;if(kn)SP=SPR[composeHero(e.cls,Object.assign({},save.gear[e.cls],{[kn.h]:null}))];// the dagger being thrown or stabbed has left the hand
   let fr=0;if(SP.frames.length>1)fr=fly?Math.floor(r.time*10+(e.wob||0))%2:mv?Math.floor(r.time*8)%2:0;
   const bob=fly?Math.round(Math.sin(r.time*6+(e.wob||0))*2)*px1:(!mv&&Math.floor(r.time*2+(e.wob||0))%2?px1:0);
   const atk=isP?(e.lunge>0||e.swing>0):e.atkT>0,dx=atk?(flip?-1:1)*2*sc:0;
@@ -1817,6 +1835,10 @@ function render(){
    const pvx=fx0,pvy=fy0-8*sc;
    for(let k=2;k>=0;k--){const a=ang(k);X.save();X.globalAlpha=k?.28/k:1;X.translate(pvx+Math.cos(a)*3*sc,pvy+Math.sin(a)*3*sc);X.rotate(a+Math.PI/2);
     X.drawImage(W0.c,-W0.ax*sc-sc/2,-W0.ay*sc-sc/2,W0.c.width*sc,W0.c.height*sc);X.restore()}}
+  if(kn&&kn.stab&&save.gear[e.cls][kn.h]){// stab: the dagger darts out to the edge of its reach and back
+   const u=1-kn.t/.14,k=Math.sin(Math.PI*Math.min(1,Math.max(0,u))),D=TS*(.45+(KNIFE.stab-.85)*k),px=fx0+Math.cos(kn.a)*D,py=fy0-7*sc+Math.sin(kn.a)*D;
+   X.save();X.globalAlpha=.55*k;X.strokeStyle='#dfe8ff';X.lineWidth=Math.max(2,TS*.1);X.beginPath();X.moveTo(fx0+Math.cos(kn.a)*TS*.4,fy0-7*sc+Math.sin(kn.a)*TS*.4);X.lineTo(px,py);X.stroke();X.restore();
+   drawKnife(px,py,kn.a,save.gear[e.cls][kn.h].r,sc)}
   if(isP){// hero status: blinking green when poisoned, orange flicker when burning, blue when chilled, ice block when frozen
    if(e.poison.length&&Math.floor(r.time*8)%2){X.globalAlpha=.6;blit(tintOf(SP,'#3aff5a',fr),fx0,fy0,sc,flip);X.globalAlpha=1}
    if(e.burn&&Math.floor(r.time*12)%2){X.globalAlpha=.5;blit(tintOf(SP,'#ff8a1a',fr),fx0,fy0,sc,flip);X.globalAlpha=1;X.fillStyle='#ffb03a';X.fillRect(fx0-3*px1+Math.floor(r.time*20)%3*px1*2,fy0-SP.h*sc*.5,px1*2,px1*3)}
@@ -1837,6 +1859,7 @@ function render(){
  // projectiles
  for(const b of r.proj){const[sx,sy]=S(b.x,b.y);
   if(b.kind==='arrow'){const m=hyp(b.vx,b.vy)||1,ux=b.vx/m,uy=b.vy/m;X.strokeStyle='#d8ccb0';X.lineWidth=px1;X.beginPath();X.moveTo(sx,sy);X.lineTo(sx-ux*TS*.5,sy-uy*TS*.5);X.stroke();X.fillStyle='#e8ecf0';X.fillRect(sx-px1,sy-px1,px1*2,px1*2)}
+  else if(b.kind==='knife')drawKnife(sx,sy,Math.atan2(b.vy,b.vx),b.rar||0,px1);
   else if(b.kind==='fire'){X.fillStyle='#ff6a1a';X.fillRect(sx-3*px1,sy-3*px1,6*px1,6*px1);X.fillStyle='#ffcf4a';X.fillRect(sx-2*px1,sy-2*px1,4*px1,4*px1);X.fillStyle='#fff6d0';X.fillRect(sx-px1,sy-px1,px1*2,px1*2)}
   else{const bo=b.src&&b.src.boss;X.fillStyle=b.c1||(bo?'#5a1010':'#1a3a10');X.fillRect(sx-3*px1,sy-3*px1,6*px1,6*px1);X.fillStyle=b.c2||(bo?'#ff5a4a':'#9aff7a');X.fillRect(sx-2*px1,sy-2*px1,4*px1,4*px1)}}
  // flying gibs
@@ -1989,7 +2012,7 @@ function cmpPair(nw,old){const n=cmpVals(nw),o=cmpVals(old);return{n,o}}
 function itemCard(it,note,vs){const B=BASES[it.b];
  if(it.b==='glyph')return`<div class="card"><div class="ihead">${iconSVG(it)}<div><b style="color:#e8d9a8">${it.n}</b><small>Glyph page</small>${note||''}</div></div><p class="help" style="font-style:italic;margin:8px 0">A mysterious page torn from some unknown book.</p><p class="help" style="font-style:italic;margin:8px 0 0;text-align:center;color:#a8957a">Cannot be sold</p></div>`;
  return`<div class="card${vs?' cmp':''}"><div class="ihead">${iconSVG(it)}<div><b class="rc${it.r}">${it.n}</b><small>${RN[it.r]} ${B.name}${B.type==='main'?(B.hand===2?(QUIVER_OK.has(it.b)?' · two-handed, quiver allowed':' · two-handed'):' · one-handed'+(slotsFor(it).length>1?', either hand':'')):it.b==='quiver'?' · needs a bow or crossbow':''} · ${(()=>{const ok=save.lv[save.cls].l>=itemReq(it);return`<span style="color:${ok?'inherit':'#ff6b5b'}">level ${it.l}${ok?'':' required'}</span>`})()}${B.cls?' · '+B.cls.map(c=>CLASSES[c].name).join(' or '):''}</small>${note||''}</div></div>
- <ul>${Object.entries(it.imp).map(([k,v])=>`<li class="imp">${fmtStat(k,v)}${triFor(vs,'i',k)}</li>`).join('')}${it.aff.map(([k,v])=>`<li${IMMUNITY.includes(k)?' class="immu"':''}>${fmtStat(k,v)}${triFor(vs,'a',k)}</li>`).join('')}</ul>${!vs&&PAIRS.has(it.b)&&save.gear[save.cls].off===it?OFF_NOTE:''}</div>`}
+ <ul>${Object.entries(it.imp).map(([k,v])=>`<li class="imp">${fmtStat(k,v)}${triFor(vs,'i',k)}</li>`).join('')}${it.aff.map(([k,v])=>`<li${IMMUNITY.includes(k)?' class="immu"':''}>${fmtStat(k,v)}${triFor(vs,'a',k)}</li>`).join('')}</ul>${!vs&&PAIRS.has(it.b)&&save.gear[save.cls].off===it?OFF_NOTE:''}${!vs&&it.b==='dagger'&&save.cls==='archer'?`<p class="help" style="margin:8px 0 0">Thrown up to ${KNIFE.throw} tiles, stabs within ${KNIFE.stab}.</p>`:''}</div>`}
 function statRows(st){const pc=v=>Math.round(v*100)+'%';
  return[['Health',st.maxhp],['Mana',st.mana],['Damage',Math.round(st.dmg)],['Armor',`${Math.round(st.armor)} (${pc(st.dr!=null?st.dr:armorDR(st.armor))})`],['Crit chance',pc(st.crit)],['Crit damage',pc(st.critMult)],['Attack speed',(st.atkSpd>=0?'+':'')+pc(st.atkSpd)],['Move speed',st.spd.toFixed(1)],['Block',pc(st.block)],['Life steal',pc(st.lifeSteal)],['Cooldowns',(st.cdr?'−':'')+pc(st.cdr)],['Magic find','+'+pc(st.mf)]].concat(st.immPoison||st.immBurn||st.immCold?[['Immune to',[st.immPoison&&'Poison',st.immBurn&&'Burning',st.immCold&&'Cold'].filter(Boolean).join(', ')]]:[])
   .map(([a,b])=>`<span>${a}<b>${b}</b></span>`).join('')}
