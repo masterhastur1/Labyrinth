@@ -3037,29 +3037,43 @@ function stone(def){const g=bits(def),w=def[0],h=g.length,R=rng(4177),D=3,c=mk(w
    b+=R()<.75?1:0;if(R()<.55)a+=dir;if(R()<.15)dir=-dir}}
  return c}
 function build(){des=plain(WORDS.des,v=>v<.55?'#ffffff':v<.85?'#f1f0f4':'#dcdae2');into=plain(WORDS.into,()=>'#b9b6c0');lab=stone(WORDS.lab)}
-// the way down: a stone-edged stairwell seen from its top step; each step is narrower and darker until the last is lost in the black
-const STW=94,SC={};
-function stairs(h){if(SC[h])return SC[h];const R=rng(907),c=mk(STW,h),x=c.getContext('2d'),tone=[[133,131,138],[121,119,126],[143,141,148],[114,112,119]];
- const P=(a,b,col,k)=>{x.fillStyle=`rgb(${col.map(v=>Math.round(v*k)).join()})`;x.fillRect(a,b,1,1)};
- const lit=y=>Math.pow(Math.max(0,1-y/(h-2)),1.25)*.88,block=(w)=>{const m={};return(i,j)=>{const k=Math.floor(i/w)+','+j;return m[k]||(m[k]=tone[Math.floor(R()*4)])}},cope=block(12),side=block(7),tread=block(17),wall=block(9);
- const n=h>50?7:5,EDGE=6,LIP=6,ys=[LIP];{let sum=0;const q=[];for(let i=0;i<n;i++){q.push(Math.pow(.86,i));sum+=q[i]}let y=LIP;for(let i=0;i<n;i++){y+=q[i]/sum*(h-LIP);ys.push(Math.round(y))}}
- for(let y=0;y<h;y++){const k=lit(y),e=Math.round(y*.16);// the well narrows as it drops
-  for(let i=e;i<STW-e;i++){const d=Math.min(i-e,STW-1-e-i);let col,m=k;
-   if(y<LIP){const sm=(i+4)%12===0;col=cope(i+4,0);m=y===0?1.3:y===LIP-1?.45:sm?.5:.95;if(d===0)m*=.7}
-   else if(d<EDGE){const j=Math.floor(y/7);col=side(i<STW/2?0:7,j+(i<STW/2?0:50));m*=y%7===6?.45:d===0?.6:d===EDGE-1?1.15:.8}
-   else{let st=0;while(st<n-1&&y>=ys[st+1])st++;const y0=ys[st],y1=ys[st+1],in0=EDGE+2+st*3;
-    if(d<in0){col=wall(i,Math.floor(y/5));m*=(y%5===4||(i+(Math.floor(y/5)%2)*4)%9===0)?.18:.34}// side wall in shadow
-    else{const sm=(i+st*7)%17===0;col=tread(i+st*7,st);m*=y-y0<2?.12:y===y1-1?1.25:sm?.45:.72;if(d===in0)m*=.5}}
-   if(R()<.12)m*=.8;P(i,y,col,m)}}
- // cracks and chipped corners
- x.fillStyle='#0b0a0d';for(const[a,b,L]of[[20,1,6],[61,0,8],[78,2,4],[36,LIP+4,7],[56,Math.round(h*.35),6]]){let i=a,y=b;for(let j=0;j<L&&y<h;j++){x.fillRect(i,y,1,1);if(R()<.7)y++;i+=R()<.5?1:-1}}x.clearRect(0,0,2,1);x.clearRect(STW-3,0,3,1);x.clearRect(STW-1,1,1,1);x.clearRect(44,0,3,1);
- c.steps=ys.slice(0,n).map((y,i)=>[y,ys[i+1],EDGE+2+i*3]);return SC[h]=c}
-// firelight on the steps: each side wall throws a soft shadow across the treads that stretches and shrinks as its brazier flickers
+// the way down (v97): a stairwell in the ground seen from its top, looking down and in, projected from real 3D measurements.
+// The nearest, widest, brightest step is at the bottom of the picture; the rest shrink and darken up toward a black archway.
+const STW=176,SC={};
+function stairs(h){if(SC[h])return SC[h];const R=rng(907),c=mk(STW,h),x=c.getContext('2d'),S=60,SY=h/1.66,V0=.4;
+ // eye height, distance to the well, step run and rise, number of steps, far wall, floor at the bottom (well is 2 wide)
+ const E=3,D0=1.62,RUN=.55,RISE=.4,N=7,ZF=D0+N*RUN,SP=-1.62,memo={},tone=[[133,131,138],[121,119,126],[143,141,148],[112,110,117]];
+ const stone=k=>memo[k]||(memo[k]=tone[Math.floor(R()*4)]),mod=(a,b)=>((a%b)+b)%b,rows=[];
+ for(let py=0;py<h;py++){let hw=0,st=-1;for(let px=0;px<STW;px++){const u=(px+.5-STW/2)/S,v=V0+(py+.5)/SY;let col=null,k=0,inside=false;
+  for(let z=.9;z<8;z+=.012){const X=u*z,Y=E-v*z,ax=Math.abs(X);
+   if(inside&&z>=ZF){// far wall: a stone front with the arch in it
+    const r=Math.hypot(X,Y-SP),low=Y<SP,open=low?ax<.7:r<.7,rim=low?ax<.94:r<.94;if(open){col=[0,0,0];break}
+    if(rim){const w=low?mod(Y+4,.3)/.3:mod(Math.atan2(Y-SP,X),.45)/.45;col=stone('r'+(low?Math.floor((Y+4)/.3)+20*(X>0):40+Math.floor(Math.atan2(Y-SP,X)/.45)));k=w<.2?.12:.5}
+    else{const j=Math.floor((Y+4)/.28),q=X+(j%2)*.24;col=stone('f'+j+','+Math.floor(q/.48));k=mod(Y+4,.28)<.08||mod(q,.48)<.07?.1:.34}
+    k*=Math.exp(Y*.35);break}
+   if(Y>0)continue;if(!inside&&(ax>1||z<D0||z>ZF)){// the ground: level paving all round the hole, with a lighter kerb along its edge
+    const kerb=z>D0-.2&&z<ZF+.32&&ax<1.2;if(kerb){const near=z<D0||z>ZF,q=near?X:z,g=near?.4:.55;col=stone('g'+(near?'n':X>0)+Math.floor((q+9)/g));k=mod(q+9,g)<.035?.4:1;if(near?z<D0&&z>D0-.035:ax<1.035)k*=1.2;if(z>ZF)k*=.75}
+    else{const j=Math.floor(z/.5),q=X+9+(j%2)*.37;col=stone('p'+j+','+Math.floor(q/.74));k=mod(z,.5)<.045||mod(q,.74)<.035?.16:.4;if(ax<1.26&&z>D0-.26)k*=.6;if(R()<.12)k*=.8}
+    k*=Math.max(.3,1.2-(z-1.3)*.14);
+    // the paving is only lit near the hole and melts into the black
+    const dx=(px+.5-STW/2)/(STW/2),dy=(py/h-.55)/(py/h<.55?.62:.45),f=1-Math.hypot(dx,dy);k*=Math.max(0,Math.min(1,f*(kerb?4:2)));break}
+   inside=true;const i=Math.min(N-1,Math.floor((z-D0)/RUN)),drop=-(i+1)*RISE;
+   if(ax>=1){// side walls, brick courses running level into the dark
+    const j=Math.floor((Y+4)/.2),q=z+(j%2)*.2;col=stone('w'+(X>0)+j+','+Math.floor(q/.4));k=(mod(Y+4,.2)<.05||mod(q,.4)<.035?.2:.5)*1.25*Math.exp(Y*.75)*Math.max(.3,1.15-(z-D0)*.16);if(Y<drop+.07)k*=.5;break}
+   if(Y<=drop){// flat top of a step: lit front edge, shadow where it tucks under the step before it
+    const f=(z-D0-i*RUN)/RUN,q=X+9+i*.23;col=stone('t'+i+','+Math.floor(q/.62));k=mod(q,.62)<.03?.5:.72;if(R()<.1)k*=.82;k*=Math.pow(.74,i)*(.62+.38*f);st=i;hw=Math.max(hw,Math.abs(px+.5-STW/2)+.5);break}}
+  if(col){x.fillStyle=`rgb(${col.map(q=>Math.min(255,Math.round(q*k))).join()})`;x.fillRect(px,py,1,1)}}
+  rows.push([st,Math.round(hw)])}
+ // the drop at each step: bright worn lip, then a dark line where the next step falls away beyond it
+ for(let y=1;y<h;y++){const[a,hw]=rows[y],b=rows[y-1];if(a<0||b[0]===a)continue;const L=Math.round(165*Math.pow(.74,a));x.fillStyle=`rgb(${L},${L-3},${L-1})`;for(let i=-hw;i<hw;i++)if(R()>.05)x.fillRect(STW/2+i,y,1,1);
+  if(b[0]>=0){x.fillStyle='rgba(0,0,0,.72)';x.fillRect(STW/2-b[1],y-1,b[1]*2,1);if(rows[y-2]&&rows[y-2][0]===b[0]){x.fillStyle='rgba(0,0,0,.38)';x.fillRect(STW/2-b[1],y-2,b[1]*2,1)}}}
+ c.rows=rows;return SC[h]=c}
+// firelight on the steps: each side wall throws a soft shadow across the steps that stretches and shrinks as its brazier flickers
 function stairShade(x,c,bx,by,a,g){const ft=Math.floor(t*14)/14,sway=(k,i)=>.55*Math.sin(ft*2.3+k+i*.35)+.3*Math.sin(ft*5.9+k*2.1+i*.6)+.15*Math.sin(ft*13+k*3.7);
- x.fillStyle='#000';c.steps.forEach(([y0,y1,ins],i)=>{for(const sd of[0,1]){const w=(9+i*1.2+7*sway(sd?8:3,i))*g,drop=1.5+1.3*sway(sd?5:11,i);
-  for(let y=y0+2;y<y1;y++){const e=Math.round(y*.16)+ins,half=STW/2-e,len=Math.max(1,w-(y-y0)*.5);
-   for(const[f,al]of[[1,.34],[.68,.26],[.36,.2]]){const q=Math.round(Math.min(half,len*f));x.globalAlpha=a*al;x.fillRect(bx+(sd?STW-e-q:e),by+y,q,1)}
-   if(y-y0-2<drop*g){x.globalAlpha=a*.3;x.fillRect(bx+(sd?STW/2:e),by+y,half,1)}}}});x.globalAlpha=1}
+ x.fillStyle='#000';c.rows.forEach(([st,hw],y)=>{if(st<0)return;let up=0;while(c.rows[y+1+up]&&c.rows[y+1+up][0]===st)up++;
+  for(const sd of[0,1]){const len=Math.max(1,hw*(.3+.24*sway(sd?8:3,st))*g-up*.4);
+   for(const[f,al]of[[1,.32],[.68,.26],[.36,.22]]){const q=Math.round(Math.min(hw,len*f));x.globalAlpha=a*al;x.fillRect(bx+STW/2+(sd?hw-q:-hw),by+y,q,1)}
+   if(up<(1.4+1.3*sway(sd?5:11,st))*g){x.globalAlpha=a*.3;x.fillRect(bx+STW/2+(sd?0:-hw),by+y,hw,1)}}});x.globalAlpha=1}
 // iron brazier: flame g=0..1 grows as it catches
 const BRW=30,BRH=62;
 function brazier(x,bx,by,seed,g){const F=(a,b,w,h,c)=>{x.fillStyle=c;x.fillRect(bx+a,by+b,w,h)};
