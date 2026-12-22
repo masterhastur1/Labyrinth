@@ -166,6 +166,10 @@ img.pix{-webkit-user-drag:none;user-select:none;pointer-events:none;image-render
 .detail .row{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 2px}.detail .row button{flex:1 1 28%}
 .detail .pri{background:#6a4a18;border-color:var(--gold)}
 .spacer{height:36vh}.spacer.tall{height:58vh}.detail.tall{max-height:56vh}
+/* landscape: item details hang from the top of the screen, card left and buttons right, so nothing needs scrolling */
+.detail.land{top:0;bottom:auto;max-width:min(640px,calc(100vw - 128px));max-height:100vh;border-top:0;border-bottom:2px solid #6a5634;border-radius:0 0 14px 14px;padding:8px 14px 10px;box-shadow:0 10px 30px #000}
+.detail.one.land{display:grid;grid-template-columns:minmax(0,1fr) 132px;gap:10px;align-items:start}.detail.one.land .card{margin:0;grid-area:1/1}.detail.one.land .row{margin:0;grid-area:1/2;flex-direction:column;flex-wrap:nowrap}.detail.one.land .row>*{flex:none!important;width:100%}
+.detail.tall.land{max-width:720px}.detail.tall.land .row{flex-wrap:nowrap}.detail.tall.land .row button{flex:1 1 0}.pkpair{display:contents}.land .pkpair{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:start}.land .pkpair .card{margin:0}
 .cmpov{position:fixed;inset:0;z-index:60;background:rgba(6,4,2,.97);display:flex;flex-direction:column;padding:10px 10px calc(10px + env(safe-area-inset-bottom));overflow-y:auto}
 .cmpov .cmpin{width:100%;max-width:820px;margin:auto;display:flex;flex-direction:column;gap:8px}
 .cmpov .row{display:flex;gap:8px;flex-wrap:wrap}.cmpov .row button{flex:1 1 28%}.cmpov .pri{background:#6a4a18;border-color:var(--gold)}
@@ -2617,16 +2621,17 @@ function gearHTML(ctx,only,dollOnly){const cls=save.cls,g=save.gear[cls],st=hero
  const slot=s=>{const it=g[s],ok=si&&sel.from!=='slot'&&(sel.from==='l'?fits(si,s):canMove(si,sel.key,s)),pk=sel&&(sel.from==='g'||sel.from==='slot')&&sel.key===s,nfit=dollOnly?ctx.list.filter(x=>fits(x,s)).length:0,big=['main','off','chest','legs'].includes(s);
   return`<button class="slot ${it?'r'+it.r:''} ${big?'bigs':''} ${ok?'ok':''} ${pk?'picked':''}" style="grid-area:${s}" data-g="${s}" aria-label="${SLOT_LABEL[s]}${it?': '+it.n:', empty'}${nfit?`, ${nfit} in stash fit`:''}">${nfit?`<i class="nfit">${nfit}</i>`:''}${it?iconSVG(it):`<svg class="ph" viewBox="0 0 24 24" fill="none" stroke="#c8b898" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[SLOT_ICON[stype(s)]]}</svg><span>${SLOT_LABEL[s].replace(/ ([LR])\d$/,' $1')}</span>`}</button>`};
  const cells=[];for(let i=0;i<ctx.cap;i++){const it=ctx.list[i];cells.push(`<button class="bc ${it?'r'+it.r:''} ${it&&multi&&multi.has(it)?'msel':''} ${sel&&sel.from==='l'&&sel.key===i?'picked':''} ${si&&sel.from==='g'&&!it?'ok':''}" data-l="${i}" aria-label="${it?it.n:'Empty slot'}${it&&multi&&multi.has(it)?', selected':''}">${it?iconSVG(it):''}${it&&multi&&multi.has(it)?'<i class="ck">✓</i>':''}</button>`)}
- let det='';
+ let det='';const land=LAND()?' land':'',gap=c=>land?'':`<div class="spacer${c}"></div>`;
  if(multi&&!dollOnly){for(const x of [...multi])if(!ctx.list.includes(x))multi.delete(x);const n=multi.size,val=[...multi].reduce((a,x)=>a+itemValue(x),0),run_=ctx.where==='run';
   det=`<div class="detail" role="region" aria-label="Selected items"><div class="row" style="align-items:center"><b style="flex:1 1 100%">${n} selected${run_?'':` · worth ${val} g`}</b>
   ${run_?`<button class="pri" data-act="mdrop" ${n?'':'disabled'}>Drop ${n}</button>`:`<button class="pri" data-act="msell" ${n?'':'disabled'}>${mConfirm?'Tap again to confirm':`Sell ${n} for ${val} g`}</button>`}
   <button data-act="mall">Select all</button><button data-act="mdone">Done</button></div><p class="help" style="margin:4px 0 0">Tap items to add or remove them.</p></div><div class="spacer"></div>`}
- else if(sel&&sel.from==='slot'){const sk=sel.key,cur=g[sk],cands=ctx.list.map((it,i)=>[it,i]).filter(([it])=>classOK(it,cls)&&slotsFor(it).includes(sk)).sort((a,b)=>b[0].r-a[0].r||b[0].l-a[0].l),pick=sel.pick!=null?ctx.list[sel.pick]:null;
-  det=`<div class="detail tall" role="region" aria-label="${SLOT_LABEL[sk]}"><div class="row"><h3 style="margin:6px auto 0 0">${SLOT_LABEL[sk]}</h3>${cur?`<button data-act="uneq">Unequip</button><button data-act="sell">Sell ${itemValue(cur)} g</button>`:''}<button data-act="desel">Close</button></div>
-  ${cur?itemCard(cur,'<small>Equipped</small>',pick?cmpPair(pick,cur):null):'<p class="help" style="margin:4px 0">Nothing equipped here.</p>'}
+ else if(sel&&sel.from==='slot'){const sk=sel.key,cur=g[sk],cands=ctx.list.map((it,i)=>[it,i]).filter(([it])=>classOK(it,cls)&&slotsFor(it).includes(sk)).sort((a,b)=>b[0].r-a[0].r||b[0].l-a[0].l),pick=sel.pick!=null?ctx.list[sel.pick]:null,
+   eqd=cur?itemCard(cur,'<small>Equipped</small>',pick?cmpPair(pick,cur):null):'<p class="help" style="margin:4px 0">Nothing equipped here.</p>',no=pick?`<p class="help" style="margin:0;color:#ff8a7a">${whyNot(pick,cls)}.</p>`:'';
+  det=`<div class="detail tall${land}" role="region" aria-label="${SLOT_LABEL[sk]}"><div class="row"><h3 style="margin:6px auto 0 0">${SLOT_LABEL[sk]}</h3>${land&&pick&&canEquip(pick,cls)?'<button class="pri" data-act="eqpick">Equip</button>':''}${cur?`<button data-act="uneq">Unequip</button><button data-act="sell">Sell ${itemValue(cur)} g</button>`:''}<button data-act="desel">Close</button></div>
+  ${land?`<div class="pkpair">${eqd}${pick?itemCard(pick,null,cmpPair(pick,cur)):''}</div>${pick&&!canEquip(pick,cls)?no:''}`:eqd}
   <h3 style="margin:12px 0 6px">From your stash · ${cands.length} fit</h3>${cands.length?`<div class="bag">${cands.map(([it,i])=>`<button class="pk cellb r${it.r} ${sel.pick===i?'picked':''}" data-pick="${i}" aria-label="${it.n}">${iconSVG(it)}</button>`).join('')}</div>`:`<p class="help" style="margin:0">No items in your stash fit this slot.</p>`}
-  ${pick?`${itemCard(pick,null,cmpPair(pick,cur))}<div class="row">${canEquip(pick,cls)?`<button class="pri" data-act="eqpick">Equip ${pick.n}</button>`:`<p class="help" style="margin:0;color:#ff8a7a">${whyNot(pick,cls)}.</p>`}</div>`:''}</div><div class="spacer tall"></div>`}
+  ${pick&&!land?`${itemCard(pick,null,cmpPair(pick,cur))}<div class="row">${canEquip(pick,cls)?`<button class="pri" data-act="eqpick">Equip ${pick.n}</button>`:no}</div>`:''}</div>${gap(' tall')}`}
  else if(si){const B=BASES[si.b];let acts='';
   if(sel.from==='l'){acts+=canEquip(si,cls)?`<button class="pri" data-act="eq">Equip</button>`:`<p class="help" style="flex-basis:100%;margin:0;color:${si.b==='glyph'?'#cbb8a0':'#ff8a7a'}">${whyNot(si,cls)}.</p>`;
    acts+=ctx.where==='run'?`<button data-act="drop">Drop</button>`:si.b==='glyph'?'':`<button data-act="sell">Sell ${itemValue(si)} g</button>`}
@@ -2642,7 +2647,7 @@ function gearHTML(ctx,only,dollOnly){const cls=save.cls,g=save.gear[cls],st=hero
     ${also&&g[also]?`<p class="cmpwarn">Equipping this also takes off your ${SLOT_LABEL[also]} (${g[also].n}).</p>`:''}
     ${cs==='off'&&PAIRS.has(si.b)?OFF_NOTE:''}
     <div class="row">${acts}<button data-act="desel">Close</button></div></div></div>`}
-  else det=`<div class="detail" role="region" aria-label="Item details"><div class="row">${acts}<button data-act="desel">Close</button></div>${itemCard(si)}</div><div class="spacer"></div>`}
+  else det=`<div class="detail one${land}" role="region" aria-label="Item details"><div class="row">${acts}<button data-act="desel">Close</button></div>${itemCard(si)}</div>${gap('')}`}
  if(dollOnly)return`<div class="inv"><div class="doll">${EQUIP_SLOTS.map(slot).join('')}</div></div>${det}`;
  if(only)return`<div class="inv"><div class="baghead"><b>${ctx.title}</b><span>${ctx.list.length} / ${ctx.cap}</span></div>${only}<div class="bag big">${cells.join('')}</div></div>${det}`;
  return`<div class="inv"><div class="doll">${EQUIP_SLOTS.map(slot).join('')}</div>
@@ -2670,7 +2675,7 @@ function tap(cell,ctx){if(multi&&!ctx.dollOnly){if(cell.dataset.l!=null){const i
   if(si&&sel.from==='g'&&!ctx.list[i]){dropOn({it:si,from:'g',key:sel.key},{l:i},ctx);return}
   sel=ctx.list[i]&&!(sel&&sel.from==='l'&&sel.key===i)?{from:'l',key:i}:null}
  ctx.refresh();
- if(sel&&sel.from==='l'){const d=(ctx===invCtx?invEl:campEl).querySelector('.doll');if(d)d.scrollIntoView({block:'start'})}}
+ if(sel&&sel.from==='l'&&!LAND()){const d=(ctx===invCtx?invEl:campEl).querySelector('.doll');if(d)d.scrollIntoView({block:'start'})}}
 function act(a,ctx){const cls=save.cls,g=save.gear[cls],list=ctx.list,it=selItem(ctx);
  if(a==='mall'){if(!multi)multi=new Set();list.forEach(x=>multi.add(x));mConfirm=false;ctx.refresh();return}
  if(a==='mdone'){multi=null;mConfirm=false;ctx.refresh();return}
