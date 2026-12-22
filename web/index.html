@@ -243,7 +243,7 @@ const CLASSES={
    attributes existed, because an average hero starts with 10 of each. ATTR_DMG says which attributes raise a class's attacks and
    skills, and by how much per point: strength for melee, strength and half as much dexterity for bows (KRA), intelligence for magic. */
 const ATTRS={str:'Strength',dex:'Dexterity',int:'Intelligence',vit:'Vitality'},ATTR_PTS=3;
-const ATTR_DMG={warrior:{str:.12},archer:{str:.07,dex:.035},mage:{int:.14}},DMG_KIND={warrior:'melee',archer:'bow',mage:'magic'};
+const ATTR_DMG={warrior:{str:.12},archer:{str:.07,dex:.035},mage:{int:.14}},DMG_KIND={warrior:'melee damage',archer:'damage',mage:'magic damage'};
 const ATTR_PER={str:{armor:.4},dex:{crit:.0002,atkSpd:.0005,moveSpd:.0003},int:{mana:.5,cdr:.001},vit:{hp:1,block:.0002}};
 const ATTR_CAP={crit:.1,atkSpd:.2,moveSpd:.1,cdr:.2,block:.05};// most that attributes alone can add to each percentage
 const SKILLS={
@@ -2609,7 +2609,7 @@ function statRows(st){const pc=v=>Math.round(v*100)+'%';
 const atRefUsed=cls=>(save.attrRef[cls]||0)>0;
 let atPend={},atFor=null,atRefArm=false;const atStaged=()=>Object.values(atPend).reduce((a,b)=>a+b,0);
 const fmtGives=o=>Object.entries(o).map(([s,v])=>s==='dmg'||s==='armor'?`+${v.toFixed(1)} ${s==='dmg'?'§':'armor'}`:STAT[s][1]==='pct'?`+${(v*100).toFixed(1)}% ${STAT[s][0].toLowerCase()}`:`+${Math.round(v)} ${STAT[s][0].toLowerCase()}`).join(', ');
-const givesText=(k,a,v)=>fmtGives(attrGives(k,a,v)).replace('§',DMG_KIND[k]+' damage');
+const givesText=(k,a,v)=>fmtGives(attrGives(k,a,v)).replace('§',DMG_KIND[k]);
 function attrHTML(cls){if(atFor!==save.char){atFor=save.char;atPend={};atRefArm=false}
  const used=atRefUsed(cls),sp=atSpent(cls),cur=heroStats(cls).attr,left=atPoints(cls)-atStaged();
  return`<div class="skhead athead"><h3>Attributes</h3><div class="skpts"><b>${left}</b><small>point${left===1?'':'s'} to spend</small></div></div>
