@@ -168,7 +168,7 @@ img.pix{-webkit-user-drag:none;user-select:none;pointer-events:none;image-render
 #menu{position:fixed;left:0;right:0;bottom:0;height:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:0 24px 24px}
 #menu button{width:100%;max-width:280px;min-height:52px;padding:4px 10px;font:800 17px/1.2 Cinzel,serif;letter-spacing:1px;color:#e4e1e8;background:linear-gradient(#34323a,#1d1b21);border:2px solid #5a585e;border-radius:3px;box-shadow:inset 0 1px 0 #77757f,0 3px 0 #0d0c0f}
 #menu button:active{background:#4a3018;border-color:var(--gold);color:var(--gold)}#menu small{display:block;font:600 11px/1.3 Inter,sans-serif;letter-spacing:0;color:#ffb060}
-@media (orientation:landscape){#menu{height:auto;gap:6px;padding:0 24px 12px}#menu button{min-height:44px;font-size:15px}}
+@media (orientation:landscape){#menu{height:auto;gap:5px;padding:0 24px 10px}#menu button{min-height:40px;padding:1px 10px;font-size:14px;line-height:1.1}}
 #pause{background:rgba(0,0,0,.72);align-items:center}
 #pause .panel{text-align:center;max-width:320px}
 #pause button{width:100%;margin-top:10px}
@@ -3000,7 +3000,8 @@ return{enter,step,render,pointer,click,flame,testGlyphs,pageIcon,use:()=>{if(st.
 
 /* ================= Title screen (v83) =================
    Shown once when the app opens: black screen, DESCENT fades in (white), then a much smaller INTO THE, then LABYRINTH
-   (gray cracked stone laid in courses like the dungeon walls) while two braziers catch fire. Holds TITLE_HOLD seconds
+   (gray cracked stone laid in courses like the dungeon walls) while two braziers catch fire, then a
+   dark staircase going down between them, with shadows that move with the flames (v96). Holds TITLE_HOLD seconds
    once everything is showing (a tap skips it), fades out, then the menu screen opens over the same art (G.mode 'menu').
    Drawn at art resolution on a small canvas and scaled up, so every pixel matches the game's pixel art. */
 const TITLE_HOLD=7;
@@ -3008,7 +3009,7 @@ const TITLESCR=(()=>{
 // word shapes: [width in pixels, one hex number per row, leftmost pixel = top bit]
 const WORDS={des:[147,'fffc00001c01ff8007fe0000e08007f8e000e 7e3f00fffc07ef801fdf87ffe0c007f0ffffe 7e0fc0fc0c0f81807e0387e060e003f0c1f06 7e07e0fc040f0080fc0187e020f003f081f02 7e03f0fc001f0000f80087e000f803f081f02 7e03f0fc001f8001f80087e000fc03f001f00 7e03f8fc001fc001f80007e000fe03f001f00 7e01f8fc001ff003f00007e000ff83f001f00 7e01f8fc080ffe03f00007e040ffc3f001f00 7e01f8fc180fff83f00007e0c0fde3f001f00 7e01f8fff807ffc3f00007ffc0fcf3f001f00 7e01f8fff801ffc3f00007ffc0fc7bf001f00 7e01f8fc18007fe3f00007e0c0fc3ff001f00 7e03f8fc08001fe3f00047e040fc1ff001f00 7e03f0fc000807e1f800c7e000fc0ff001f00 7e03f0fc011803e1f800c7e008fc07f001f00 7e07e0fc011803e0f800c7e008fc01f001f00 7e0fc0fc021c03c0fc01c7e010fc00f001f00 7e3f00fc061e03807e0387e030fc007001f00 fffc00fffe0fdf001fff07fff0fc003003f80 000001fffe03fc0007fc0ffff1fe001007fc0'],into:[67,'c839fe3f00ff39cfc cc383061801830ce0 ce3830e1c01830ce0 cf3830e1c01830ce0 cfb830c0c0183fcfc cef830e1c01830ce0 ce7830e1c01830ce0 ce383061801830ce2 ce18303f001831cfe'],lab:[200,'ffc000000007ffe0ffe03f3fffc00ff88003fe70001cff81ff 7f0000030003fffc3fc01c1ffff007f0c001fc7ffffc7f00fe 7f0000030003f8fe1fc0381fc3f807f0e001fc70fe1c7f00fe 7f0000038003f8fe1fe0381fc3f807f0f001fc40fe047f00fe 7f0000078003f87e0fe0701fc1fc07f0f801fc40fe047f00fe 7f000007c003f87e07f0601fc1fc07f0fe01fc40fe047f00fe 7f00000fc003f87e07f0e01fc1fc07f0ff01fc00fe007f00fe 7f00000fe003f87e03f9c01fc1fc07f0ff81fc00fe007f00fe 7f00001fe003f8fe01f9801fc3f807f0ffc1fc00fe007f00fe 7f00001ff003f9f801ff801fc3f807f0ffe1fc00fe007f00fe 7f00003ff003f9fc00ff001fc7f007f0fef1fc00fe007ffffe 7f000033f803f8fe00fe001fdfc007f0fe79fc00fe007ffffe 7f000033f803f87f007e001fcfc007f0fe3dfc00fe007f00fe 7f000071fc03f87f807e001fc7e007f0fe1ffc00fe007f00fe 7f000061fc03f83f807e001fc7f007f0fe0ffc00fe007f00fe 7f0020e1fc03f83f807e001fc7f807f0fe07fc00fe007f00fe 7f0020fffe03f83f807e001fc7fc07f0fe03fc00fe007f00fe 7f0061fffe03f87f807e001fc3fc07f0fe00fc00fe007f00fe 7f00c1c07f03f87f007e001fc3fe07f0fe007c00fe007f00fe 7f01c3807f03f8ff007e001fc1ff07f0fe003c00fe007f00fe 7fffc3807f83fffc00fe001fc0ff07f0fe001c00fe007f00fe ffffc7803fc7fff001ff803ff03fcff8fe000c00fe00ff81ff 00000f807fe000000000000000000001ff000401ff00000000']};
 // timeline in seconds: [start, length] of each fade
-const T0={des:[.4,1.3],into:[1.9,.9],lab:[3,2]},FULL=T0.lab[0]+T0.lab[1],OUT=.7,END=FULL+TITLE_HOLD+OUT;
+const T0={des:[.4,1.3],into:[1.9,.9],lab:[3,2],stair:[5.1,1.9]},FULL=T0.stair[0]+T0.stair[1],OUT=.7,END=FULL+TITLE_HOLD+OUT;
 const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 const ease=u=>{u=Math.max(0,Math.min(1,u));return u*u*(3-2*u)},fade=k=>ease((t-T0[k][0])/T0[k][1]);
 let t=0,skip=0,menuT=0,done=null,des=null,into=null,lab=null,buf=null;
@@ -3036,6 +3037,29 @@ function stone(def){const g=bits(def),w=def[0],h=g.length,R=rng(4177),D=3,c=mk(w
    b+=R()<.75?1:0;if(R()<.55)a+=dir;if(R()<.15)dir=-dir}}
  return c}
 function build(){des=plain(WORDS.des,v=>v<.55?'#ffffff':v<.85?'#f1f0f4':'#dcdae2');into=plain(WORDS.into,()=>'#b9b6c0');lab=stone(WORDS.lab)}
+// the way down: a stone-edged stairwell seen from its top step; each step is narrower and darker until the last is lost in the black
+const STW=94,SC={};
+function stairs(h){if(SC[h])return SC[h];const R=rng(907),c=mk(STW,h),x=c.getContext('2d'),tone=[[133,131,138],[121,119,126],[143,141,148],[114,112,119]];
+ const P=(a,b,col,k)=>{x.fillStyle=`rgb(${col.map(v=>Math.round(v*k)).join()})`;x.fillRect(a,b,1,1)};
+ const lit=y=>Math.pow(Math.max(0,1-y/(h-2)),1.25)*.88,block=(w)=>{const m={};return(i,j)=>{const k=Math.floor(i/w)+','+j;return m[k]||(m[k]=tone[Math.floor(R()*4)])}},cope=block(12),side=block(7),tread=block(17),wall=block(9);
+ const n=h>50?7:5,EDGE=6,LIP=6,ys=[LIP];{let sum=0;const q=[];for(let i=0;i<n;i++){q.push(Math.pow(.86,i));sum+=q[i]}let y=LIP;for(let i=0;i<n;i++){y+=q[i]/sum*(h-LIP);ys.push(Math.round(y))}}
+ for(let y=0;y<h;y++){const k=lit(y),e=Math.round(y*.16);// the well narrows as it drops
+  for(let i=e;i<STW-e;i++){const d=Math.min(i-e,STW-1-e-i);let col,m=k;
+   if(y<LIP){const sm=(i+4)%12===0;col=cope(i+4,0);m=y===0?1.3:y===LIP-1?.45:sm?.5:.95;if(d===0)m*=.7}
+   else if(d<EDGE){const j=Math.floor(y/7);col=side(i<STW/2?0:7,j+(i<STW/2?0:50));m*=y%7===6?.45:d===0?.6:d===EDGE-1?1.15:.8}
+   else{let st=0;while(st<n-1&&y>=ys[st+1])st++;const y0=ys[st],y1=ys[st+1],in0=EDGE+2+st*3;
+    if(d<in0){col=wall(i,Math.floor(y/5));m*=(y%5===4||(i+(Math.floor(y/5)%2)*4)%9===0)?.18:.34}// side wall in shadow
+    else{const sm=(i+st*7)%17===0;col=tread(i+st*7,st);m*=y-y0<2?.12:y===y1-1?1.25:sm?.45:.72;if(d===in0)m*=.5}}
+   if(R()<.12)m*=.8;P(i,y,col,m)}}
+ // cracks and chipped corners
+ x.fillStyle='#0b0a0d';for(const[a,b,L]of[[20,1,6],[61,0,8],[78,2,4],[36,LIP+4,7],[56,Math.round(h*.35),6]]){let i=a,y=b;for(let j=0;j<L&&y<h;j++){x.fillRect(i,y,1,1);if(R()<.7)y++;i+=R()<.5?1:-1}}x.clearRect(0,0,2,1);x.clearRect(STW-3,0,3,1);x.clearRect(STW-1,1,1,1);x.clearRect(44,0,3,1);
+ c.steps=ys.slice(0,n).map((y,i)=>[y,ys[i+1],EDGE+2+i*3]);return SC[h]=c}
+// firelight on the steps: each side wall throws a soft shadow across the treads that stretches and shrinks as its brazier flickers
+function stairShade(x,c,bx,by,a,g){const ft=Math.floor(t*14)/14,sway=(k,i)=>.55*Math.sin(ft*2.3+k+i*.35)+.3*Math.sin(ft*5.9+k*2.1+i*.6)+.15*Math.sin(ft*13+k*3.7);
+ x.fillStyle='#000';c.steps.forEach(([y0,y1,ins],i)=>{for(const sd of[0,1]){const w=(9+i*1.2+7*sway(sd?8:3,i))*g,drop=1.5+1.3*sway(sd?5:11,i);
+  for(let y=y0+2;y<y1;y++){const e=Math.round(y*.16)+ins,half=STW/2-e,len=Math.max(1,w-(y-y0)*.5);
+   for(const[f,al]of[[1,.34],[.68,.26],[.36,.2]]){const q=Math.round(Math.min(half,len*f));x.globalAlpha=a*al;x.fillRect(bx+(sd?STW-e-q:e),by+y,q,1)}
+   if(y-y0-2<drop*g){x.globalAlpha=a*.3;x.fillRect(bx+(sd?STW/2:e),by+y,half,1)}}}});x.globalAlpha=1}
 // iron brazier: flame g=0..1 grows as it catches
 const BRW=30,BRH=62;
 function brazier(x,bx,by,seed,g){const F=(a,b,w,h,c)=>{x.fillStyle=c;x.fillRect(bx+a,by+b,w,h)};
@@ -3053,16 +3077,17 @@ function brazier(x,bx,by,seed,g){const F=(a,b,w,h,c)=>{x.fillStyle=c;x.fillRect(
  x.globalAlpha=1}
 function glow(x,gx,gy,r,a){const g=x.createRadialGradient(gx,gy,0,gx,gy,r);g.addColorStop(0,`rgba(255,140,50,${a})`);g.addColorStop(.5,`rgba(255,110,40,${a*.35})`);g.addColorStop(1,'rgba(255,100,30,0)');x.fillStyle=g;x.fillRect(gx-r,gy-r,r*2,r*2)}
 function render(){if(!lab)build();
- const menu=G.mode==='menu',land=W>H,gap=land?9:13,LW=lab.width,textH=des.height+into.height+lab.height+gap*2;
+ const menu=G.mode==='menu',land=W>H,gap=land?(menu?6:9):13,STMIN=land?(menu?41:56):0,LW=lab.width,textH=des.height+into.height+lab.height+gap*2;
  // art-pixel size in half steps so it stays crisp on phone screens
- const fit=Math.min(W*(land?.66:.86)/LW,(land&&menu?H-214:H*(land?.8:.6))/textH),s=Math.max(1,Math.floor(fit*2)/2),aw=Math.ceil(W/s),ah=Math.ceil(H/s);
+ const fit=Math.min(W*(land?.66:.86)/LW,(land&&menu?H-189:H*(land?.88:.6))/(textH+STMIN)),s=Math.max(1,Math.floor(fit*2)/2),aw=Math.ceil(W/s),ah=Math.ceil(H/s);
  if(!buf||buf.width!==aw||buf.height!==ah)buf=mk(aw,ah);const x=buf.getContext('2d');x.globalAlpha=1;x.globalCompositeOperation='source-over';x.fillStyle='#000';x.fillRect(0,0,aw,ah);
- const side=(aw-LW)/2,beside=side>=BRW+6,below=!beside&&ah>=textH+BRH+30,cx=aw/2,top=Math.round(((menu?(land?H-206:H*.52)/s:ah)-textH-(below?BRH+20:0))/2);
+ // braziers stand beside LABYRINTH in landscape and below it upright; the staircase always sits under the word, between them
+ const side=(aw-LW)/2,beside=land&&side>=BRW+6,below=!beside&&ah>=textH+BRH+30,cx=aw/2,area=(menu?(land?H-189:H*.52)/s:ah),stH=below?BRH+12:Math.min(56,Math.floor(area-textH-(menu?11:5))),top=Math.max(land?6:1,Math.round((area-textH-(below?BRH+20:stH>=24?stH+4:0))/2));
  const yI=top+des.height+gap,yL=yI+into.height+gap,g=ease((t-T0.lab[0]-.3)/1.5);
  const by=beside?Math.round(yL+lab.height-BRH+4):yL+lab.height+20,bl=beside?Math.round(side/2-BRW/2):Math.round(cx-LW*.36-BRW/2),brs=[[bl,by,3],[aw-bl-BRW,by,8]];
  const flick=k=>.85+.1*Math.sin(t*11+k)+.05*Math.sin(t*23+k*2);
  const put=(img,y,a)=>{if(a>0){x.globalAlpha=a;x.drawImage(img,Math.round(cx-img.width/2),y);x.globalAlpha=1}};
- put(des,top,fade('des'));put(into,yI,fade('into'));put(lab,yL,fade('lab'));
+ put(des,top,fade('des'));put(into,yI,fade('into'));put(lab,yL,fade('lab'));if(stH>=24&&fade('stair')>0){const sc=stairs(stH),sy=yL+lab.height+(below?8:3);put(sc,sy,fade('stair'));stairShade(x,sc,Math.round(cx-STW/2),sy,fade('stair'),beside||below?g:0)}
  if(beside||below){const a=ease((t-T0.lab[0]+.4)/1);
   // firelight only catches what is already there (multiply-style warm tint), then a soft glow in the air
   if(g>0){x.globalCompositeOperation='overlay';for(const[a0,b0,k]of brs)glow(x,a0+BRW/2,b0+20,100,.75*g*flick(k));x.globalCompositeOperation='lighter';for(const[a0,b0,k]of brs)glow(x,a0+BRW/2,b0+20,46,.26*g*flick(k));x.globalCompositeOperation='source-over'}
@@ -3083,9 +3108,9 @@ function frame(now){const dt=Math.min(.1,(now-last)/1000);last=now;
 function rotatePrompt(){X.fillStyle='rgba(5,4,3,.92)';X.fillRect(0,0,W,H);const cx=W/2,cy=H/2-30;X.save();X.translate(cx,cy);X.rotate(-Math.PI/2*Math.min(1,(performance.now()/1000%2.4)/1.2));X.strokeStyle='#f0c070';X.lineWidth=3;X.strokeRect(-22,-38,44,76);X.fillStyle='#f0c070';X.fillRect(-6,28,12,3);X.restore();
  X.textAlign='center';X.font='800 20px Cinzel,serif';X.fillStyle='#f0c070';X.fillText('Turn your phone sideways',cx,cy+80);X.font='14px Inter,sans-serif';X.fillStyle='#cbb8a0';X.fillText('Landscape mode is on. Turn it off in camp Settings.',cx,cy+106);X.fillText('The game is paused.',cx,cy+126)}
 // title (tap skips) -> main menu -> Continue / New Game / Character Select / Settings
-const menuEl=document.getElementById('menu'),fadeIn=el=>{if(el.animate)el.animate([{opacity:0},{opacity:1}],500)};
+const menuEl=document.getElementById('menu'),fadeIn=(el,delay)=>{if(el.animate)el.animate([{opacity:0},{opacity:1}],{duration:500,delay:delay||0,fill:'backwards'})};
 function showMenu(){TITLESCR.menu();const ch=activeChar(),b=menuEl.querySelector('[data-menu=cont]');
- b.disabled=!ch;b.innerHTML='Continue'+(ch?`<small>${esc(heroName(ch))}, level ${save.lv[ch.cls].l}${ch.hc?' · Hardcore':''}</small>`:'');menuEl.querySelector('[data-menu=chars]').disabled=!ch&&!crypt.length;menuEl.classList.remove('hidden');fadeIn(menuEl);
+ b.disabled=!ch;b.innerHTML='Continue'+(ch?`<small>${esc(heroName(ch))}, level ${save.lv[ch.cls].l}${ch.hc?' · Hardcore':''}</small>`:'');menuEl.querySelector('[data-menu=chars]').disabled=!ch&&!crypt.length;menuEl.classList.remove('hidden');fadeIn(menuEl,450);
  if(backMsg&&backMsg.hc){const m=backMsg;backMsg=null;deadSheet(m.s)}}
 // Continue always starts in camp, even if the app was closed or crashed mid-run (KRA): see settleRun
 function intoCamp(){if(save.opt.landscape)tryLandscape();const m=backMsg;backMsg=null;TOWN.enter('menu',m&&m.s,m&&m.cls)}
