@@ -1157,13 +1157,15 @@ const LAND=()=>!!save.opt.landscape&&W>H,needRotate=()=>!!save.opt.landscape&&W<
 function tryLandscape(){const lock=()=>{try{const q=screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape');if(q&&q.catch)q.catch(()=>{})}catch(_){}};
  try{const d=document.documentElement;if(!document.fullscreenElement&&d.requestFullscreen){const q=d.requestFullscreen();if(q&&q.then)q.then(lock).catch(()=>{});else lock()}else lock()}catch(_){}}
 function leaveLandscape(){try{screen.orientation&&screen.orientation.unlock&&screen.orientation.unlock()}catch(_){}try{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}catch(_){}}
-function layoutL(){const g=Math.max(30,Math.min(40,H*.1)),by=H-g-8,sz=Math.max(30,Math.min(42,W*.34/4-6)),gap=6,sx=W/2-(4*sz+3*gap)/2,ms=Math.min(150,H*.36),R0=W+4,gp=Math.max(8,Math.min(24,(W/2-(4*sz+3*gap)/2-2*g-170)/2));/* globe-to-belt gap; on narrow screens split the room with the skill buttons *//* globes hug the potion belt; buttons and move circle sit by the edges */
+/* v107 (KRA, layout 1A): three skill buttons and the ultimate in one even arc around Attack, skills from the bottom up, ultimate at the top. Angles in degrees, counter-clockwise from the right. */
+function skillArc(ax,ay,R,from,to,r,ur){const at=(i,q)=>{const a=(from+(to-from)*i/3)*Math.PI/180;return{x:ax+R*Math.cos(a),y:ay-R*Math.sin(a),r:q}};return{s0:at(0,r),s1:at(1,r),s2:at(2,r),ult:at(3,ur)}}
+function layoutL(){const g=Math.max(30,Math.min(40,H*.1)),by=H-g-8,sz=Math.max(30,Math.min(42,W*.34/4-6)),gap=6,sx=W/2-(4*sz+3*gap)/2,ms=Math.min(150,H*.36),R0=W+4,gp=Math.max(8,Math.min(24,(W/2-(4*sz+3*gap)/2-2*g-192)/2));/* globe-to-belt gap; on narrow screens split the room with the skill buttons *//* globes hug the potion belt; buttons and move circle sit by the edges */
  return{g,ms,land:true,hp:{x:sx-gp-g,y:by,r:g},mp:{x:sx+4*sz+3*gap+gp+g,y:by,r:g},slots:SLOTS.map((k,i)=>({k,i,x:sx+i*(sz+gap),y:H-sz-8,s:sz})),
-  atk:{x:R0-62,y:H-58,r:42},s0:{x:R0-150,y:H-42,r:28},s1:{x:R0-132,y:H-122,r:28},ult:{x:R0-56,y:H-150,r:31},
+  atk:{x:R0-62,y:H-58,r:42},...skillArc(R0-62,H-58,107,193,84,28,31),
   pause:{x:232,y:32,r:21},bag:{x:W-ms-42,y:32,r:21},joyTop:H-8,joyHint:{x:74,y:H-82}}}
 function layout(){if(LAND())return layoutL();const g=Math.max(36,Math.min(46,W*.11)),by=H-g-10,base=by-g,sz=Math.max(30,Math.min(48,(W-4*g-40)/4-6)),gap=6,sx=W/2-(4*sz+3*gap)/2,ms=Math.min(128,W*.3);
  return{g,ms,hp:{x:g+10,y:by,r:g},mp:{x:W-g-10,y:by,r:g},slots:SLOTS.map((k,i)=>({k,i,x:sx+i*(sz+gap),y:by-sz/2,s:sz})),
-  atk:{x:W-80,y:base-70,r:44},s0:{x:W-162,y:base-28,r:30},s1:{x:W-176,y:base-108,r:30},ult:{x:W-98,y:base-160,r:33},
+  atk:{x:W-80,y:base-70,r:44},...skillArc(W-80,base-70,106,206,71,30,33),
   pause:{x:W-ms-38,y:32,r:21},bag:{x:W-ms-38,y:82,r:21},joyTop:base-8}}
 const inC=(b,x,y)=>hyp(x-b.x,y-b.y)<b.r+6;
 C.addEventListener('pointerdown',e=>{if(G.mode==='title'){e.preventDefault();TITLESCR.tap();return}if(G.mode==='town'&&!needRotate()){e.preventDefault();TOWN.pointer(e);return}if(G.mode!=='play'||G.paused||needRotate())return;e.preventDefault();const L=layout(),x=e.clientX,y=e.clientY;
@@ -1171,7 +1173,7 @@ C.addEventListener('pointerdown',e=>{if(G.mode==='title'){e.preventDefault();TIT
  {const mr=mapRect(L);if(x>=mr.x&&x<=mr.x+mr.w&&y>=mr.y&&y<=mr.y+mr.h){G.mapBig=true;return}}
  if(inC(L.pause,x,y)){setPause(true);return}
  if(inC(L.bag,x,y)){openInv();return}
- let hit=null;if(inC(L.atk,x,y))hit='atk';else if(inC(L.s0,x,y))hit='s0';else if(inC(L.s1,x,y))hit='s1';else if(inC(L.ult,x,y))hit='ult';
+ let hit=null;if(inC(L.atk,x,y))hit='atk';else if(inC(L.s0,x,y))hit='s0';else if(inC(L.s1,x,y))hit='s1';else if(inC(L.s2,x,y))hit='s2';else if(inC(L.ult,x,y))hit='ult';
  else for(const s of L.slots)if(x>=s.x-3&&x<=s.x+s.s+3&&y>=s.y-3&&y<=s.y+s.s+3)hit='i'+s.i;
  if(!hit){if(inC(L.hp,x,y))hit='i'+SLOTS.indexOf('hpot');else if(inC(L.mp,x,y))hit='i'+SLOTS.indexOf('mpot')}/* tapping a globe drinks that potion */
  const tk=hit?null:itemAt(x,y);
@@ -1954,6 +1956,9 @@ function hud(){const r=run,p=r.players[0],L=layout(),lv=save.lv[p.cls];
  circle(L.atk.x,L.atk.y,L.atk.r,input.atk!==null?'rgba(220,80,50,.6)':'rgba(200,60,40,.35)','rgba(255,200,160,.6)',2);
  X.font='800 13px Cinzel,serif';X.textAlign='center';X.fillStyle='#fff';X.fillText('ATTACK',L.atk.x,L.atk.y+5);
  p.skills.forEach((k,i)=>{const S=SKILLS[k],b=L['s'+i],mx=S.cd*(1-p.cdr);skillBtn(b,S.name.toUpperCase(),Math.max(0,p.scd[i]/mx),Math.max(0,p.scd[i]),p.mana>=S.cost,'rgba(70,90,170,.5)',pr('s'+i))});
+ for(let i=p.skills.length;i<3;i++){const b=L['s'+i];/* empty slot: swallows taps, does nothing until heroes can carry a third skill */
+  circle(b.x,b.y,b.r,'rgba(20,16,14,.5)');X.setLineDash([5,5]);circle(b.x,b.y,b.r-1,null,'rgba(255,230,190,.35)',1.5);X.setLineDash([]);
+  X.font='600 10px Inter,sans-serif';X.textAlign='center';X.fillStyle='rgba(239,226,204,.45)';X.fillText('EMPTY',b.x,b.y+4)}
  const u=L.ult,ready=p.ult>=100;
  if(ready)circle(u.x,u.y,u.r+6+Math.sin(r.time*6)*2,'rgba(255,200,60,.25)');
  circle(u.x,u.y,u.r,ready?'rgba(200,140,30,.7)':'rgba(40,30,20,.6)',null);
