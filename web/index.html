@@ -721,9 +721,10 @@ const STAT={
  ultCharge:['Ultimate charge','pct',.03,.07],gf:['Gold find','pct',.03,.08],mf:['Magic find','pct',.02,.06],block:['Block chance','pct',0,0],
  str:['Strength','int',1,4],dex:['Dexterity','int',1,4],int:['Intelligence','int',1,4],vit:['Vitality','int',1,4],
  // immunity affixes: only on Legendary+ trinkets, only as the first affix (see IMMUNITY below)
- immPoison:['Immunity: Poison','flag',0,0],immBurn:['Immunity: Burning','flag',0,0],immCold:['Immunity: Chilled and Frozen','flag',0,0]};
+ immPoison:['Immunity: Poison','flag',0,0],immBurn:['Immunity: Burning','flag',0,0],immCold:['Immunity: Chilled and Frozen','flag',0,0],
+ immStun:['Immunity: Stun','flag',0,0],immBleed:['Immunity: Bleeding','flag',0,0],immPin:['Immunity: Pinned','flag',0,0]};
 // Status effects a trinket can grant immunity to. When a new crowd-control effect is added, decide whether it joins this table.
-const IMMUNITY=['immPoison','immBurn','immCold'],IMMUNE_CHANCE={4:.15,5:.2,6:.25};
+const IMMUNITY=['immPoison','immBurn','immCold','immStun','immBleed','immPin'],IMMUNE_CHANCE={4:.03,5:.05,6:.08};
 const CAPS={
  main:{str:[2,6],dex:[2,6],int:[2,6],vit:[2,6],dmg:[3,8],dmgPct:[.08,.25],atkSpd:[.05,.12],crit:[.02,.04],critDmg:[.1,.25],lifeSteal:[.01,.03]},
  off:{hp:[10,22],armor:[4,10],mana:[8,20]},
@@ -865,7 +866,7 @@ function heroStats(k){const c=CLASSES[k],L=save.lv[k].l,u=save.up,g=save.gear[k]
   dmg:(c.dmg*(1+.05*(L-1))+s.dmg)*(1+UP_PER.mig*u.mig)*(1+s.dmgPct),
   mana:Math.round(c.mana+4*(L-1)+s.mana),mreg:c.mreg*(1+.03*(L-1))+s.mreg,
   spd:c.spd*(1+UP_PER.spd*u.spd)*(1+Math.min(.4,s.moveSpd)),atkSpd:(1+Math.max(-.5,s.atkSpd))*(twinDaggers(k,g)?TWIN_SPD:1)-1,crit:Math.min(.6,.05+s.crit),critMult:1.5+s.critDmg,
-  armor:s.armor,lifeSteal:Math.min(.15,s.lifeSteal),cdr:Math.min(.4,s.cdr+UP_PER.cdr*(u.cdr||0)),ultCharge:s.ultCharge,gf:s.gf+UP_PER.gf*(u.gf||0),mf:s.mf+UP_PER.mf*(u.mf||0)+(isHC()?HC_MF:0),block:Math.min(.5,s.block),immPoison:s.immPoison>0,immBurn:s.immBurn>0,immCold:s.immCold>0},B=save.boons&&save.boons[k]||[];
+  armor:s.armor,lifeSteal:Math.min(.15,s.lifeSteal),cdr:Math.min(.4,s.cdr+UP_PER.cdr*(u.cdr||0)),ultCharge:s.ultCharge,gf:s.gf+UP_PER.gf*(u.gf||0),mf:s.mf+UP_PER.mf*(u.mf||0)+(isHC()?HC_MF:0),block:Math.min(.5,s.block),immPoison:s.immPoison>0,immBurn:s.immBurn>0,immCold:s.immCold>0,immStun:s.immStun>0,immBleed:s.immBleed>0,immPin:s.immPin>0},B=save.boons&&save.boons[k]||[];
  return boonStats(treeStats(o,k,g),B,s,u)}
 function boonStats(o,B,s,u){const h=b=>B.includes(b);
  if(h('mountain'))o.maxhp=Math.round(o.maxhp*1.25);if(h('dragon'))o.dmg*=1.15;if(h('stag'))o.spd*=1.15;if(h('panther'))o.atkSpd+=.2;
@@ -1151,7 +1152,7 @@ function makeBoss(bt,x,y){const d=run.depth,B=BOSSES[bt],hm=monHP(d);
  return{boss:true,bt,name:B.name,x,y,r:B.r,hp:B.hp*hm,maxhp:B.hp*hm,spd:B.spd,dmg:B.dmg*monDMG(d),col:B.col,cd:1,mcd:2,active:false,count:0,flash:0,slow:0,charge:null,xp:150*(1+.15*(d-1)),gold:60+d*10}}
 
 function applyStats(p){const st=heroStats(p.cls),hr=p.maxhp?p.hp/p.maxhp:1,mr=p.maxmana?p.mana/p.maxmana:1;
- p.sprK=composeHero(p.cls,save.gear[p.cls]);Object.assign(p,{immPoison:st.immPoison,immBurn:st.immBurn,immCold:st.immCold,maxhp:st.maxhp,maxmana:st.mana,mreg:st.mreg,dmg:st.dmg,spd:st.spd,atkSpd:st.atkSpd,crit:st.crit,critMult:st.critMult,armor:st.armor,lifeSteal:st.lifeSteal,cdr:st.cdr,ultCharge:st.ultCharge,gf:st.gf,mf:st.mf,block:st.block,parry:st.parry||0});
+ p.sprK=composeHero(p.cls,save.gear[p.cls]);Object.assign(p,{immPoison:st.immPoison,immBurn:st.immBurn,immCold:st.immCold,immStun:st.immStun,immBleed:st.immBleed,immPin:st.immPin,maxhp:st.maxhp,maxmana:st.mana,mreg:st.mreg,dmg:st.dmg,spd:st.spd,atkSpd:st.atkSpd,crit:st.crit,critMult:st.critMult,armor:st.armor,lifeSteal:st.lifeSteal,cdr:st.cdr,ultCharge:st.ultCharge,gf:st.gf,mf:st.mf,block:st.block,parry:st.parry||0});
  {const K=kitOf(p.cls);p.skills=K.slice(0,3);p.ultK=K[3];p.k=liveRanks(p.cls,save.gear[p.cls])}
  p.hp=Math.min(p.maxhp,Math.max(1,hr*p.maxhp));p.mana=Math.min(p.maxmana,mr*p.maxmana);
  const mh=(save.gear[p.cls]||{}).main;p.range=CLASSES[p.cls].range*(p.atk==='melee'&&mh&&mh.b==='dagger'?.75:1)}// v70: daggers reach 25% less (the swipe blur scales with p.range)
@@ -1546,7 +1547,7 @@ function step(dt,cmds){const r=run;if(r.ended)return;r.time+=dt;r.shake=Math.max
    Hero timers live in p.b (seconds left, by name), points that count in p.k. On monsters: fire (burn), bld (bleed), psn (poison stacks),
    chl (chill stacks), frz (frozen), stn (stunned), pin, slw (slowed 40%), mark, wk (deals less damage).
    Resistance (KRA): elites 25%, champions 35%, bosses 50%, and bosses can't be stunned or frozen. It shortens stuns, freezes and pins,
-   and weakens slows, chills and damage over time. These effects only ever land on monsters, so none of them is in IMMUNITY. */
+   and weakens slows, chills and damage over time. No monster can stun, bleed or pin a hero yet. When one does, check p.immStun, p.immBleed or p.immPin first (trinkets, KRA). */
 const resist=e=>e.boss||e.subboss?.5:e.cond?.35:e.elite?.25:0,unshakable=e=>!!(e.boss||e.subboss||e.spawner);
 const TR=(()=>{
 const T={mul:1,shot:null},B=(p,k)=>(p.b[k]||0)>0,now=()=>run.time;
@@ -2584,7 +2585,7 @@ function itemCard(it,note,vs){const B=BASES[it.b];
  return`<div class="card${vs?' cmp':''}"><div class="ihead">${iconSVG(it)}<div><b class="rc${it.r}">${it.n}</b><small>${RN[it.r]} ${B.name}${B.type==='main'?(B.hand===2?(QUIVER_OK.has(it.b)?' · two-handed, quiver allowed':' · two-handed'):' · one-handed'+(slotsFor(it).length>1?', either hand':'')):it.b==='quiver'?' · needs a bow or crossbow':''} · ${(()=>{const ok=save.lv[save.cls].l>=itemReq(it);return`<span style="color:${ok?'inherit':'#ff6b5b'}">level ${it.l}${ok?'':' required'}</span>`})()}${B.cls?' · '+B.cls.map(c=>CLASSES[c].name).join(' or '):''}</small>${note||''}</div></div>
  <ul>${Object.entries(it.imp).map(([k,v])=>`<li class="imp">${fmtStat(k,v)}${triFor(vs,'i',k)}</li>`).join('')}${it.aff.map(([k,v])=>`<li${IMMUNITY.includes(k)?' class="immu"':''}>${fmtStat(k,v)}${triFor(vs,'a',k)}</li>`).join('')}</ul>${!vs&&PAIRS.has(it.b)&&save.gear[save.cls].off===it?OFF_NOTE:''}${!vs&&it.b==='dagger'&&save.cls==='archer'?`<p class="help" style="margin:8px 0 0">Thrown up to ${KNIFE.throw} tiles, stabs within ${KNIFE.stab}. A dagger in each hand attacks ${Math.round((TWIN_SPD-1)*100)}% faster.</p>`:''}</div>`}
 function statRows(st){const pc=v=>Math.round(v*100)+'%';
- return[['Health',st.maxhp],['Mana',st.mana],['Damage',Math.round(st.dmg)],['Armor',`${Math.round(st.armor)} (${pc(st.dr!=null?st.dr:armorDR(st.armor))})`],['Crit chance',pc(st.crit)],['Crit damage',pc(st.critMult)],['Attack speed',(st.atkSpd>=0?'+':'')+pc(st.atkSpd)],['Move speed',st.spd.toFixed(1)],['Block',pc(st.block)],['Life steal',pc(st.lifeSteal)],['Cooldowns',(st.cdr?'−':'')+pc(st.cdr)],['Magic find','+'+pc(st.mf)]].concat(st.immPoison||st.immBurn||st.immCold?[['Immune to',[st.immPoison&&'Poison',st.immBurn&&'Burning',st.immCold&&'Cold'].filter(Boolean).join(', ')]]:[])
+ return[['Health',st.maxhp],['Mana',st.mana],['Damage',Math.round(st.dmg)],['Armor',`${Math.round(st.armor)} (${pc(st.dr!=null?st.dr:armorDR(st.armor))})`],['Crit chance',pc(st.crit)],['Crit damage',pc(st.critMult)],['Attack speed',(st.atkSpd>=0?'+':'')+pc(st.atkSpd)],['Move speed',st.spd.toFixed(1)],['Block',pc(st.block)],['Life steal',pc(st.lifeSteal)],['Cooldowns',(st.cdr?'−':'')+pc(st.cdr)],['Magic find','+'+pc(st.mf)]].concat(IMMUNITY.some(k=>st[k])?[['Immune to',[st.immPoison&&'Poison',st.immBurn&&'Burning',st.immCold&&'Cold',st.immStun&&'Stun',st.immBleed&&'Bleeding',st.immPin&&'Pinned'].filter(Boolean).join(', ')]]:[])
   .map(([a,b])=>`<span>${a}<b>${b}</b></span>`).join('')}
 /* Attribute panel: + and - only stage points (atPend); nothing is spent until Confirm.
    Reset (KRA): one free reset per hero, ever, taking back every spent point. After it (save.attrRef[cls]) confirmed points are
