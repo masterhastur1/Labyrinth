@@ -1911,6 +1911,8 @@ const FLN=(()=>{const ART=ART16.open(ART_FLN),IM={};{let o=0;for(const n in ART.
  function sprite(){const f=F.map(n=>IM[n]);SPR.flenser={frames:f,white:f.map(c=>tinted(c,'#ffffff')),gold:f,w:18,h:22,sw:24}}
  const go=(e,dx,dy)=>{const r=e.r;e.r=.46;const x=e.x,y=e.y;move(e,dx,dy);e.r=r;return hyp(e.x-x,e.y-y)};// slim enough for two-tile hallways
  function make(x,y){const d=run.depth,e=makeEnemy('flenser',x,y,null,null);return Object.assign(e,{subboss:true,big:FL.big,name:'The Flenser',mode:'roam',st:null,cc:0,hc:2,wait:0})}
+ // the cleaver and the hook make a hero bleed (KRA), the charge does not
+ const cut=(p,e,k)=>{e.bleeds=1;hurtPlayer(p,e.dmg*k,e,false,by);e.bleeds=0};
  // the farthest ordinary room from the hero
  function place(){const r=run,p=r.players[0],fl=r.fl,A=fl.rooms.filter(q=>!fl.safes.includes(q)&&!wall(q.cx,q.cy)).sort((a,b)=>hyp(b.cx-p.x,b.cy-p.y)-hyp(a.cx-p.x,a.cy-p.y));if(!A.length)return;const q=A[Math.floor(Math.random()*Math.min(4,A.length))];r.sub=make(q.cx+.5,q.cy+.5);r.enemies.push(r.sub);r.rumble=3.2}
  function follow(e,f,spd,dt){const w=run.fl.w,tx=Math.floor(e.x),ty=Math.floor(e.y),c=f[ty*w+tx];if(c<=0)return false;let b=c,bx=tx,yy=ty;for(const D of DIRS){const v=f[(ty+D[1])*w+tx+D[0]];if(v>=0&&v<b){b=v;bx=tx+D[0];yy=ty+D[1]}}
@@ -1925,7 +1927,7 @@ const FLN=(()=>{const ART=ART16.open(ART_FLN),IM={};{let o=0;for(const n in ART.
   if(s){s.t=(s.t||0)+dt;
    if(s.k==='winded'){if(s.t>=s.max)e.st=null;return}
    if(s.wind>0){s.wind-=dt;if(s.k!=='cleave'&&s.max-s.wind<s.max*.5&&see){const d=td||1,o=FL[s.k];s.dx=(tp.x-e.x)/d;s.dy=(tp.y-e.y)/d;e.dir=s.dx;s.len=lane(e,s.dx,s.dy,o.len)}
-    if(s.wind<=0){s.t=0;s.wind=0;if(s.k==='cleave'){const o=FL.cleave,a=Math.atan2(s.dy,s.dx);r.shake=Math.max(r.shake,.2);for(const p of TR.bodies())if(p.alive&&inArc(e,p,a,o)&&los(e.x,e.y,p.x,p.y))hurtPlayer(p,e.dmg*o.k,e,false,by)}
+    if(s.wind<=0){s.t=0;s.wind=0;if(s.k==='cleave'){const o=FL.cleave,a=Math.atan2(s.dy,s.dx);r.shake=Math.max(r.shake,.2);for(const p of TR.bodies())if(p.alive&&inArc(e,p,a,o)&&los(e.x,e.y,p.x,p.y))cut(p,e,o.k)}
      else if(s.k==='hook'){s.d=.6;s.out=true}}return}
    if(s.k==='cleave'){if(s.t>=FL.cleave.rest){e.st=null;e.cd=FL.cleave.cd*(rage?.7:1);e.wait=.25}return}
    if(s.k==='charge'){const o=FL.charge,g=go(e,s.dx*o.spd*dt,s.dy*o.spd*dt);s.gone=(s.gone||0)+o.spd*dt;
@@ -1936,7 +1938,7 @@ const FLN=(()=>{const ART=ART16.open(ART_FLN),IM={};{let o=0;for(const n in ART.
    if(s.k==='hook'){const o=FL.hook;
     if(s.got){const p=s.got,dx=e.x-p.x,dy=e.y-p.y,d=hyp(dx,dy)||1;s.d=d;s.dx=-dx/d;s.dy=-dy/d;e.dir=s.dx;if(p.alive&&d>e.r+p.r+.35&&s.t<1.2){p.hooked=.08;const st=Math.min(o.drag*dt,d);const x=p.x,y=p.y;move(p,dx/d*st,dy/d*st);if(hyp(p.x-x,p.y-y)<st*.1)s.t+=.2;return}
      p.hooked=0;e.hc=o.cd*(rage?.7:1);begin(e,'cleave',p,d,FL.cleave);return}// dragged in: the cleave follows, with its full wind-up
-    if(s.out){s.d+=o.spd*dt;const hx=e.x+s.dx*s.d,hy=e.y+s.dy*s.d;for(const p of r.players)if(p.alive&&!(p.ifr>0)&&hyp(p.x-hx,p.y-hy)<p.r+o.w){hurtPlayer(p,e.dmg*o.k,e,false,by);if(p.alive&&p.ifr>.3){s.got=p;s.t=0;p.dash=null;p.goTo=null;p.channel=null;r.shake=Math.max(r.shake,.35);fx({kind:'txt',x:p.x,y:p.y-1,txt:'Hooked!',col:'#ff8a6a'})}else s.out=false;return}
+    if(s.out){s.d+=o.spd*dt;const hx=e.x+s.dx*s.d,hy=e.y+s.dy*s.d;for(const p of r.players)if(p.alive&&!(p.ifr>0)&&hyp(p.x-hx,p.y-hy)<p.r+o.w){cut(p,e,o.k);if(p.alive&&p.ifr>.3){s.got=p;s.t=0;p.dash=null;p.goTo=null;p.channel=null;r.shake=Math.max(r.shake,.35);fx({kind:'txt',x:p.x,y:p.y-1,txt:'Hooked!',col:'#ff8a6a'})}else s.out=false;return}
      if(s.d>=s.len){s.out=false;s.t=0;s.d0=s.d}}
     else{s.d-=o.len/o.back*dt;if(s.d<=.6){e.st=null;e.wait=.3;e.hc=o.cd*(rage?.7:1)}}return}}
   const base=hero.spd*TR.spdMul(e);
