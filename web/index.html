@@ -861,13 +861,19 @@ function genFloor(seed,depth,boss,cond){
  const freeIn=r=>{const a=[];for(let y=r.y;y<r.y+r.h;y++)for(let x=r.x;x<r.x+r.w;x++)if(!t[y*FW+x]&&!used.has(y*FW+x))a.push({x,y});return a};
  const packSpots=(r,s,n)=>freeIn(r).map(q=>({q,d:Math.hypot(q.x-s.x,q.y-s.y)+R()*2.5})).sort((a,b)=>a.d-b.d).slice(0,n).map(({q})=>{used.add(q.y*FW+q.x);return q});
  const hordes=[],isHorde=a=>!!a&&a.includes('Horde');
- let scrollPlaced=false;
+ // spawners keep at least 3 clear tiles between them (KRA). One that no longer fits its room moves to the room with the fewest that has space
+ const SPAWN_GAP=4,putSpawner=r=>{const a=[];for(let y=r.y+1;y<r.y+r.h-1;y++)for(let x=r.x+1;x<r.x+r.w-1;x++)if(!t[y*FW+x]&&!used.has(y*FW+x)&&fl.spawners.every(q=>Math.max(Math.abs(q.x-x),Math.abs(q.y-y))>=SPAWN_GAP))a.push({x,y});
+  if(!a.length)return false;const s=pick(a);used.add(s.y*FW+s.x);fl.spawners.push(s);return true};
+ const spawnersIn=r=>fl.spawners.filter(q=>q.x>=r.x&&q.x<r.x+r.w&&q.y>=r.y&&q.y<r.y+r.h).length;
+ const moveSpawner=()=>open.map(r=>({r,n:spawnersIn(r)+R()*.9})).sort((a,b)=>a.n-b.n).some(o=>putSpawner(o.r));
+ let scrollPlaced=false,spMoved=0;
  open.forEach(r=>{
   const ns=(R()<.55+depth*.05?1:0)+(depth>=4&&R()<.3?1:0)+(fl.curse==='nest'?1:0);
-  for(let k=0;k<ns;k++){const s=spot(r);if(s)fl.spawners.push(s)}
+  for(let k=0;k<ns;k++)if(!putSpawner(r))spMoved++;
   const nm0=ri(1,Math.min(7,2+Math.floor(depth/4)))*1.56,nm=Math.floor(nm0)+(R()<nm0%1?1:0);/* +30% then +20% per room (x1.56) */for(let k=0;k<nm;k++){const s=spot(r);if(s){const ty=pick(tbl);const af=aff();fl.monsters.push({type:ty,x:s.x,y:s.y,aff:af});if(isHorde(af))hordes.push([r,s]);if(ty==='hound')for(let q=0;q<2;q++){const h=spot(r);if(h)fl.monsters.push({type:'hound',x:h.x,y:h.y,aff:null})}}}
   const ng=ri(1,3);for(let k=0;k<ng;k++){const s=spot(r);if(s)fl.pickups.push({kind:'gold',x:s.x+.5,y:s.y+.5,v:Math.round(ri(3,8)*(1+.15*depth))})}
   if(!scrollPlaced&&R()<.08*scarce(depth,20)){const s=spot(r);if(s){fl.pickups.push({kind:'scroll',x:s.x+.5,y:s.y+.5});scrollPlaced=true}}});
+ while(spMoved>0&&moveSpawner())spMoved--;
  for(let pk=0;pk<3;pk++)if(open.length&&depth>=2&&R()<.35+.04*depth){const r=pick(open),s=spot(r);if(s){const af=[pick(AFFIXES)];fl.monsters.push({type:depth>=3?'brute':'grunt',x:s.x,y:s.y,aff:af});if(isHorde(af))hordes.push([r,s]);else for(let k=0;k<2;k++){const m=spot(r);if(m)fl.monsters.push({type:pick(tbl),x:m.x,y:m.y,aff:null})}}}
  // Condemned: a named champion with 3-5 minions (9-15 with Horde) sharing its first trait other than Horde. Whether a floor gets one is decided per run (see nextFloor).
  if(open.length&&cond){const n=depth>100?3:2,affs=[];while(affs.length<n){const a=pick(AFFIXES);if(!affs.includes(a))affs.push(a)}
@@ -880,7 +886,7 @@ function genFloor(seed,depth,boss,cond){
  for(const[r,s]of hordes)for(const m of packSpots(r,s,HORDE_N))fl.monsters.push({type:pick(tbl),x:m.x,y:m.y,aff:null});
  const nc=3*(ri(1,2)+(depth>=4?1:0))+(R()<.3?1:0);
  for(let k=0;k<nc&&open.length;k++){const s=spot(pick(open));if(!s)continue;const roll=R();fl.chests.push({x:s.x,y:s.y,tier:roll<.06+.01*depth?2:roll<.35?1:0})}
- if(fl.spawners.length<6){for(const r of open){const s=spot(r);if(s)fl.spawners.push(s);if(fl.spawners.length>=6)break}}
+ while(fl.spawners.length<6&&moveSpawner());
  // ----- dressing (cosmetic, seeded): vines creeping down walls, cult glyphs, ritual circles -----
  fl.deco=new Map();fl.circles=[];
  const isFront=i=>t[i]===1&&t[i+FW]===0&&t[i-FW]!==undefined,fronts=[];for(let i=FW;i<t.length-FW;i++)if(isFront(i))fronts.push(i);
