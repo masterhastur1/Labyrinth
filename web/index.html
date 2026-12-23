@@ -953,7 +953,7 @@ function genFloor(seed,depth,boss,cond){
    if(size==='small')fl.chests.push({x:x0+1,y:y0+1,tier:6});
    else if(size==='medium')fl.chests.push({x:x0+1,y:cy,tier:4},{x:x0+3,y:cy,tier:5},{x:x0+5,y:cy,tier:4});
    else{fl.chests.push({x:x0+1,y:y0+1,tier:4},{x:x0+7,y:y0+1,tier:4},{x:x0+1,y:y0+7,tier:4},{x:x0+7,y:y0+7,tier:4});sr.fountain={x:x0+4,y:y0+4,used:false}}
-   sr.autoR=R();/* v82: this door glows on its own within 3 tiles when autoR < 10% + 1% per full 10% magic find (max 20%), see secretFx */fl.secrets.push(sr);break}}
+   sr.autoR=R();/* v82: seeded roll for whether this door glows on its own, see AUTO_FAR */fl.secrets.push(sr);break}}
  // decoys: cracks and gaps in vine runs that hide nothing
  const nc2=ri(3,5);for(let k=0;k<nc2&&fronts.length;k++){const i=fronts[Math.floor(R()*fronts.length)];if(isFront(i)&&!fl.deco.has(i))fl.deco.set(i,{k:'crack',v:ri(0,1)})}
  const tops=scand.filter(z=>z[1]!=='n'),nc3=ri(3,5);for(let k=0;k<nc3&&tops.length;k++){const[i,,ox,oy]=tops[Math.floor(R()*tops.length)],o=i+oy*FW+ox;if(t[i]===1&&t[o]===0&&!fl.smask[o]&&!fl.smask[i+FW]&&!fl.deco.has(i))fl.deco.set(i,{k:'crack',v:ri(0,1)})}
@@ -2584,11 +2584,13 @@ function wellArt(cx,cy,k,w,t){const el=(x,y,rx,ry,col)=>{X.fillStyle=col;X.begin
  if(!w.used){X.fillStyle=Lh;const f=Math.floor(t*8)%3;for(let j=0;j<3;j++)X.fillRect(cx+(j===1?-k:k*.2)*(j?1:0),cy-(5-j*1.6-f*.5)*k,k,k);
   for(let j=0;j<3;j++){const a=(t*.9+j*.37)%1;X.globalAlpha=1-a;X.fillRect(cx+Math.sin(j*2.1)*3.2*k,cy-.3*k-a*2.5*k,k,k)}X.globalAlpha=1;
   X.globalAlpha=.6+.3*Math.sin(t*3);X.fillRect(cx-3*k,cy-1*k,2*k,k*.8);X.globalAlpha=1}}
-function secretFx(r,fl,p,ox,oy,px1){const TSs=px1*16,path=hasBoon(p.cls,'pathfinder')||save.test.pathfinder,autoCh=.1+Math.min(.1,Math.floor(Math.max(0,...r.players.map(q=>q.mf||0))*10+1e-9)*.01);
+// secret doors that glow on their own, no blessing or scroll (KRA, v166): 10% from 4 tiles, another 22% from 3 tiles; magic find adds 1 point per full 10% to the 22%, up to AUTO_MF
+const AUTO_FAR=.1,AUTO_NEAR=.22,AUTO_MF=.1;
+function secretFx(r,fl,p,ox,oy,px1){const TSs=px1*16,path=hasBoon(p.cls,'pathfinder')||save.test.pathfinder,autoCh=AUTO_FAR+AUTO_NEAR+Math.min(AUTO_MF,Math.floor(Math.max(0,...r.players.map(q=>q.mf||0))*10+1e-9)*.01);
  if(p.revGlow>0){X.globalAlpha=Math.min(1,p.revGlow)*(.35+.15*Math.sin(r.time*8));circle(ox+p.x*TSs,oy+p.y*TSs,TSs*.9,'#b070ff');X.globalAlpha=1}
  for(const sr of fl.secrets){const d=sr.door,i=d.y*fl.w+d.x,sx=ox+d.x*TSs,sy=oy+d.y*TSs;
   if(fl.t[i]===1&&r.explored[i]){if(sr.found)X.drawImage(TILE.glyphG[1],sx,sy,TSs,TSs);
-   const dist=hyp(p.x-d.x-.5,p.y-d.y-.5);if(!sr.found&&((p.reveal>0&&dist<=7)||(path&&dist<=4.5)||(sr.autoR<autoCh&&dist<=3.5))){X.globalAlpha=.22+.14*Math.sin(r.time*3);X.fillStyle='#b070ff';X.fillRect(sx,sy,TSs,TSs);X.globalAlpha=.6;X.strokeStyle='#e0c0ff';X.lineWidth=px1;X.strokeRect(sx+px1,sy+px1,TSs-2*px1,TSs-2*px1);X.globalAlpha=1}}
+   const dist=hyp(p.x-d.x-.5,p.y-d.y-.5);if(!sr.found&&((p.reveal>0&&dist<=7)||((path||sr.autoR<AUTO_FAR)&&dist<=4.5)||(sr.autoR<autoCh&&dist<=3.5))){X.globalAlpha=.22+.14*Math.sin(r.time*3);X.fillStyle='#b070ff';X.fillRect(sx,sy,TSs,TSs);X.globalAlpha=.6;X.strokeStyle='#e0c0ff';X.lineWidth=px1;X.strokeRect(sx+px1,sy+px1,TSs-2*px1,TSs-2*px1);X.globalAlpha=1}}
   const f=sr.fountain;if(f&&r.explored[f.y*fl.w+f.x]){const A=fountainArt(),fx0=ox+(f.x+.5)*TSs,fy0=oy+(f.y+1.1)*TSs,k=px1*1.15;
    X.drawImage(A,Math.round(fx0-16*k),Math.round(fy0-41*k),32*k,42*k);
    if(!f.used)for(let j=0;j<6;j++){const a=r.time*1.6+j*TAU/6;X.fillStyle=j%2?'#fff3b0':'#ffd65a';X.fillRect(Math.round(fx0+Math.cos(a)*9*k),Math.round(fy0-7*k+Math.sin(a)*3*k),k*1.5,k)}
