@@ -482,9 +482,9 @@ const ETYPES={
  warlock:{hp:30,spd:2,dmg:10,r:.3,col:'#3a1a4a',gold:6,xp:10,beh:'caster',ranged:true}};
 const FLYERS=new Set(['bat','eye','wisp']);
 const BOSSES={
- colossus:{name:'Bone Colossus',col:'#cfc6a8',hp:4000,spd:1.7,dmg:24,r:1.125,big:3,moves:['slam','summon','charge'],add:'grunt'},
- lich:{name:'The Pale Lich',col:'#7ad0c0',hp:4000,spd:1.5,dmg:18,r:.6,moves:['nova','summon','slam'],add:'skel',ranged:true},
- brood:{name:'Brood Mother',col:'#9a4ab0',hp:4000,spd:2.1,dmg:20,r:.7,moves:['summon','charge','nova'],add:'bat'}};
+ colossus:{name:'Bone Colossus',col:'#cfc6a8',hp:2600,spd:1.7,dmg:24,r:1.125,big:3,moves:['slam','summon','charge'],add:'grunt'},
+ lich:{name:'The Pale Lich',col:'#7ad0c0',hp:2600,spd:1.5,dmg:18,r:.6,moves:['nova','summon','slam'],add:'skel',ranged:true},
+ brood:{name:'Brood Mother',col:'#9a4ab0',hp:2600,spd:2.1,dmg:20,r:.7,moves:['summon','charge','nova'],add:'bat'}};
 const CURSES={
  dark:{name:'Darkness',d:'Your torch barely reaches.'},
  horde:{name:'Infested',d:'Elites everywhere.'},
@@ -1196,14 +1196,20 @@ function phoenixRise(p){save.boons[p.cls]=save.boons[p.cls].filter(b=>b!=='phoen
  p.hp=p.maxhp;p.poison=[];p.burn=null;p.bleed=null;p.chill=[];p.frozen=0;p.stun=0;p.ifr=3;p.channel=null;const dmg=pdmg(p)*100;
  for(const e of run.enemies)if(e.hp>0&&hyp(e.x-p.x,e.y-p.y)<10)hitEnemy(e,dmg,p,'#ffb03a',true);
  for(let k=0;k<3;k++)fx({kind:'ring',x:p.x,y:p.y,col:['#fff0b0','#ffb03a','#ff5a1a'][k],t:.5+k*.25,max:.5+k*.25,rad:3+k*3.5});run.shake=.7;toast('The Phoenix rises!','#ffb03a')}
+/* v140 burst guard (KRA: no boss or sub boss should drop before it gets to fight). They lose at most `rate` of their maximum health per second, so the
+   fastest possible kill is about 32 seconds. What a hero doesn't use while dodging is saved up, to at most `save`. Every source of damage goes through here. */
+const GUARD={rate:.03,save:.1};
+function bossGuard(e,amt){if(!e.boss&&!e.subboss)return amt;const t=run.time;e.room=e.room==null?GUARD.rate:Math.min(GUARD.save,e.room+GUARD.rate*(t-e.roomT));e.roomT=t;
+ const k=Math.min(amt,e.room*e.maxhp);e.room-=k/e.maxhp;
+ if(k<amt*.95){e.guarded=t+.5;if(!(e.guardSay>t)){e.guardSay=t+2;fx({kind:'txt',x:e.x,y:e.y-1.1,txt:'Guarded',col:'#a9bdd6'})}}return k}
 function hitEnemy(e,amt,p,col,aoe,o){o=o||{};if(e.hp<=0||(p&&p.sanct)||(e.boss&&!e.active&&run.fl.bossDoor))return;let big=false;
  if(p)amt=TR.out(e,amt,p,o);
  if(p&&(o.crit||Math.random()<p.crit)){amt*=p.critMult;big=true;col='#ffe14a'}
  if(e.beh==='guard'&&!(e.swing>0)&&!(e.open>0)){amt*=.4;if(Math.random()<.3)fx({kind:'txt',x:e.x+.3,y:e.y-.8,txt:'Shield',col:'#9aa4b4'})}
- e.hp-=amt;e.flash=.12;bleed(e);
+ const dealt=bossGuard(e,amt);e.hp-=dealt;e.flash=.12;bleed(e);
  // life steal: area hits heal a quarter as much, and all life steal is capped at 10% of max health per second
  if(p&&!o.pet&&p.alive&&TR.lifeSteal(p)>0){const h=Math.min(amt*TR.lifeSteal(p)*(aoe?.25:1),p.lsBudget);if(h>0){p.lsBudget-=h;heal(p,h)}}
- fx({kind:'txt',x:e.x,y:e.y-.5,txt:Math.round(amt)+(big?'!':''),col:col||'#fff',big});
+ if(dealt===amt||dealt>=1)fx({kind:'txt',x:e.x,y:e.y-.5,txt:Math.round(dealt)+(big?'!':''),col:col||'#fff',big});
  if(p)TR.hit(e,amt,p,big,o)}
 function knock(e,fromX,fromY,k){if(e.spawner||e.boss||e.subboss)return;const dx=e.x-fromX,dy=e.y-fromY,d=hyp(dx,dy)||1;move(e,dx/d*k,dy/d*k)}
 const pdmg=p=>TR.raw(p)*TR.weap(p);
@@ -1549,7 +1555,7 @@ T.hit=(e,amt,p,big,o)=>{if(o.fire)burn(p,e,amt,1);if(o.pet||o.dot)return;p.lastH
   if(rk(p,'mf9')&&e.fire){const q=e.fire;dot(e,q.dps*q.t,'#ffd08a');q.t=3+tv(p,'mf16')}
   if(rk(p,'ml6')){const q=near(e.x,e.y,3).find(q=>q!==e);if(q){bolt(e.x,e.y,q.x,q.y);hitEnemy(q,pdmg(p)*tp(p,'ml6'),p,'#ffe45c',true,{bolt:1,soft:1})}}}};
 // damage over time: no critical hits, no triggers, no life steal
-function dot(e,amt,col){if(!can(e))return;e.hp-=amt;e.dotA=(e.dotA||0)+amt;e.dotC=col}
+function dot(e,amt,col){if(!can(e))return;amt=bossGuard(e,amt);e.hp-=amt;e.dotA=(e.dotA||0)+amt;e.dotC=col}
 const bolt=(x,y,x2,y2,w)=>ART({k:'bolt',x,y,x2,y2,w:w||1,t:.18});
 
 /* ---- melee swings ---- */
@@ -2471,7 +2477,7 @@ function hud(){const r=run,p=r.players[0],L=layout(),lv=save.lv[p.cls];
  X.font='700 10px Inter,sans-serif';X.textAlign='center';X.fillStyle=r.pack.length>=PACK_MAX?'#ff6b5b':'#f0c070';X.fillText(`${r.pack.length}/${PACK_MAX}`,L.bag.x,L.bag.y+L.bag.r+11);
  // boss bar
  const B=r.boss||(r.sub&&r.sub.mode==='hunt'&&hyp(r.sub.x-p.x,r.sub.y-p.y)<14?r.sub:null);if(B&&(B.active||B.subboss)&&B.hp>0){const by=Math.max(bh,ms)+26,bw=Math.min(W-40,520),bx=(W-bw)/2;
-  X.fillStyle='rgba(0,0,0,.7)';X.fillRect(bx-2,by-2,bw+4,18);X.fillStyle='#4a0a08';X.fillRect(bx,by,bw,14);X.fillStyle='#d8321e';X.fillRect(bx,by,bw*B.hp/B.maxhp,14);
+  X.fillStyle='rgba(0,0,0,.7)';X.fillRect(bx-2,by-2,bw+4,18);X.fillStyle='#4a0a08';X.fillRect(bx,by,bw,14);X.fillStyle='#d8321e';X.fillRect(bx,by,bw*B.hp/B.maxhp,14);if(B.guarded>r.time){X.strokeStyle='#a9bdd6';X.lineWidth=2;X.strokeRect(bx-2,by-2,bw+4,18)}
   X.font='700 12px Cinzel,serif';X.fillStyle='#fff';X.fillText(B.name,W/2,by+11)}
  // bottom bar
  const bt=L.hp.y-L.g-8;const gr=X.createLinearGradient(0,bt,0,H);gr.addColorStop(0,'rgba(10,6,4,0)');gr.addColorStop(.35,'rgba(10,6,4,.85)');gr.addColorStop(1,'rgba(10,6,4,.95)');X.fillStyle=gr;X.fillRect(0,bt,W,H-bt);
@@ -2843,7 +2849,7 @@ function skillsHTML(cls,view){if(skFor!==save.char){skFor=save.char;skReset()}if
  <div class="skinfo"><div class="skih"><div><strong>${s.n}</strong> ${r} of ${s.max}<small>${type}, ${s.use.toLowerCase()}${s.mana?`. ${s.mana} mana, ${s.cd} second cooldown`:''}</small></div>${view?'':`<div class="skpm"><button data-skadd="-1" aria-label="Take back a point from ${s.n}" ${skCanDrop(s.id,cls)?'':'disabled'}>−</button><button data-skadd="1" aria-label="Add a point to ${s.n}" ${lock||r>=s.max||pts<1?'disabled':''}>+</button></div>`}</div>
   <p>${skText(s,Math.max(1,r))}</p><small>${lock||skPer(s)}</small>${eq}
   ${staged?`<div class="skok"><button data-skok="0">Undo</button><button data-skok="1" class="go">Confirm ${staged} point${staged===1?'':'s'}</button></div>`:''}</div></div>
- <p class="help"><b>${t.rt}.</b> ${t.rule} Elites resist slows, stuns, freezes, burns and the like by 25%, champions by 35% and bosses by 50%. Bosses cannot be stunned, frozen or pinned.</p>
+ <p class="help"><b>${t.rt}.</b> ${t.rule} Elites resist slows, stuns, freezes, burns and the like by 25%, champions by 35% and bosses by 50%. Bosses cannot be stunned, frozen or pinned, and no boss or sub boss loses more than 3% of its health per second.</p>
  ${view?'':`<div class="skfoot"><button data-skrefund="1" ${!sp||save.gold<cost?'disabled':''}>${skConfirm?'Tap again to confirm':`Refund all points · ${cost?cost.toLocaleString()+' g':'free'}`}</button></div>
  <p class="help">${save.test.skills?`These are test points: taking them back is always free. Your real points and buttons return when you turn the switch off.`:`${cost?`This hero's next skill refund costs ${cost.toLocaleString()} gold.`:'The first skill refund for this hero is free.'} ${(n=>n>cost?`The one after that costs ${n.toLocaleString()} gold.`:'Every one after that costs the same.')(skPrice((save.skRef[cls]||0)+1))}`}</p>`}</div>`}
 let testCampArm=false;// TESTING ONLY: in-run button that exits to camp like an escape. Remove before release.
