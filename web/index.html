@@ -2655,7 +2655,7 @@ function circle(x,y,rad,fill,stroke,lw){X.beginPath();X.arc(x,y,Math.max(0,rad),
 function slotPic(c,x,y,h){const k=Math.max(1,Math.round(h*2/c.height))/2,w=c.width*k,q=c.height*k;X.imageSmoothingEnabled=false;X.drawImage(c,Math.round(x-w/2),Math.round(y-q/2),w,q)}
 function flask(x,y,s,col){slotPic(SPR[col===SUPPLY.mpot.col?'mpot':'potion'].frames[0],x,y,s*1.6)}
 function revealIcon(x,y,s){slotPic(SPR.reveal.frames[0],x,y,s*1.2)}
-/* v138 portals: one look for every portal, KRA's pick "Energy storm" (scroll, stairs, boss, camp, ritual). Pixel art at 32 px per tile, N looping frames, baked on first use.
+/* v138 portals: one look for every portal, KRA's pick "Energy storm" (scroll, stairs, boss, camp); the camp ritual opens a red one, `hell`. Pixel art at 32 px per tile, N looping frames, baked on first use.
    (x,y) is where it touches the ground, e how far it has opened (0 to 1), k its size (1 = 3.4 tiles tall). */
 const PORTAL=(()=>{const N=16,w=88,h=120,CX=44,CY=62,RX=25,RY=50,CA={},INK=['#04061a','#0a1240','#142a7a','#2450c0','#4a86f0','#8abaff','#d4e8ff','#ffffff'].map(c=>[1,3,5].map(i=>parseInt(c.substr(i,2),16))),BAY=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
  const S=Math.sin,H=n=>{const v=S(n*127.1+31.7)*43758.5453;return v-Math.floor(v)};
@@ -2673,12 +2673,29 @@ const PORTAL=(()=>{const N=16,w=88,h=120,CX=44,CY=62,RX=25,RY=50,CA={},INK=['#04
   if(f%4<2)for(let i=0;i<4;i++){// small lightning at the edge
    let a=(i+H(100+f*11+i))/4*TAU,px=CX+Math.cos(a)*RX*op*.8,py=CY+S(a)*RY*op*.8;for(let k=0,L=16*(.5+H(140+f*11+i))*op;k<L;k++){if(k%4===0)a+=(H(100+f*11+i*9+k)-.5)*2.4;px+=Math.cos(a);py+=S(a);x.fillStyle=k<L*.35?'#ffffff':k<L*.7?'#d4e8ff':'#2450c0';x.fillRect(Math.round(px),Math.round(py),1,1)}}
   return c}
+ // the camp ritual's portal (KRA): a wound into hell. Black heart, deep red swirl, a burning rim whose flames climb
+ const HW=112,HH=150,HX=56,HY=88,HINK=['#050103','#1c0306','#3c060a','#640a0c','#96120e','#b81c10','#dc3a14','#ff8a34'].map(c=>[1,3,5].map(i=>parseInt(c.substr(i,2),16)));
+ function hellArt(f,q){const id='h'+f+'_'+q;if(CA[id])return CA[id];const c=CA[id]=document.createElement('canvas');c.width=HW;c.height=HH;const x=c.getContext('2d'),im=x.createImageData(HW,HH),d=im.data,ph=f/N*TAU,op=q/10;
+  for(let py=0;py<HH;py++)for(let px=0;px<HW;px++){const dith=(BAY[(py&3)*4+(px&3)]-7.5)/16,dx=(px+.5-HX)/(RX*op),dy=(py+.5-HY)/(RY*op);let v=null,ux=dx,uy=dy;
+   for(let k=1;k<4;k++){ux+=.13/k*S(uy*3.1*k+ph+k);uy+=.06/k*S(ux*3.7*k-ph*(k%2?1:2)+k*2)}
+   const r=Math.hypot(ux,uy),a=Math.atan2(uy,ux),t=r/(1+.05*S(7*a+ph)+.04*S(12*a-2*ph));
+   if(t<1){if(t>.91)v=6.5+dith*1.4;else if(t>.8)v=5.3+dith*1.4;else{v=-.7+t*4.6+swirl(ux,uy,ph,3,13)*(.9+t*1.1)+S(ux*8+uy*6+2*ph)*.6+dith;v=Math.min(v,5)}}
+   else{// flames: they rise, so they are long over the top and short below
+    const up=Math.max(0,-dy),L=.1+.3*up+.12*Math.max(0,1-Math.abs(dy)),n=.5+.28*S(px*.42+2.2*S(py*.07+ph)+py*.05)+.22*S(px*.9-1.7*S(py*.11+2*ph)+2)+.2*S(px*.2+py*.16+2*ph),z=(t-1)/(L*Math.max(.05,n));
+    if(z<1)v=6.6-z*3.6+dith*1.3}
+   if(v!==null){const C=HINK[Math.max(0,Math.min(7,Math.round(v)))],i=(py*HW+px)*4;d[i]=C[0];d[i+1]=C[1];d[i+2]=C[2];d[i+3]=255}}
+  x.putImageData(im,0,0);return c}
+ function hell(x,y,e,t){if(e<=0)return;e=1-(1-e)*(1-e);const u=TS/32,cy=y-56*u,pulse=.85+.1*S(t*3)+.05*S(t*17);
+  const glow=(gx,gy,sx,sy,r,c0,al)=>{X.save();X.translate(gx,gy);X.scale(sx,sy);const g=X.createRadialGradient(0,0,0,0,0,r);g.addColorStop(0,`rgba(${c0},${al*pulse})`);g.addColorStop(1,`rgba(${c0},0)`);X.fillStyle=g;X.fillRect(-r,-r,r*2,r*2);X.restore()};
+  glow(x,cy,.8,1,92*u*e,'220,40,16',.42);glow(x,y-2*u,1,.34,58*u*e,'255,90,30',.6);
+  const sm=X.imageSmoothingEnabled;X.imageSmoothingEnabled=false;X.drawImage(hellArt(Math.floor(t*12)%N,Math.max(1,Math.round(e*10))),Math.round(x-HX*u),Math.round(cy-HY*u),Math.round(HW*u),Math.round(HH*u));X.imageSmoothingEnabled=sm;
+  const q=Math.max(1,Math.round(2*u));for(let i=0;i<18;i++){const n=(t*(.35+.25*H(i))+H(i+50))%1,sx=(H(i+90)-.5)*2;X.fillStyle=n<.35?'#ffc860':n<.7?'#f4661e':'#96120e';X.globalAlpha=Math.min(1,(1-n)*1.6);X.fillRect(Math.round(x+(sx*RX*1.15+S(t*2+i)*4*n)*u*e),Math.round(cy+(RY*.9-n*150)*u*e),q,q)}X.globalAlpha=1}// embers rise
  function draw(x,y,e,t,k){if(e<=0)return;e=1-(1-e)*(1-e);const u=TS/32*(k||1),cy=y-56*u,pulse=.9+.1*S(t*3);
   X.save();X.translate(x,cy);X.scale(.72,1);let g=X.createRadialGradient(0,0,0,0,0,80*u*e);g.addColorStop(0,`rgba(80,145,255,${.34*pulse})`);g.addColorStop(1,'rgba(80,145,255,0)');X.fillStyle=g;X.fillRect(-80*u,-80*u,160*u,160*u);X.restore();
   X.save();X.translate(x,y-2*u);X.scale(1,.32);g=X.createRadialGradient(0,0,0,0,0,40*u*e);g.addColorStop(0,`rgba(150,200,255,${.6*pulse})`);g.addColorStop(1,'rgba(80,145,255,0)');X.fillStyle=g;X.fillRect(-40*u,-40*u,80*u,80*u);X.restore();
   const sm=X.imageSmoothingEnabled;X.imageSmoothingEnabled=false;X.drawImage(art(Math.floor(t*12)%N,Math.max(1,Math.round(e*10))),Math.round(x-CX*u),Math.round(cy-CY*u),Math.round(w*u),Math.round(h*u));X.imageSmoothingEnabled=sm;
   const q=Math.max(1,Math.round(2*u));for(let i=0;i<10;i++){const n=(t*.55+i*.1)%1,a=i*2.4+n*2.2,o=1.45-n*.95;X.fillStyle=`rgba(200,228,255,${S(n*Math.PI)})`;X.fillRect(Math.round(x+Math.cos(a)*RX*u*e*o),Math.round(cy+S(a)*RY*u*e*o),q,q)}}// sparks spiral in
- return{draw}})();
+ return{draw,hell}})();
 function escGlow(x,y,rad,f){const g=X.createRadialGradient(x,y,0,x,y,rad),a=.2+.1*f;g.addColorStop(0,`rgba(60,140,255,${a})`);g.addColorStop(1,'rgba(60,140,255,0)');X.fillStyle=g;X.fillRect(x-rad,y-rad,rad*2,rad*2)}
 function scrollIcon(x,y,s,lit){const f=lit?escFrame(run.time):0;if(lit)escGlow(x,y,s*.75,f);slotPic(SPR.scroll.frames[f],x,y,s*1.2)}
 const lightC=document.createElement('canvas'),LX=lightC.getContext('2d');
@@ -3836,7 +3853,7 @@ function pointer(e){const L=layout(),x=e.clientX,y=e.clientY;
 
 /* ---------- drawing ---------- */
 function bolt(x0,y0,x1,y1,R){let p=[[x0,y0],[x1,y1]];for(let n=0;n<5;n++){const q=[];for(let i=0;i<p.length-1;i++){const[a,b]=p[i],[c,d]=p[i+1],l=hyp(c-a,d-b)||1,o=(R()-.5)*l*.38;q.push(p[i],[(a+c)/2-(d-b)/l*o,(b+d)/2+(c-a)/l*o])}q.push(p[p.length-1]);p=q}return p}
-function strokeBolt(p,w){X.beginPath();X.moveTo(p[0][0],p[0][1]);for(const q of p)X.lineTo(q[0],q[1]);X.strokeStyle='rgba(70,140,255,.35)';X.lineWidth=w*3;X.stroke();X.strokeStyle='rgba(150,200,255,.7)';X.lineWidth=w*1.6;X.stroke();X.strokeStyle='#f2f8ff';X.lineWidth=Math.max(1,w*.6);X.stroke()}
+function strokeBolt(p,w){X.beginPath();X.moveTo(p[0][0],p[0][1]);for(const q of p)X.lineTo(q[0],q[1]);X.strokeStyle='rgba(255,170,20,.38)';X.lineWidth=w*3;X.stroke();X.strokeStyle='rgba(255,214,70,.8)';X.lineWidth=w*1.6;X.stroke();X.strokeStyle='#fffbe0';X.lineWidth=Math.max(1,w*.6);X.stroke()}
 function render(){if(!built)return;const s=TS/WP,f=Math.floor(st.t*FPS)%NF,t=st.t;X.imageSmoothingEnabled=false;
  const vw=W/TS,vh=H/TS,cl=(v,lo,hi)=>lo>hi?(lo+hi)/2:Math.max(lo,Math.min(hi,v)),tx=cl(st.x,vw/2,TW-vw/2),ty=cl(st.y-.6,vh/2+.5,TH-vh/2);
  st.cx+=(tx-st.cx)*.2;st.cy+=(ty-st.cy)*.2;const ox=Math.round(W/2-st.cx*TS),oy=Math.round(H/2-st.cy*TS);st.ox=ox;st.oy=oy;
@@ -3847,7 +3864,7 @@ function render(){if(!built)return;const s=TS/WP,f=Math.floor(st.t*FPS)%NF,t=st.
   X.fillStyle='rgba(0,0,0,.38)';X.beginPath();X.ellipse(x,y-sc,(SP.sw||SP.w)*sc*.3,(SP.sw||SP.w)*sc*.09,0,0,TAU);X.fill();
   const fr=st.moving?1+Math.floor(t*9)%4:0;blit(SP.frames[fr],x,y+(!st.moving&&Math.floor(t*2)%2?Math.round(sc):0),sc,st.fx<0)}});
  D.push({base:27.25,draw:()=>CAMPART.smith(ox+44.45*TS,oy+26.75*TS,s/2,t)});
- if(save.camp.portal)D.push({base:PCY+.35,draw:()=>PORTAL.draw(ox+PCX*TS,oy+(PCY+.3)*TS,st.portalT,t)});
+ if(save.camp.portal)D.push({base:PCY+.35,draw:()=>PORTAL.hell(ox+PCX*TS,oy+(PCY+.3)*TS,st.portalT,t)});
  if(heldRun())D.push({base:BPY-.02,draw:()=>PORTAL.draw(ox+BPX*TS,oy+BPY*TS,st.backT,t)});
  D.sort((a,b)=>a.base-b.base);
  for(const e of D){if(e.draw){e.draw();continue}const x=ox+e.px*s,y=oy+e.py*s,w=e.w*s,h=e.h*s;if(x>W||y>H||x+w<0||y+h<0)continue;X.drawImage(e.get(f),Math.round(x),Math.round(y),Math.round(w),Math.round(h))}
@@ -3860,9 +3877,9 @@ function render(){if(!built)return;const s=TS/WP,f=Math.floor(st.t*FPS)%NF,t=st.
  // darkness with light holes, then coloured glows
  const Ls=LIGHTS.slice(),lit=save.camp.glyphs;
  STONES.forEach(q=>{if(lit[q.k])Ls.push([q.runeX,q.runeY,.15,1.5+st.flash[q.k],'190,110,255',.22+.3*st.flash[q.k]+(st.rit?.2:0)])});
- if(save.camp.portal)Ls.push([PCX,PCY-1,.7,5*st.portalT,'90,150,255',.32*st.portalT]);
+ if(save.camp.portal)Ls.push([PCX,PCY-1,.7,5.5*st.portalT,'230,50,20',.34*st.portalT*(.9+.1*Math.sin(t*13))]);
  if(heldRun())Ls.push([BPX,BPY-1.2,.9,.5+4.5*st.backT,'90,150,255',.3*st.backT]);
- if(st.rit)Ls.push([PCX,PCY-1,1,9,'150,190,255',.2+.25*Math.random()]);
+ if(st.rit){Ls.push([PCX,PCY-1,1,9,'255,205,70',.2+.25*Math.random()]);const k=Math.max(0,(st.rit.t-2.5)/2.5);if(k)Ls.push([PCX,PCY-.2,.2,1+4*k,'235,40,16',.55*k])}
  if(!LC||LC.width!==C.width||LC.height!==C.height){LC=cv(C.width,C.height)}
  {const LX=LC.getContext('2d'),d=DPR;LX.globalCompositeOperation='source-over';LX.clearRect(0,0,LC.width,LC.height);LX.fillStyle=`rgba(4,3,8,${st.boom>0?.84*(1-st.boom*.6):.84})`;LX.fillRect(0,0,LC.width,LC.height);LX.globalCompositeOperation='destination-out';
   const hole=(x,y,r0,r1)=>{if(x+r1<0||y+r1<0||x-r1>LC.width||y-r1>LC.height)return;const g=LX.createRadialGradient(x,y,r0,x,y,r1);g.addColorStop(0,'rgba(0,0,0,1)');g.addColorStop(1,'rgba(0,0,0,0)');LX.fillStyle=g;LX.fillRect(x-r1,y-r1,r1*2,r1*2)};
@@ -3878,8 +3895,8 @@ function render(){if(!built)return;const s=TS/WP,f=Math.floor(st.t*FPS)%NF,t=st.
  if(st.rit){const rt=st.rit.t,R=rng(Math.floor(t*16)+7),S=STONES,w=Math.max(1.5,TS/16*1.4);
   for(let k=0;k<7;k++){if(R()<.55+rt*.08){const a=S[k],b=S[(k+1+(R()<.25?1:0))%7];strokeBolt(bolt(ox+a.tipX*TS,oy+a.tipY*TS,ox+b.tipX*TS,oy+b.tipY*TS,R),w)}}
   if(rt>2)for(let k=0;k<7;k++)if(R()<(rt-2)/3){const a=S[k];strokeBolt(bolt(ox+a.tipX*TS,oy+a.tipY*TS,ox+PCX*TS,oy+(PCY-1.2)*TS,R),w*1.2)}
-  if(R()<.18){X.fillStyle='rgba(200,225,255,.10)';X.fillRect(0,0,W,H)}}
- if(st.boom>0){X.fillStyle=`rgba(200,225,255,${st.boom*.5})`;X.fillRect(0,0,W,H)}
+  if(R()<.18){X.fillStyle='rgba(255,225,140,.10)';X.fillRect(0,0,W,H)}}
+ if(st.boom>0){X.fillStyle=`rgba(255,${Math.round(50+90*st.boom)},${Math.round(25+60*st.boom*st.boom)},${st.boom*.5})`;X.fillRect(0,0,W,H)}
  X.globalCompositeOperation='source-over';
  // name tags near the hero
  X.font='600 11px Inter,sans-serif';X.textAlign='center';
@@ -3893,7 +3910,7 @@ function hud(){const L=layout(),cls=save.cls,lv=save.lv[cls],c=CLASSES[cls],w=sa
  // minimap
  const ms=L.ms,mh=ms*TH/TW,mx=W-ms-10,my=10;X.fillStyle='rgba(0,0,0,.55)';X.fillRect(mx-4,my-4,ms+8,mh+8);X.imageSmoothingEnabled=true;X.drawImage(MINI,mx,my,ms,mh);X.imageSmoothingEnabled=false;
  const sc=ms/TW,dot=(a,b,col,r)=>{X.fillStyle=col;X.beginPath();X.arc(mx+a*sc,my+b*sc,r||2.2,0,TAU);X.fill()};
- dot(FIRE.x,FIRE.y,'#ff8a2a',3);dot(FIRE.x-2.25,FIRE.y-1.35,'#a8c4e0');dot(44.45,26.75,'#e0b080');dot(21.65,24,'#d9a441');if(save.camp.portal)dot(PCX,PCY,'#7fb0ff',3);if(heldRun())dot(BPX,BPY,'#7fb0ff',3);dot(st.x,st.y,'#ffffff',2.6);
+ dot(FIRE.x,FIRE.y,'#ff8a2a',3);dot(FIRE.x-2.25,FIRE.y-1.35,'#a8c4e0');dot(44.45,26.75,'#e0b080');dot(21.65,24,'#d9a441');if(save.camp.portal)dot(PCX,PCY,'#e0321a',3);if(heldRun())dot(BPX,BPY,'#7fb0ff',3);dot(st.x,st.y,'#ffffff',2.6);
  roundBtn(L.pause,(x,y)=>{for(let i=0;i<3;i++)X.fillRect(x-9,y-8+i*7,18,3)});
  X.font='600 10px Inter,sans-serif';X.textAlign='center';X.fillStyle='#efe2cc';X.fillText('Menu',L.pause.x,L.pause.y+L.pause.r+11);
  roundBtn(L.bag,(x,y)=>{X.fillStyle='#8a6a40';X.fillRect(x-8,y-5,16,13);X.strokeStyle='#efe2cc';X.lineWidth=2;X.beginPath();X.arc(x,y-5,5,Math.PI,0);X.stroke()});
