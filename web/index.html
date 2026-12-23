@@ -655,7 +655,7 @@ function rollRarity(q){const w=[60/(1+q*1.5),28/(1+q*.5),9*(1+q*1.5),2.5*(1+q*3)
 const lookRoll=type=>{let v;do v=Math.floor(Math.random()*1000);while(type==='trinket'&&v%11===9);return v};
 function genItem(ilvl,o={}){const bk=o.base||rand(Object.keys(BASES).filter(k=>!BASES[k].quest)),B=BASES[bk];
  const r=o.rar!=null?o.rar:rollRarity((o.q||0)+ilvl*.04),sc=1+.12*(ilvl-1),qmin=[0,0,.2,.4,.7,.85,.95][r],roll=()=>qmin+(1-qmin)*Math.random();
- const imp={};for(const k in B.imp){const[lo,hi]=B.imp[k];imp[k]=rnd(k,(lo+(hi-lo)*roll())*(FLAT.has(k)?sc:1)*(k==='moveSpd'&&hi<0?1:[1,1,1,1,1.3,1.55,1.85][r]))}// a slowdown never grows with rarity
+ const imp={};for(const k in B.imp){const[lo,hi]=B.imp[k];imp[k]=rnd(k,(lo+(hi-lo)*roll())*(FLAT.has(k)?sc:1)*(hi<0?1:[1,1,1,1,1.3,1.55,1.85][r]))}// a built-in penalty (move or attack speed) never grows with rarity
  const pool=Object.keys(STAT).filter(k=>(k!=='block'||B.roll&&B.roll.block)&&!IMMUNITY.includes(k)&&canRoll(k,B.type));
  const aff=[];if(B.type==='trinket'&&IMMUNE_CHANCE[r]&&Math.random()<IMMUNE_CHANCE[r])aff.push([rand(IMMUNITY),1]);
  while(aff.length<AFFIX_COUNT[r]){const k=pool.splice(Math.floor(Math.random()*pool.length),1)[0];const[lo,hi]=B.roll&&B.roll[k]||statRange(k,B.type);aff.push([k,rnd(k,(lo+(hi-lo)*roll())*(FLAT.has(k)?sc:1))])}
