@@ -521,7 +521,7 @@ const UPS=[{k:'vit',name:'Vitality',d:'+10% max health per level, all classes'},
 // levels 1-4 add 1.05 tiles each; from level 5 each level adds half that
 const magR=l=>.69*(l<=0?0:l<=4?1.35+1.05*(l-1):4.5+.525*(l-4));
 const upCost=l=>1000*Math.pow(2,l);
-const SUPPLY={hpot:{name:'Health potion',d:'Restores 40% health. Drinks itself at 30% health.',cost:25,max:10,col:'#d83a2a'},mpot:{name:'Mana potion',d:'Restores 50% mana.',cost:20,max:10,col:'#3a6ad8'},scroll:{name:'Escape scroll',d:'Channel to return to camp with your loot. Taking damage or moving interrupts it.',cost:60,max:3,col:'#e8d9a8'},
+const SUPPLY={hpot:{name:'Health potion',d:'Restores 40% health. Drinks itself at 30% health.',cost:25,max:10,col:'#d83a2a'},mpot:{name:'Mana potion',d:'Restores 50% mana.',cost:20,max:10,col:'#3a6ad8'},scroll:{name:'Escape scroll',d:'Channel to open a portal to camp and leave with your loot. The portal takes you back to the same spot once. Taking damage or moving interrupts it.',cost:60,max:3,col:'#e8d9a8'},
  reveal:{name:'Scroll of Revealing',d:'Read it to make hidden doors within 7 tiles of you glow for 60 seconds. If this floor hides a secret room, you glow purple for 5 seconds.',cost:0,max:5,col:'#b070ff',noShop:true}};
 /* ----- Boons: granted by the fountain in large secret rooms. Up to 3, kept until the hero dies (escaping keeps them). */
 const BOONS={mountain:{n:'Blessing of the Mountain',d:'+25% max health'},panther:{n:'Blessing of the Panther',d:'+20% attack speed'},
@@ -717,7 +717,7 @@ function createChar(cls,name,hc){if(slotsFull())return false;const b=CLASSES[cls
  if(hc){c.hc=1;c.pool={gold:0,stash:[],stashCap:STASH_BASE,up:{vit:0,mig:0,spd:0,mag:0,cdr:0,gf:0,mf:0},bag:{hpot:1,mpot:0,scroll:0,reveal:0},shop:[],camp:{glyphs:[0,0,0,0,0,0,0],portal:false,met:!!save.camp.met}}}
  save.chars.push(c);selectChar(c.id);if(hc){restockShop();persist()}return true}
 // Take a hero out of their slot (hardcore death or Delete). A hardcore hero's own stash, gold and upgrades go with them; the last played survivor becomes active.
-function dropChar(c){save.chars=save.chars.filter(q=>q!==c);if(save.char!==c.id)return;for(const f of CHF)delete save[f][c.cls];save.lv[c.cls]={l:1,x:0};save.gear[c.cls]={};save.sk[c.cls]={};save.eq[c.cls]={};save.boons[c.cls]=[];save.attr[c.cls]={};
+function dropChar(c){held.delete(c.id);save.chars=save.chars.filter(q=>q!==c);if(save.char!==c.id)return;for(const f of CHF)delete save[f][c.cls];save.lv[c.cls]={l:1,x:0};save.gear[c.cls]={};save.sk[c.cls]={};save.eq[c.cls]={};save.boons[c.cls]=[];save.attr[c.cls]={};
  const nx=save.chars.slice().sort((a,b)=>(b.at||0)-(a.at||0))[0];if(nx)loadChar(nx);else{usePool(null);save.char=0}}
 function loseHero(){const c=activeChar();if(!c||!c.hc)return;if(c.n)save.fallen=(save.fallen||[]).concat(c.n.toLowerCase());dropChar(c)}
 const RKEY='descent_run_v1';
@@ -1066,7 +1066,18 @@ function applyStats(p){const st=heroStats(p.cls),hr=p.maxhp?p.hp/p.maxhp:1,mr=p.
 function makePlayer(k){const c=CLASSES[k];return{slot:0,cls:k,x:0,y:0,r:.32,atkcd:c.cd,range:c.range,atk:c.atk,col:c.col,
   cd:0,ifr:0,flash:0,swing:0,face:{x:1,y:0},alive:true,skills:c.skills,ultK:c.ult,scd:{},k:{},b:{},shs:[],ult:0,berserk:0,dash:null,rain:null,meteor:null,channel:null,pcd:{hpot:0,mpot:0},poison:[],burn:null,bleed:null,chill:[],frozen:0,frozenImm:0,stun:0,stunImm:0,lsBudget:0,bag:{hpot:0,mpot:0,scroll:0}}}
 function baseRun(o){return Object.assign({seed:(Math.random()*1e9)>>>0,depth:0,players:[],pack:[],gold:0,fx:[],art:[],shots:[],zones:[],traps:[],later:[],allies:[],proj:[],haz:[],tele:[],bombs:[],time:0,over:0,msg:null,shake:0,kills:0,chests:0,bosses:0,nextBoss:5+Math.floor(Math.random()*6)},o)}
-function newRun(startAt){startAt=Math.max(1,startAt||1);const p=makePlayer(save.cls);p.bag={hpot:save.bag.hpot,mpot:save.bag.mpot,scroll:save.bag.scroll,reveal:save.bag.reveal||0};
+/* v138 (KRA): portals work both ways. Leaving by a scroll or a blue portal keeps the whole run in `held` (per hero, memory only), and the portal in camp
+   leads back to the same spot once: gold and loot are banked, everything else on the floor waits as it was. Both ends close after the trip back,
+   and a new run closes the old portal. pt = the portal used: {x,y} feet of the art, floor: it was the floor's own. */
+const held=new Map(),heldRun=()=>held.get(save.char)||null;
+const floorPt=q=>({x:q.x+.5,y:q.y+.85,floor:true});
+function resumeRun(){const h=heldRun();if(!h)return false;held.delete(save.char);const r=run=h.run,p=r.players[0],fl=r.fl;
+ r.ended=false;r.msg=null;r.fx=[];p.channel=null;p.goTo=null;p.bag=Object.assign({hpot:0,mpot:0,scroll:0,reveal:0},save.bag);save.bag={hpot:0,mpot:0,scroll:0,reveal:0};applyStats(p);
+ if(h.pt.floor)fl.portal=null;r.shut={x:h.pt.x,y:h.pt.y,t:PT_SHUT};
+ mini.reset(fl);for(let i=0;i<r.explored.length;i++)if(r.explored[i])miniDot(fl,i);for(const s of fl.secrets||[])if(s.found){mini.x.fillStyle='#c890ff';mini.x.fillRect(s.door.x,s.door.y,1,1)}
+ cam.x=p.x;cam.y=p.y;toast(`Floor ${r.depth} · right where you left it`,'#9ac0ff');checkpoint();return true}
+const PT_SHUT=1.6,PT_FADE=.8;// after the trip back the portal stands for a moment, then shrinks away
+function newRun(startAt){held.delete(save.char);startAt=Math.max(1,startAt||1);const p=makePlayer(save.cls);p.bag={hpot:save.bag.hpot,mpot:save.bag.mpot,scroll:save.bag.scroll,reveal:save.bag.reveal||0};
  applyStats(p);p.hp=p.maxhp;p.mana=p.maxmana;save.bag={hpot:0,mpot:0,scroll:0,reveal:0};persist();
  run=baseRun({players:[p],depth:startAt-1,nextBoss:startAt+4+Math.floor(Math.random()*6)});nextFloor()}
 // Run record: what the hero is carrying, saved on every new floor, every 10 s and when the app goes to the background.
@@ -1135,10 +1146,11 @@ function enterFloor(boss,cond){const r=run;
  else toast(fl.portal?`Floor ${r.depth} · safe room · a portal waits near the stairs`:`Floor ${r.depth} · safe room · walk into the door when ready`);
  checkpoint()}
 
-function endRun(kind){const r=run,p=r.players[0];if(r.ended)return;r.ended=true;p.channel=null;let s,cls='';const lv=save.lv[p.cls].l;
+function endRun(kind,pt){const r=run,p=r.players[0];if(r.ended)return;r.ended=true;p.channel=null;let s,cls='';const lv=save.lv[p.cls].l;
  if(G.inv)closeInv();
  if(kind==='escape'||kind==='test'){if(kind==='escape')markDeep();const sold=bankRun(r.gold,r.pack,p.bag);
-  s=`${kind==='test'?'Test exit from':'You escaped from'} floor ${r.depth} with <b>${r.gold}</b> gold and <b>${r.pack.length}</b> items.${sold?` The stash was full, so ${sold} were sold.`:''}`}
+  s=`${kind==='test'?'Test exit from':'You escaped from'} floor ${r.depth} with <b>${r.gold}</b> gold and <b>${r.pack.length}</b> items.${sold?` The stash was full, so ${sold} were sold.`:''}`;
+  if(pt){r.gold=0;r.pack=[];held.set(save.char,{run:r,pt});s+=`<br>The portal stays open for one trip back to the same spot.`}}
  else if(isHC()){const by=p.alive?'abandoned':p.by;s=hcEpitaph(heroName(activeChar()),p.cls,lv,r.depth,by)+`<br><small>${r.kills} kills · ${r.chests} chests · ${r.bosses} bosses</small>`;
   entomb(p.cls,r.depth,by);buryHero(p.cls,r.depth);loseHero();clearCheckpoint();persist();G.paused=false;document.getElementById('pause').classList.add('hidden');campTab='hero';heroTab='live';campMsg='';sel=null;multi=null;openSelect();deadSheet(s);return}
  else{const worn=buryHero(p.cls,r.depth);cls='dead';
@@ -1358,6 +1370,7 @@ function bossThink(e,tp,td,dt){const r=run,B=BOSSES[e.bt];
 
 function step(dt,cmds){const r=run;if(r.ended)return;r.time+=dt;r.shake=Math.max(0,r.shake-dt);if(r.rumble>0){r.rumble-=dt;r.shake=Math.max(r.shake,.1+.06*Math.sin(r.time*9))}
  if(r.msg){r.msg.t-=dt;if(r.msg.t<=0)r.msg=null}
+ if(r.shut&&(r.shut.t-=dt)<=0)r.shut=null;
  const es=r.enemies;
  // players
  for(const p of r.players){p.ifr-=dt;p.flash-=dt;p.swing-=dt;if(p.knife&&(p.knife.t-=dt)<=0)p.knife=null;p.lunge=(p.lunge||0)-dt;p.spin=(p.spin||0)-dt;if(!p.alive)continue;
@@ -1390,7 +1403,7 @@ function step(dt,cmds){const r=run;if(r.ended)return;r.time+=dt;r.shake=Math.max
    if(d.t<=0){p.dash=null;if(d.next!=null&&!fz){if(m>.12)p.face={x:mx/m,y:my/m};useSkill(p,d.next)}}}
   else if(m>.12&&!fz){p.face={x:mx/m,y:my/m};const s=Math.min(m,1)*p.spd*TR.pace(p)*(1-.1*p.chill.length)*dt;move(p,p.face.x*s,p.face.y*s)}
   if(p.bleed)trailBlood(p);
-  if(p.channel){if(m>.35||c.attack){p.channel=null;toast('Escape interrupted','#ff6b5b')}else{p.channel.t-=dt;if(p.channel.t<=0){p.bag.scroll--;endRun('escape');return}}}
+  if(p.channel){if(m>.35||c.attack){p.channel=null;toast('Escape interrupted','#ff6b5b')}else{p.channel.t-=dt;if(p.channel.t<=0){p.bag.scroll--;endRun('escape',{x:p.x,y:p.y+p.r*.6});return}}}
   p.cd-=dt;if(c.attack&&p.cd<=0&&!p.dash&&!fz&&!(p.draw>0)){attack(p);p.cd=p.atkcd/(1+p.atkSpd)/TR.haste(p)*(p.berserk>0?.55:1)}
   for(const a of c.acts||[]){if(fz&&a[0]!=='i'&&!(p.iceb>0))continue;if(p.iceb>0&&a[0]==='i')continue;if(a==='s0')useSkill(p,0);else if(a==='s1')useSkill(p,1);else if(a==='s2')useSkill(p,2);else if(a==='ult')useUlt(p);else if(a[0]==='i')useItem(p,SLOTS[+a.slice(1)])}
   if(p.rain){p.rain.t-=dt;p.rain.tick-=dt;if(p.rain.tick<=0){p.rain.tick=.25;for(const e of es)if(hyp(e.x-p.x,e.y-p.y)<5.5){hitEnemy(e,pdmg(p)*.7,p,'#c8f0a0',true);fx({kind:'ring',x:e.x,y:e.y,col:'#c8f0a0',t:.2,max:.2,rad:.4})}}if(p.rain.t<=0)p.rain=null}
@@ -2106,9 +2119,10 @@ const heroURL=(cls,gear)=>{const S=SPR[composeHero(cls,gear||save.gear[cls])];if
 
 /* ================= Rendering (reads state only) ================= */
 const mini={c:document.createElement('canvas'),reset(fl){this.c.width=fl.w;this.c.height=fl.h;this.x=this.c.getContext('2d');this.x.clearRect(0,0,fl.w,fl.h)}};
+const miniDot=(fl,i)=>{mini.x.fillStyle=fl.t[i]===2?'#c08040':fl.t[i]===0||fl.t[i]===3?'#a89a84':'#4a3e32';mini.x.fillRect(i%fl.w,i/fl.w|0,1,1)};
 function explore(){const r=run,fl=r.fl,p=r.players[0],px=Math.floor(p.x),py=Math.floor(p.y),R=fl.curse==='dark'&&!hasBoon(p.cls,'sun')?5:7;
  for(let y=py-R;y<=py+R;y++)for(let x=px-R;x<=px+R;x++){if(x<0||y<0||x>=fl.w||y>=fl.h)continue;const i=y*fl.w+x;
-  if(!r.explored[i]&&(x-px)**2+(y-py)**2<=R*R&&!(fl.bossDoor&&!fl.bossDoor.open&&inLair(fl.bossDoor,x,y))){if(hidSecret(fl,i)){(fl.hidSeen||(fl.hidSeen=new Uint8Array(fl.w*fl.h)))[i]=1;continue}/* v81: an unfound secret room is seen as plain rock */r.explored[i]=1;mini.x.fillStyle=fl.t[i]===2?'#c08040':fl.t[i]?'#4a3e32':'#a89a84';mini.x.fillRect(x,y,1,1)}}}
+  if(!r.explored[i]&&(x-px)**2+(y-py)**2<=R*R&&!(fl.bossDoor&&!fl.bossDoor.open&&inLair(fl.bossDoor,x,y))){if(hidSecret(fl,i)){(fl.hidSeen||(fl.hidSeen=new Uint8Array(fl.w*fl.h)))[i]=1;continue}/* v81: an unfound secret room is seen as plain rock */r.explored[i]=1;miniDot(fl,i)}}}
 /* v69 (KRA): blurred sword swipe. A soft crescent that trails the blade across the 270-degree hit arc (SWA = 135 deg each side of the aim),
    brightest at the blade, fading toward where the swing began, then fading out ~0.09 s after the swing ends. */
 const SWA=2.356;
@@ -2130,6 +2144,30 @@ function circle(x,y,rad,fill,stroke,lw){X.beginPath();X.arc(x,y,Math.max(0,rad),
 function slotPic(c,x,y,h){const k=Math.max(1,Math.round(h*2/c.height))/2,w=c.width*k,q=c.height*k;X.imageSmoothingEnabled=false;X.drawImage(c,Math.round(x-w/2),Math.round(y-q/2),w,q)}
 function flask(x,y,s,col){slotPic(SPR[col===SUPPLY.mpot.col?'mpot':'potion'].frames[0],x,y,s*1.6)}
 function revealIcon(x,y,s){slotPic(SPR.reveal.frames[0],x,y,s*1.2)}
+/* v138 portals: one look for every portal, KRA's pick "Energy storm" (scroll, stairs, boss, camp, ritual). Pixel art at 32 px per tile, N looping frames, baked on first use.
+   (x,y) is where it touches the ground, e how far it has opened (0 to 1), k its size (1 = 3.4 tiles tall). */
+const PORTAL=(()=>{const N=16,w=88,h=120,CX=44,CY=62,RX=25,RY=50,CA={},INK=['#04061a','#0a1240','#142a7a','#2450c0','#4a86f0','#8abaff','#d4e8ff','#ffffff'].map(c=>[1,3,5].map(i=>parseInt(c.substr(i,2),16))),BAY=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
+ const S=Math.sin,H=n=>{const v=S(n*127.1+31.7)*43758.5453;return v-Math.floor(v)};
+ const swirl=(dx,dy,ph,arms,tw)=>{const r=Math.hypot(dx,dy),a=Math.atan2(dy,dx);return S(arms*a+tw*Math.pow(r,.6)-ph)};
+ function art(f,q){const id=f+'_'+q;if(CA[id])return CA[id];const c=CA[id]=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d'),im=x.createImageData(w,h),d=im.data,ph=f/N*TAU,op=q/10;
+  const put=(px,py,v)=>{const C=INK[Math.max(0,Math.min(7,Math.round(v)))],i=(py*w+px)*4;d[i]=C[0];d[i+1]=C[1];d[i+2]=C[2];d[i+3]=255};
+  for(let py=0;py<h;py++)for(let px=0;px<w;px++){const dith=(BAY[(py&3)*4+(px&3)]-7.5)/16,dx=(px+.5-CX)/(RX*op),dy=(py+.5-CY)/(RY*op);let v=null;
+   // the swirl is folded by turbulence and the rim boils away in tongues
+   let ux=dx,uy=dy;for(let k=1;k<4;k++){ux+=.15/k*S(uy*3.1*k+ph+k);uy+=.07/k*S(ux*3.7*k-ph*(k%2?1:2)+k*2)}
+   const r=Math.hypot(ux,uy),a=Math.atan2(uy,ux),rim=1+.06*S(7*a+ph)+.06*S(12*a-2*ph)+.03*S(4*a+3*ph),t=r/rim;
+   if(t<1){if(t>.9)v=5.2+dith*2;else if(t>.8)v=6.8+dith;else{v=.5+t*2.4+swirl(ux,uy,ph,2,12)*2+S(ux*9+uy*7+ph)*.7+dith;if(t<.2)v+=(.2-t)*28}}
+   else if(t<1.32&&S(9*a+14*t-ph)+S(5*a-9*t+2*ph)>1.15+(t-1)*1.6)v=4.6-(t-1)*5+dith;
+   if(v!==null)put(px,py,v)}
+  x.putImageData(im,0,0);
+  if(f%4<2)for(let i=0;i<4;i++){// small lightning at the edge
+   let a=(i+H(100+f*11+i))/4*TAU,px=CX+Math.cos(a)*RX*op*.8,py=CY+S(a)*RY*op*.8;for(let k=0,L=16*(.5+H(140+f*11+i))*op;k<L;k++){if(k%4===0)a+=(H(100+f*11+i*9+k)-.5)*2.4;px+=Math.cos(a);py+=S(a);x.fillStyle=k<L*.35?'#ffffff':k<L*.7?'#d4e8ff':'#2450c0';x.fillRect(Math.round(px),Math.round(py),1,1)}}
+  return c}
+ function draw(x,y,e,t,k){if(e<=0)return;e=1-(1-e)*(1-e);const u=TS/32*(k||1),cy=y-56*u,pulse=.9+.1*S(t*3);
+  X.save();X.translate(x,cy);X.scale(.72,1);let g=X.createRadialGradient(0,0,0,0,0,80*u*e);g.addColorStop(0,`rgba(80,145,255,${.34*pulse})`);g.addColorStop(1,'rgba(80,145,255,0)');X.fillStyle=g;X.fillRect(-80*u,-80*u,160*u,160*u);X.restore();
+  X.save();X.translate(x,y-2*u);X.scale(1,.32);g=X.createRadialGradient(0,0,0,0,0,40*u*e);g.addColorStop(0,`rgba(150,200,255,${.6*pulse})`);g.addColorStop(1,'rgba(80,145,255,0)');X.fillStyle=g;X.fillRect(-40*u,-40*u,80*u,80*u);X.restore();
+  const sm=X.imageSmoothingEnabled;X.imageSmoothingEnabled=false;X.drawImage(art(Math.floor(t*12)%N,Math.max(1,Math.round(e*10))),Math.round(x-CX*u),Math.round(cy-CY*u),Math.round(w*u),Math.round(h*u));X.imageSmoothingEnabled=sm;
+  const q=Math.max(1,Math.round(2*u));for(let i=0;i<10;i++){const n=(t*.55+i*.1)%1,a=i*2.4+n*2.2,o=1.45-n*.95;X.fillStyle=`rgba(200,228,255,${S(n*Math.PI)})`;X.fillRect(Math.round(x+Math.cos(a)*RX*u*e*o),Math.round(cy+S(a)*RY*u*e*o),q,q)}}// sparks spiral in
+ return{draw}})();
 function scrollIcon(x,y,s){slotPic(SPR.scroll.frames[0],x,y,s*1.2)}
 const lightC=document.createElement('canvas'),LX=lightC.getContext('2d');
 const CHEST_SPR=['chest','chest1','chest2','chest3','chest2','chestX','chest2'];
@@ -2244,7 +2282,9 @@ function render(){
  // stairs and portal
  for(const st of fl.stairsList)if(vis(st.x,st.y)){const[sx,sy]=S(st.x,st.y);X.drawImage(TILE.stairs,sx,sy,TS,TS);
   if(fl.locked){X.fillStyle='#7a1a14';for(let k=1;k<4;k++)X.fillRect(sx+k*4*px1-px1,sy,px1*2,TS);X.fillStyle='#ff4a3a';X.fillRect(sx,sy+6*px1,TS,px1)}}
- if(fl.portal&&vis(fl.portal.x,fl.portal.y)){const[sx,sy]=S(fl.portal.x+.5,fl.portal.y+.5);const pu=Math.sin(r.time*4)*.06;circle(sx,sy,TS*(.42+pu),'rgba(80,140,255,.3)','#7fb0ff',px1*2);circle(sx,sy,TS*(.26-pu),null,'#cfe0ff',px1);circle(sx,sy,TS*.1,'#e8f2ff')}
+ // portals on screen, drawn with the creatures: the floor's own, one a scroll is opening, one closing after the trip back
+ const pts=[];if(fl.portal&&vis(fl.portal.x,fl.portal.y))pts.push({...floorPt(fl.portal),e:1});if(r.shut)pts.push({x:r.shut.x,y:r.shut.y,e:Math.min(1,r.shut.t/PT_FADE)});
+ for(const q of r.players)if(q.channel)pts.push({x:q.x,y:q.y+q.r*.6,e:Math.max(.05,1-q.channel.t/q.channel.max)});
  // blood pools
  if(fl.drags&&save.opt.gore)for(const d of fl.drags){if(!d.c)bakeDrag(d);if(!vis(d.pts[0][0],d.pts[0][1])&&!vis(d.pts[d.pts.length-1][0],d.pts[d.pts.length-1][1]))continue;const[sx,sy]=S(d.x0,d.y0);if(sx>W+TS||sy>H+TS||sx+d.c.width*px1<-TS||sy+d.c.height*px1<-TS)continue;X.drawImage(d.c,Math.round(sx),Math.round(sy),d.c.width*px1,d.c.height*px1)}
  if(fl.trail&&save.opt.gore)for(const t of fl.trail.values()){if(t.x<x0||t.x>x1||t.y<y0||t.y>y1||!r.explored[t.y*fl.w+t.x])continue;X.drawImage(t.c,ox+t.x*TS,oy+t.y*TS,TS,TS)}
@@ -2283,9 +2323,10 @@ function render(){
  for(const t of r.tele){const[sx,sy]=S(t.x,t.y),a=1-t.t/t.max;circle(sx,sy,t.rad*TS,'rgba(255,40,20,.12)','rgba(255,60,40,.7)',2);circle(sx,sy,t.rad*TS*a,'rgba(255,40,20,.25)')}
  TRD.under(r,S);FLN.under(r,S);
  // ----- creatures, sorted by depth -----
- const list=r.enemies.filter(e=>vis(e.x,e.y)).concat(r.players,r.allies).sort((a,b)=>a.y-b.y);
+ const list=r.enemies.filter(e=>vis(e.x,e.y)).concat(r.players,r.allies,pts.map(q=>({pt:q,y:q.y-.35}))).sort((a,b)=>a.y-b.y);
  X.textAlign='center';
- for(const e of list){const isP=!!e.cls,key=sprKey(e);let SP=SPR[key],sc=px1*(e.big||1),[sx,sy]=S(e.x,e.y);
+ for(const e of list){if(e.pt){const[ax,ay]=S(e.pt.x,e.pt.y);PORTAL.draw(ax,ay,e.pt.e,r.time,.85);continue}
+  const isP=!!e.cls,key=sprKey(e);let SP=SPR[key],sc=px1*(e.big||1),[sx,sy]=S(e.x,e.y);
   const mv=e._lx!==undefined&&hyp(e.x-e._lx,e.y-e._ly)>.0015;e._lx=e.x;e._ly=e.y;
   const fly=FLYERS.has(key);let foot=sy+(fly?TS*.15:e.r*TS*(e.spawner?1.15:.95));
   // shadow
@@ -2370,7 +2411,7 @@ function render(){
  for(const[cx,cy]of wellsL)hole(cx,cy,TS*.3,TS*1.6);
  for(const[cx,cy]of embers)hole(cx,cy,TS*.1,TS*.9);
  for(const[cx,cy,q]of TRD.lights(r,S))hole(cx,cy,TS*.2,TS*q);
- if(fl.portal&&vis(fl.portal.x,fl.portal.y)){const[sx,sy]=S(fl.portal.x+.5,fl.portal.y+.5);hole(sx,sy,TS*.4,TS*2.4)}
+ for(const q of pts){const[sx,sy]=S(q.x,q.y-1.1);hole(sx,sy,TS*.9*q.e,TS*(.6+2.6*q.e))}
  X.drawImage(lightC,0,0,W,H);
  X.globalCompositeOperation='lighter';
  for(const[tx,ty,k]of torches){const g=X.createRadialGradient(tx,ty+TS*.3,0,tx,ty+TS*.3,TS*2.6);g.addColorStop(0,'rgba(255,140,50,.22)');g.addColorStop(1,'rgba(255,140,50,0)');X.fillStyle=g;X.fillRect(tx-TS*2.6,ty-TS*2.3,TS*5.2,TS*5.2)}
@@ -3009,8 +3050,8 @@ campEl.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)ret
  else if(t.id==='tocamp'){campMsg='';TOWN.enter('menu')}});
 sheetEl.addEventListener('click',e=>{const dc=e.target.closest('[data-delchar]');if(dc){deleteChar(+dc.dataset.delchar);return}if(wheelClick(e))return;if(TOWN.click(e))return;if(fountainClick(e))return;if(xferClick(e))return;const stb=e.target.closest('[data-stab]');if(stb){setTab=stb.dataset.stab;showSettings();return}const to=e.target.closest('[data-topt]');if(to){const k=to.dataset.topt;save.test[k]=!save.test[k];if(k==='skills'){skReset();skApply();if(G.mode==='camp')showCamp()}if(k==='glyphs'){TOWN.testGlyphs(save.test[k]);if(G.mode==='camp')showCamp()}persist();showTesting();return}const o=e.target.closest('[data-opt]');if(o){save.opt[o.dataset.opt]=!save.opt[o.dataset.opt];persist();if(o.dataset.opt==='landscape'){if(save.opt.landscape)tryLandscape();else leaveLandscape()}showSettings();return}if(e.target.closest('[data-close]'))closeSheet()});
 const portalEl=document.getElementById('portalAsk');
-function askPortal(){G.paused=true;input.joy=null;input.atk=null;const r=run;document.getElementById('portalInfo').innerHTML=`You keep everything you carry: <b>${r.gold}</b> gold and <b>${r.pack.length}</b> items. From camp you can return to floor ${Math.max(save.deep[save.cls]||0,r.depth)}.`;portalEl.classList.remove('hidden')}
-document.getElementById('portalGo').addEventListener('click',()=>{portalEl.classList.add('hidden');G.paused=false;endRun('escape')});
+function askPortal(){G.paused=true;input.joy=null;input.atk=null;const r=run;document.getElementById('portalInfo').innerHTML=`You keep everything you carry: <b>${r.gold}</b> gold and <b>${r.pack.length}</b> items. The portal stays open for one trip back to this exact spot.`;portalEl.classList.remove('hidden')}
+document.getElementById('portalGo').addEventListener('click',()=>{portalEl.classList.add('hidden');G.paused=false;endRun('escape',floorPt(run.fl.portal))});
 document.getElementById('portalStay').addEventListener('click',()=>{portalEl.classList.add('hidden');G.paused=false});
 const pauseEl=document.getElementById('pause');
 let abandonArm=false;
@@ -3140,7 +3181,8 @@ function pageIcon(v){const g=RUNES[STONE_SHAPE[((v|0)%7+7)%7]];return outline(ar
 /* ---------- world ---------- */
 const NF=16,FPS=12,PCX=HENGE.x,PCY=HENGE.y-.3;
 let built=false,LIST=[],GR=[],GROUND=null,MINI=null,STONES=[],LIGHTS=[],BLK=[],GBLK=[],TGT=[],GTGT=[],LC=null;
-const st={x:null,y:null,fx:1,moving:false,go:null,t:0,arm:true,rit:null,portalT:0,flash:[0,0,0,0,0,0,0],stuck:0,cx:0,cy:0,cur:null,boom:0};
+const st={x:null,y:null,fx:1,moving:false,go:null,t:0,arm:true,rit:null,portalT:0,flash:[0,0,0,0,0,0,0],stuck:0,cx:0,cy:0,cur:null,boom:0,backT:0,bArm:true,late:null};
+const BPX=26,BPY=22.6;// v138: where the portal back to the dungeon stands
 const blk=(x0,y0,x1,y1)=>BLK.push([x0,y0,x1,y1]),foot=(x,y,hw,hh)=>blk(x-hw,y-(hh||.4),x+hw,y);
 const SX0=38.4,SY0=28.3,ROAD=[[29,21.5,3],[24.5,18.9,4],[29.6,36.5,5],[35.6,36.5,6]];
 const TREES=[[2.5,10,1],[22.5,7.5,1.2],[44,8.5,1],[47,31,1],[3,29,1.1],[22,42.5,1],[44,43,1.1],[60,43,1],[38,4.5,1],[46,2.6,1.1],[26,38,0.9]];
@@ -3182,7 +3224,7 @@ function free(x,y){if(x<1.1||x>62.9||y<3.4||y>43.6)return false;const a=x-HW,b=y
  for(const q of BLK)if(c>q[0]&&a<q[2]&&d>q[1]&&b<q[3])return false;
  for(const q of GBLK)if(c>q[0]&&a<q[2]&&d>q[1]&&b<q[3])return false;return true}
 const dist=(t)=>hyp(st.x-t.x,st.y-t.y);
-function targets(){const L=TGT.concat(GTGT);if(save.camp.portal)L.push({k:'portal',x:PCX,y:PCY+.3,r:1.6,hx:PCX,hy:PCY-1,hr:1.1,label:'LOOK'});return L}
+function targets(){const L=TGT.concat(GTGT);if(save.camp.portal)L.push({k:'portal',x:PCX,y:PCY+.3,r:1.6,hx:PCX,hy:PCY-1,hr:1.1,label:'LOOK'});if(heldRun())L.push({k:'back',x:BPX,y:BPY+.4,r:1.5,hx:BPX,hy:BPY-1.2,hr:1.3,label:'ENTER'});return L}
 function nearest(){let b=null,bd=1e9;for(const t of targets()){const d=dist(t)/t.r;if(d<1&&d<bd){bd=d;b=t}}return b}
 const busy=()=>!sheetEl.classList.contains('hidden')||!campEl.classList.contains('hidden');
 function step(dt){if(!built)return;st.t+=dt;const c=readInput();let mx=c.mx,my=c.my;
@@ -3196,6 +3238,9 @@ function step(dt){if(!built)return;st.t+=dt;const c=readInput();let mx=c.mx,my=c
  if(st.go){if(moved<sp*.25){st.stuck+=dt;if(st.stuck>.45){if(st.go.t&&dist(st.go.t)<st.go.t.r*1.15)use(st.go.t);st.go=null}}else st.stuck=0}else st.stuck=0;
  // walking down the stairs asks before descending (once per visit to the steps)
  const onStairs=st.x>10.2&&st.x<14.8&&st.y<12.7;if(onStairs&&st.arm&&!busy()){st.arm=false;askEnter()}if(!onStairs&&st.y>13)st.arm=true;
+ // stepping into the portal back asks first, once per visit
+ if(heldRun()){st.backT=Math.min(1,st.backT+dt/.7);const d=hyp(st.x-BPX,st.y-BPY);if(d>1.1)st.bArm=true;else if(d<.5&&st.bArm&&!busy()){st.bArm=false;st.go=null;askBack()}}
+ if(st.late&&(st.late.t-=dt)<=0&&!busy()){backSheet(st.late.msg);st.late=null}
  st.cur=busy()?null:nearest();
  for(let k=0;k<7;k++)st.flash[k]=Math.max(0,st.flash[k]-dt);st.boom=Math.max(0,st.boom-dt*1.5);
  if(st.rit){st.rit.t+=dt;if(st.rit.t>=5){st.rit=null;save.camp.portal=true;st.portalT=0;st.boom=1;persist();uiNote('A portal tears open in the circle')}}
@@ -3208,6 +3253,7 @@ function use(t){if(busy()||st.rit)return;
  else if(t.k==='smith')openMenu('vendor');
  else if(t.k==='stash')openMenu('stash');
  else if(t.k==='gate')askEnter();
+ else if(t.k==='back')askBack();
  else if(t.k==='stone')touchStone(t.i);
  else if(t.k==='portal')uiNote('The portal hums, but it leads nowhere. Not yet.');
  else if(t.k==='grave'){const g=t.g,c=CLASSES[g.cls];sheet(`<h2>Here lies ${g.n?esc(g.n):`a ${c?c.name:'hero'}`}</h2><p class="help" style="font-style:italic">${g.hc?'Hardcore. ':''}Level ${g.lv}${g.n&&c?` ${c.name}`:''}. Fell on floor ${g.floor}${g.t?`, ${new Date(g.t).toLocaleDateString()}`:''}.</p><p class="help">${g.hc?'They had one life, and it ended here.':'Everything they carried was lost.'}</p><div class="row"><button data-close="1">Leave them be</button></div>`)}}
@@ -3218,8 +3264,10 @@ const floorsOpen=()=>{const n=Math.max(1,save.clr[save.cls]||0),w=save.deep[save
 function setPick(i){const F=floorsOpen();pickN=Math.max(1,Math.min(F.max,i));const q=k=>sheetEl.querySelector(k),f=F.at(pickN);q('[data-town=pick]').textContent=`Enter floor ${f}`;q('#fpr').value=pickN;
  q('[data-fstep="-1"]').disabled=pickN<=1;q('[data-fstep="1"]').disabled=pickN>=F.max;q('#fpn').textContent=f===F.w?'The deepest floor you have reached':f===1&&!save.clr[save.cls]?'The first floor':'A floor you have cleared'}
 sheetEl.addEventListener('input',e=>{if(e.target.id==='fpr')setPick(+e.target.value)});
+function askBack(){const h=heldRun();if(!h)return;sheet(`<h2>Return to floor ${h.run.depth}?</h2><p class="help">The portal leads back to the exact spot you left, with the floor as it was. It closes behind you.</p><button class="big" data-town="back" style="margin-top:8px;background:#2a4a8a;border-color:#7fb0ff">Step through</button><button data-close="1" style="width:100%;margin-top:8px">Not yet</button>`)}
+const backSheet=(msg,cls)=>sheet(`<h2>${cls==='dead'?'You have fallen':'Back in camp'}</h2><div class="summary ${cls||''}">${msg}</div><div class="row"><button data-close="1">Continue</button></div>`);
 function askEnter(){const cls=save.cls,w=save.deep[cls]||0,F=floorsOpen(),pick=!isHC()&&F.max>1;
- sheet(`<h2>Enter the Labyrinth?</h2><p class="help">${esc(heroName(activeChar()))}, level ${save.lv[cls].l}. ${isHC()?'<b style="color:#ff7a66">Hardcore: if you die below, this hero is gone for good.</b>':'Dying below loses everything you carry.'}</p>
+ sheet(`<h2>Enter the Labyrinth?</h2><p class="help">${esc(heroName(activeChar()))}, level ${save.lv[cls].l}. ${isHC()?'<b style="color:#ff7a66">Hardcore: if you die below, this hero is gone for good.</b>':'Dying below loses everything you carry.'}${heldRun()?` <b style="color:#9ac0ff">Your portal back to floor ${heldRun().run.depth} closes if you enter here.</b>`:''}</p>
  ${pick?`<button class="big" data-town="pick" style="margin-top:8px"></button><div class="fpick"><button data-fstep="-1" aria-label="One floor up">−</button><input id="fpr" type="range" min="1" max="${F.max}" aria-label="Floor"><button data-fstep="1" aria-label="One floor deeper">+</button><p id="fpn" class="help"></p></div>`:w>1?`<button class="big" data-town="deep" style="margin-top:8px">Return to floor ${w}</button><button data-town="d1" style="width:100%;margin-top:8px">Start again from floor 1</button><p class="help" style="text-align:center">Floor ${w} is the deepest ${esc(heroName(activeChar()))} has escaped from.</p>`:`<button class="big" data-town="d1" style="margin-top:8px">Descend</button>`}
  <button data-close="1" style="width:100%;margin-top:8px">Not yet</button>`);
  if(pick)setPick(F.max)}
@@ -3230,7 +3278,7 @@ const ELDER=[['who','Who are you?','“Someone who stayed. I keep the fire and t
  ['help','Remind me how things work','TUT']];
 const TUT=()=>`<p class="help">Drag on the left of the screen to walk. Tap anything to walk over and use it, or press the round button when you are close.</p>
 <p class="help">The smith trades gear and supplies. Your stash chest keeps what you bring back. The stairs in the old mound lead down into the Labyrinth.</p>
-<p class="help">${isHC()?'You have one life. Die below and it is over: levels, gear, stash and gold all go with you.':"Die below and you lose everything you carried. Only the stash, banked gold and your hero's levels are safe."} Escape with a scroll or through a portal.</p>`;
+<p class="help">${isHC()?'You have one life. Die below and it is over: levels, gear, stash and gold all go with you.':"Die below and you lose everything you carried. Only the stash, banked gold and your hero's levels are safe."} Escape with a scroll or through a blue portal. Either one lets you go back once, to the very spot you left.</p>`;
 function talk(q){const first=!save.camp.met;
  if(first){save.camp.met=true;persist();sheet(`<h2>The Elder</h2><p class="help" style="font-style:italic">“Another one walks out of the dark. Sit, warm your hands. Listen.”</p>${TUT()}<div class="row"><button class="pri" data-close="1">I will remember</button></div>`);return}
  const a=q?ELDER.find(e=>e[0]===q):null;
@@ -3249,13 +3297,14 @@ function click(e){const fs=e.target.closest('[data-fstep]');if(fs){setPick(pickN
  const b=e.target.closest('[data-town]');if(!b)return false;const a=b.dataset.town;
  if(a==='ask'){talk(b.dataset.q);return true}
  if(a==='ritual'){closeSheet();if(!st.rit&&!save.camp.portal)st.rit={t:0,seed:1};return true}
- if(a==='d1'||a==='deep'||a==='pick'){closeSheet();save.camp.portal=false;st.portalT=0;// v75: the portal closes when you leave camp; touch a stone to call it again
- if(save.opt.landscape)tryLandscape();G.mode='play';input.joy=null;input.atk=null;input.acts=[];campMsg='';newRun(a==='pick'?floorsOpen().at(pickN):a==='deep'?save.deep[save.cls]:1);return true}
+ if(a==='d1'||a==='deep'||a==='pick'||a==='back'){if(a==='back'&&!heldRun()){closeSheet();return true}closeSheet();save.camp.portal=false;st.portalT=0;// v75: the portal closes when you leave camp; touch a stone to call it again
+ if(save.opt.landscape)tryLandscape();G.mode='play';input.joy=null;input.atk=null;input.acts=[];campMsg='';if(a==='back')resumeRun();else newRun(a==='pick'?floorsOpen().at(pickN):a==='deep'?save.deep[save.cls]:1);return true}
  return false}
 function enter(from,msg,cls){build();buildGraves();if(st.x==null)save.camp.portal=false;campEl.classList.add('hidden');closeSheet();G.mode='town';G.paused=false;input.joy=null;input.atk=null;input.acts=[];st.go=null;
  if(from==='run'||st.x==null){if(from==='run'){st.x=12.5;st.y=14.6}else{st.x=32.5;st.y=30.4}st.fx=1;st.arm=from!=='run';st.cx=st.x;st.cy=st.y-.6}
+ st.late=null;if(from==='run'&&heldRun()){st.x=BPX;st.y=BPY+.1;st.go={x:BPX,y:BPY+1.3};st.stuck=0;st.arm=true;st.bArm=false;st.backT=0;st.cx=st.x;st.cy=st.y-.6;st.late={msg,t:1.1};msg=''}// step out of the portal, then the summary
  st.portalT=save.camp.portal?1:0;st.rit=null;
- if(msg)sheet(`<h2>${cls==='dead'?'You have fallen':'Back in camp'}</h2><div class="summary ${cls||''}">${msg}</div><div class="row"><button data-close="1">Continue</button></div>`)}
+ if(msg)backSheet(msg,cls)}
 function testGlyphs(on){const g=save.camp.glyphs;
  if(on){for(let n=1;n<=7;n++)if(!g[n-1]&&!save.stash.some(it=>it.b==='glyph'&&it.g===n))save.stash.push(makePage(n))}
  else{save.stash=save.stash.filter(it=>it.b!=='glyph');for(let k=0;k<7;k++)g[k]=0;save.camp.portal=false;st.rit=null;st.portalT=0}
@@ -3274,21 +3323,6 @@ function pointer(e){const L=layout(),x=e.clientX,y=e.clientY;
 /* ---------- drawing ---------- */
 function bolt(x0,y0,x1,y1,R){let p=[[x0,y0],[x1,y1]];for(let n=0;n<5;n++){const q=[];for(let i=0;i<p.length-1;i++){const[a,b]=p[i],[c,d]=p[i+1],l=hyp(c-a,d-b)||1,o=(R()-.5)*l*.38;q.push(p[i],[(a+c)/2-(d-b)/l*o,(b+d)/2+(c-a)/l*o])}q.push(p[p.length-1]);p=q}return p}
 function strokeBolt(p,w){X.beginPath();X.moveTo(p[0][0],p[0][1]);for(const q of p)X.lineTo(q[0],q[1]);X.strokeStyle='rgba(70,140,255,.35)';X.lineWidth=w*3;X.stroke();X.strokeStyle='rgba(150,200,255,.7)';X.lineWidth=w*1.6;X.stroke();X.strokeStyle='#f2f8ff';X.lineWidth=Math.max(1,w*.6);X.stroke()}
-const PCACHE={};
-function portalArt(f,e){const k=f+'_'+e;if(PCACHE[k])return PCACHE[k];// pixel-art portal, 60x84 art px; swirl phase f of NF frames, size step e of 10
- const c=cv(60,84),x=c.getContext('2d'),rx=28*e/10,ry=40*e/10,ph=f/NF*TAU,P=(px,py,col)=>{x.fillStyle=col;x.fillRect(px,py,1,1)};
- if(rx<1)return PCACHE[k]=c;
- for(let py=0;py<84;py++)for(let px=0;px<60;px++){const dx=(px+.5-30)/rx,dy=(py+.5-42)/ry,r=Math.hypot(dx,dy);if(r>1)continue;
-  const a=Math.atan2(dy,dx),v=Math.sin(3*a+r*9-ph);let col;
-  if(r>.88)col=(px+py+f)%3?'#7fb0ff':'#cfe0ff';
-  else if(r<.2)col='#e8f2ff';else if(r<.34)col=v>0?'#cfe0ff':'#9ac0ff';
-  else col=v>.55?'#7fb0ff':v>.15?'#3a6ad8':v>-.4?'#1a3488':'#0a1a4a';
-  P(px,py,col)}
- return PCACHE[k]=outline(c)}
-function drawPortal(ox,oy){const g=st.portalT,e=1-(1-g)*(1-g);if(e<=0)return;const s=TS/WP,x=ox+PCX*TS,y=oy+(PCY-1.05)*TS,t=st.t;
- const gr=X.createRadialGradient(x,y,0,x,y,TS*1.9*e);gr.addColorStop(0,'rgba(90,150,255,.35)');gr.addColorStop(1,'rgba(90,150,255,0)');X.fillStyle=gr;X.fillRect(x-TS*2,y-TS*2,TS*4,TS*4);
- const img=portalArt(Math.floor(t*FPS)%NF,Math.max(1,Math.round(e*10)));X.drawImage(img,Math.round(x-15*s),Math.round(y-21*s),Math.round(30*s),Math.round(42*s));
- const R=rng(Math.floor(t*10)),q=Math.ceil(s);for(let i=0;i<10;i++){const a=R()*TAU,k=(t*.7+R())%1,r=1.15-k*.9;X.fillStyle=`rgba(200,230,255,${1-k})`;X.fillRect(Math.round(x+Math.cos(a)*14*s*e*r),Math.round(y+Math.sin(a)*20*s*e*r),q,q)}}
 function render(){if(!built)return;const s=TS/WP,f=Math.floor(st.t*FPS)%NF,t=st.t;X.imageSmoothingEnabled=false;
  const vw=W/TS,vh=H/TS,cl=(v,lo,hi)=>lo>hi?(lo+hi)/2:Math.max(lo,Math.min(hi,v)),tx=cl(st.x,vw/2,TW-vw/2),ty=cl(st.y-.6,vh/2+.5,TH-vh/2);
  st.cx+=(tx-st.cx)*.2;st.cy+=(ty-st.cy)*.2;const ox=Math.round(W/2-st.cx*TS),oy=Math.round(H/2-st.cy*TS);st.ox=ox;st.oy=oy;
@@ -3299,7 +3333,8 @@ function render(){if(!built)return;const s=TS/WP,f=Math.floor(st.t*FPS)%NF,t=st.
   X.fillStyle='rgba(0,0,0,.38)';X.beginPath();X.ellipse(x,y-sc,(SP.sw||SP.w)*sc*.3,(SP.sw||SP.w)*sc*.09,0,0,TAU);X.fill();
   const fr=st.moving?1+Math.floor(t*9)%4:0;blit(SP.frames[fr],x,y+(!st.moving&&Math.floor(t*2)%2?Math.round(sc):0),sc,st.fx<0)}});
  D.push({base:27.25,draw:()=>CAMPART.smith(ox+44.45*TS,oy+26.75*TS,s/2,t)});
- if(save.camp.portal)D.push({base:PCY+.35,draw:()=>drawPortal(ox,oy)});
+ if(save.camp.portal)D.push({base:PCY+.35,draw:()=>PORTAL.draw(ox+PCX*TS,oy+(PCY+.3)*TS,st.portalT,t)});
+ if(heldRun())D.push({base:BPY-.02,draw:()=>PORTAL.draw(ox+BPX*TS,oy+BPY*TS,st.backT,t)});
  D.sort((a,b)=>a.base-b.base);
  for(const e of D){if(e.draw){e.draw();continue}const x=ox+e.px*s,y=oy+e.py*s,w=e.w*s,h=e.h*s;if(x>W||y>H||x+w<0||y+h<0)continue;X.drawImage(e.get(f),Math.round(x),Math.round(y),Math.round(w),Math.round(h))}
  const A=(px,py)=>[ox+px*s,oy+py*s];
@@ -3312,6 +3347,7 @@ function render(){if(!built)return;const s=TS/WP,f=Math.floor(st.t*FPS)%NF,t=st.
  const Ls=LIGHTS.slice(),lit=save.camp.glyphs;
  STONES.forEach(q=>{if(lit[q.k])Ls.push([q.runeX,q.runeY,.15,1.5+st.flash[q.k],'190,110,255',.22+.3*st.flash[q.k]+(st.rit?.2:0)])});
  if(save.camp.portal)Ls.push([PCX,PCY-1,.7,5*st.portalT,'90,150,255',.32*st.portalT]);
+ if(heldRun())Ls.push([BPX,BPY-1.2,.9,.5+4.5*st.backT,'90,150,255',.3*st.backT]);
  if(st.rit)Ls.push([PCX,PCY-1,1,9,'150,190,255',.2+.25*Math.random()]);
  if(!LC||LC.width!==C.width||LC.height!==C.height){LC=cv(C.width,C.height)}
  {const LX=LC.getContext('2d'),d=DPR;LX.globalCompositeOperation='source-over';LX.clearRect(0,0,LC.width,LC.height);LX.fillStyle=`rgba(4,3,8,${st.boom>0?.84*(1-st.boom*.6):.84})`;LX.fillRect(0,0,LC.width,LC.height);LX.globalCompositeOperation='destination-out';
@@ -3343,7 +3379,7 @@ function hud(){const L=layout(),cls=save.cls,lv=save.lv[cls],c=CLASSES[cls],w=sa
  // minimap
  const ms=L.ms,mh=ms*TH/TW,mx=W-ms-10,my=10;X.fillStyle='rgba(0,0,0,.55)';X.fillRect(mx-4,my-4,ms+8,mh+8);X.imageSmoothingEnabled=true;X.drawImage(MINI,mx,my,ms,mh);X.imageSmoothingEnabled=false;
  const sc=ms/TW,dot=(a,b,col,r)=>{X.fillStyle=col;X.beginPath();X.arc(mx+a*sc,my+b*sc,r||2.2,0,TAU);X.fill()};
- dot(FIRE.x,FIRE.y,'#ff8a2a',3);dot(FIRE.x-2.25,FIRE.y-1.35,'#a8c4e0');dot(44.45,26.75,'#e0b080');dot(21.65,24,'#d9a441');if(save.camp.portal)dot(PCX,PCY,'#7fb0ff',3);dot(st.x,st.y,'#ffffff',2.6);
+ dot(FIRE.x,FIRE.y,'#ff8a2a',3);dot(FIRE.x-2.25,FIRE.y-1.35,'#a8c4e0');dot(44.45,26.75,'#e0b080');dot(21.65,24,'#d9a441');if(save.camp.portal)dot(PCX,PCY,'#7fb0ff',3);if(heldRun())dot(BPX,BPY,'#7fb0ff',3);dot(st.x,st.y,'#ffffff',2.6);
  roundBtn(L.pause,(x,y)=>{for(let i=0;i<3;i++)X.fillRect(x-9,y-8+i*7,18,3)});
  X.font='600 10px Inter,sans-serif';X.textAlign='center';X.fillStyle='#efe2cc';X.fillText('Menu',L.pause.x,L.pause.y+L.pause.r+11);
  roundBtn(L.bag,(x,y)=>{X.fillStyle='#8a6a40';X.fillRect(x-8,y-5,16,13);X.strokeStyle='#efe2cc';X.lineWidth=2;X.beginPath();X.arc(x,y-5,5,Math.PI,0);X.stroke()});
