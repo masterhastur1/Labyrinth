@@ -482,9 +482,9 @@ const ETYPES={
  warlock:{hp:30,spd:2,dmg:10,r:.3,col:'#3a1a4a',gold:6,xp:10,beh:'caster',ranged:true}};
 const FLYERS=new Set(['bat','eye','wisp']);
 const BOSSES={
- colossus:{name:'Bone Colossus',col:'#cfc6a8',hp:900,spd:1.7,dmg:24,r:1.125,big:3,moves:['slam','summon','charge'],add:'grunt'},
- lich:{name:'The Pale Lich',col:'#7ad0c0',hp:700,spd:1.5,dmg:18,r:.6,moves:['nova','summon','slam'],add:'skel',ranged:true},
- brood:{name:'Brood Mother',col:'#9a4ab0',hp:800,spd:2.1,dmg:20,r:.7,moves:['summon','charge','nova'],add:'bat'}};
+ colossus:{name:'Bone Colossus',col:'#cfc6a8',hp:4000,spd:1.7,dmg:24,r:1.125,big:3,moves:['slam','summon','charge'],add:'grunt'},
+ lich:{name:'The Pale Lich',col:'#7ad0c0',hp:4000,spd:1.5,dmg:18,r:.6,moves:['nova','summon','slam'],add:'skel',ranged:true},
+ brood:{name:'Brood Mother',col:'#9a4ab0',hp:4000,spd:2.1,dmg:20,r:.7,moves:['summon','charge','nova'],add:'bat'}};
 const CURSES={
  dark:{name:'Darkness',d:'Your torch barely reaches.'},
  horde:{name:'Infested',d:'Elites everywhere.'},
@@ -1930,7 +1930,7 @@ const ART_FLN='7X1pc+PIlp0IIsUN3BcsBESQICFK3HdK6q4/4vCH6nrV8yYcMc8xdsR8cPgn+zfI9
 /* ================= The Flenser: the first sub boss (KRA) =================
    He wanders the whole floor and hunts a hero he has seen until one of them is dead. Three attacks: a wide cleave, a charge and a thrown hook that drags the
    hero to him. All numbers are in FL. Sub bosses share resist() and unshakable() with bosses: 50% resistance, no stun, freeze or pin. */
-const FL={hp:800,dmg:26,r:.62,big:1.75,xp:90,gold:40,sight:9,from:6,odds:.2,
+const FL={hp:1500,dmg:26,r:.62,big:1.75,xp:90,gold:40,sight:9,from:6,odds:.2,
  gap:[.11,.05,100],// how much slower than the hero he hunts: 11% on floor 1, shrinking evenly to 5% on floor 100 and deeper
  cleave:{wind:.7,reach:2.9,arc:1.75,k:1.5,rest:.5,cd:1.1},charge:{wind:.8,spd:10.5,len:10,k:1.25,min:3,max:8,cd:5,daze:1.6,w:.62},hook:{wind:.8,spd:15,len:9.5,k:.5,min:4.5,max:9,cd:7,drag:15,w:.3,back:.55}};
 const FLN=(()=>{const ART=ART16.open(ART_FLN),IM={};{let o=0;for(const n in ART.head){const[w,h,p,l,t,q]=ART.head[n],u=o,c=ART16.canvas(w,h,d=>{for(let i=0;i<w*h;i++){const k=ART.data[u+i];if(k===255)continue;const x=parseInt(p.substr(k*6,6),16);d[i*4]=x>>16;d[i*4+1]=x>>8&255;d[i*4+2]=x&255;d[i*4+3]=255}});c.a=[l,t,w/q,h/q];IM[n]=c;o+=w*h}}
