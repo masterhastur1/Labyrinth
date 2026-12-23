@@ -1283,6 +1283,7 @@ const reqOf=l=>Math.max(1,l);// the hero must be at least the item's level
 function lootBase(cls){const all=Object.keys(BASES).filter(k=>!BASES[k].quest),held=k=>BASES[k].type==='main'||BASES[k].type==='off',b=rand(all);if(!held(b))return b;
  const H=all.filter(held),own=H.filter(k=>!BASES[k].cls||BASES[k].cls.includes(cls));if(own.length*2>=H.length)return b;
  return rand(Math.random()<.5?own:H.filter(k=>!own.includes(k)))}
+const gearBase=cls=>{let b;do b=lootBase(cls);while(JEWEL.includes(b));return b};// the same, but never jewelry or a trinket
 function lootItem(depth,cls,o){const lvl=save.lv[cls].l,r=Math.max(o.minRar||0,o.rar!=null?o.rar:rollRarity((o.q||0)+depth*.04));
  const l=r>=5&&Math.random()<.5?lvl+1+Math.floor(Math.random()*5):lvl;return genItem(l,Object.assign({},o,{rar:r,base:o.base||lootBase(cls)}))}
 function dropItem(x,y,q,o){run.pickups.push({kind:'item',it:lootItem(run.depth,run.players[0].cls,Object.assign({q:q+lootQ()},o||{})),x:x+(Math.random()-.5)*.6,y:y+(Math.random()-.5)*.6,delay:.3})}
@@ -1493,7 +1494,8 @@ function step(dt,cmds){const r=run;if(r.ended)return;r.time+=dt;r.shake=Math.max
   else if(e.subboss)FLN.died(e);
   else if(e.spawner){r.pickups.push({kind:'gold',x:e.x,y:e.y,v:Math.round(e.gold*gm)});if(Math.random()<.1)dropItem(e.x,e.y,.1);fx({kind:'ring',x:e.x,y:e.y,col:'#d9a441',t:.5,max:.5,rad:1.2});if(!r.spawnMet&&r.spawnTot&&!spawnLock()){r.spawnMet=true;toast(r.fl.bossDoor?'Half the spawners are destroyed · the boss lair unlocks':'Half the spawners are destroyed · the stairs unlock','#8fd36a')}}
   else if(e.cond){if(Math.random()<.5)r.pickups.push({kind:'gold',x:e.x,y:e.y,v:Math.round(e.gold*(1+.1*r.depth)*gm)});
-   dropItem(e.x,e.y,1.8,{minRar:3,base:Math.random()<.5?rand(JEWEL):undefined});if(Math.random()<.5)dropItem(e.x,e.y,1.2,{base:rand(JEWEL)});if(Math.random()<.4)dropItem(e.x,e.y,1.8);
+   // v144 (KRA): always one Epic or better, 25% of them jewelry or a trinket; 25% for an extra piece of jewelry or trinket and 40% for another item, both of any rarity
+   dropItem(e.x,e.y,1.8,{minRar:3,base:Math.random()<.25?rand(JEWEL):gearBase(r.players[0].cls)});if(Math.random()<.25)dropItem(e.x,e.y,1.2,{base:rand(JEWEL)});if(Math.random()<.4)dropItem(e.x,e.y,1.8);
    r.pickups.push({kind:Math.random()<.6?'hpot':'mpot',x:e.x-.4,y:e.y});toast(`${e.cond} has fallen`,'#ff5a5a');fx({kind:'ring',x:e.x,y:e.y,col:'#ff3a3a',t:.8,max:.8,rad:2})}
   else if(e.minion){fx({kind:'ring',x:e.x,y:e.y,col:'#ff5a5a',t:.3,max:.3,rad:.6})}
   else if(e.elite){if(Math.random()<.5)r.pickups.push({kind:'gold',x:e.x,y:e.y,v:Math.round(e.gold*(1+.1*r.depth)*gm)});if(Math.random()<.25)dropItem(e.x,e.y,1);if(Math.random()<.4*scarce(r.depth,20))r.pickups.push({kind:Math.random()<.6?'hpot':'mpot',x:e.x+.4,y:e.y});fx({kind:'ring',x:e.x,y:e.y,col:'#ffd65a',t:.6,max:.6,rad:1.4})}
