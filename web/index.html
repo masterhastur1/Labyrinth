@@ -508,6 +508,9 @@ const DIFF={hp:3.4,dmg:1.2,hpG:1.003,dmgG:1.0015,armor:10};// tuned by simulatio
 const DEEP={from:500,hp:1.43,dmg:.9};
 const deepG=(g,pw,d)=>Math.pow(g,Math.min(d,DEEP.from)-1)*Math.pow(Math.max(1,d/DEEP.from),pw);
 const monHP=d=>DIFF.hp*(1+.2*(d-1))*deepG(DIFF.hpG,DEEP.hp,d),monDMG=d=>DIFF.dmg*(1+.12*(d-1))*deepG(DIFF.dmgG,DEEP.dmg,d);
+// v142 (KRA: boss fights should top out around 4-5 minutes, even on floor 5,000): past floor `from`, boss and sub boss health grows slower than other monsters'. It never drops.
+// A higher `pow` = shorter deep fights
+const BOSS_TAPER={from:400,pow:1.25},bossHP=d=>monHP(d)*Math.min(1,Math.pow(BOSS_TAPER.from/d,BOSS_TAPER.pow));
 // monster speed caps: normal, and swarmers (bats, Swift). Set against the old slowest hero (3.6); left alone when heroes got +15% base speed in v95 (slowest now 4.14)
 const SPD_CAP=3.24,SWARM_CAP=4.32;
 const portalChance=d=>d<=2?0:Math.max(.08,.4-.025*d);
@@ -1055,7 +1058,7 @@ function makeEnemy(type,x,y,src,aff,o){o=o||{};const T=ETYPES[type],d=run.depth,
  e.maxhp=e.hp;return e}
 function makeSpawner(x,y){const d=run.depth,hm=monHP(d);
  return{spawner:true,x,y,r:.45,hp:55*hm,maxhp:55*hm,t:1+Math.random()*2,count:0,cap:Math.min(8,3+Math.floor(d/3)),interval:Math.max(1.6,4.2-.2*d),flash:0,slow:0,gold:10+d*3,xp:12*(1+.15*(d-1))}}
-function makeBoss(bt,x,y){const d=run.depth,B=BOSSES[bt],hm=monHP(d);
+function makeBoss(bt,x,y){const d=run.depth,B=BOSSES[bt],hm=bossHP(d);
  return{boss:true,big:B.big||2,bt,name:B.name,x,y,r:B.r,hp:B.hp*hm,maxhp:B.hp*hm,spd:B.spd,dmg:B.dmg*monDMG(d),col:B.col,cd:1,mcd:2,active:false,count:0,flash:0,slow:0,charge:null,xp:150*(1+.15*(d-1)),gold:60+d*10}}
 
 function applyStats(p){const st=heroStats(p.cls),hr=p.maxhp?p.hp/p.maxhp:1,mr=p.maxmana?p.mana/p.maxmana:1;
@@ -1949,7 +1952,7 @@ const FLN=(()=>{const ART=ART16.open(ART_FLN),IM={};{let o=0;for(const n in ART.
  const F=['0','1','2','3','4','wind','swing','spin','throw','winded','charge0','charge1'],at=n=>F.indexOf(n),by='the Flenser';
  function sprite(){const f=F.map(n=>IM[n]);SPR.flenser={frames:f,white:f.map(c=>tinted(c,'#ffffff')),gold:f,w:18,h:22,sw:24}}
  const go=(e,dx,dy)=>{const r=e.r;e.r=.46;const x=e.x,y=e.y;move(e,dx,dy);e.r=r;return hyp(e.x-x,e.y-y)};// slim enough for two-tile hallways
- function make(x,y){const d=run.depth,e=makeEnemy('flenser',x,y,null,null);return Object.assign(e,{subboss:true,big:FL.big,name:'The Flenser',mode:'roam',st:null,cc:0,hc:2,wait:0})}
+ function make(x,y){const d=run.depth,e=makeEnemy('flenser',x,y,null,null);e.hp=e.maxhp=FL.hp*bossHP(d);return Object.assign(e,{subboss:true,big:FL.big,name:'The Flenser',mode:'roam',st:null,cc:0,hc:2,wait:0})}
  // the cleaver and the hook make a hero bleed (KRA), the charge does not
  const cut=(p,e,k)=>{e.bleeds=1;hurtPlayer(p,e.dmg*k,e,false,by);e.bleeds=0};
  // the farthest ordinary room from the hero
