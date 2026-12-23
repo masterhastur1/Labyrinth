@@ -1197,12 +1197,19 @@ function bleedHero(p,hit,by){if(p.ally||!p.alive||p.immBleed)return;const o=p.bl
 // for HOLD_IMM seconds, so a pack can't chain them. Trinkets can block it.
 const STUN={ch:.1,t:1},HOLD_IMM=4,canHold=p=>!(p.stun>0||p.stunImm>0||p.frozen>0||p.frozenImm>0);
 function stunHero(p,t){if(p.ally||!p.alive||p.immStun||!canHold(p))return false;p.stun=t;fx({kind:'txt',x:p.x,y:p.y-1,txt:'Stunned!',col:'#ffe45c'});fx({kind:'ring',x:p.x,y:p.y,col:'#ffe45c',t:.3,max:.3,rad:.9});return true}
-function hurtPlayer(p,amt,src,magic,by){if(p.ally){TR.hurtAlly(p,amt);return}if(p.ifr>0||!p.alive||p.sanct)return;
+// Fans (KRA, v171, a rule for every monster now and later): each projectile that reaches the hero is its own hit, with its own damage and its own block or dodge roll.
+// Shots one monster fires in the same step are one fan (`t0`, set in the projectile loop), so new monsters get this for free. They pass only the short window left by
+// another shot of their fan; if anything else (a roll, a blink) has set the window since, `end` no longer matches and they miss as usual.
+const fanMark=p=>{const s=TR.shot;const h=p.fanHit;p.fanHit=s?{src:s.src,t0:s.t0,end:run.time+p.ifr,n:h&&h.src===s.src&&h.t0===s.t0?h.n+1:0}:null},
+ fanNext=p=>{const s=TR.shot,h=p.fanHit;return!!(s&&h&&h.src===s.src&&h.t0===s.t0&&Math.abs(run.time+p.ifr-h.end)<1e-6)},
+ // the numbers of one fan stand side by side instead of on top of each other
+ fanTxt=(p,txt,col)=>{const n=p.fanHit?p.fanHit.n:0;fx({kind:'txt',x:p.x+[0,-1,1][n%3]*1.05,y:p.y-.5-Math.floor(n/3)*.5,txt,col})};
+function hurtPlayer(p,amt,src,magic,by){if(p.ally){TR.hurtAlly(p,amt);return}if(p.ifr>0&&!fanNext(p)||!p.alive||p.sanct)return;
  if(hasBoon(p.cls,'guardian'))amt*=magic?.75:.75;// physical and magic cuts are both 25% for now; kept apart for later tuning
- amt=TR.guard(p,amt,src,magic);if(amt<0)return;
- if(p.block>0&&!TR.B(p,'thrown')&&Math.random()<p.block){TR.onBlock(p,src);fx({kind:'txt',x:p.x,y:p.y-.5,txt:'Block',col:'#cfd6e0'});p.ifr=.2;return}
+ amt=TR.guard(p,amt,src,magic);if(amt<0){fanMark(p);return}
+ if(p.block>0&&!TR.B(p,'thrown')&&Math.random()<p.block){TR.onBlock(p,src);p.ifr=.2;fanMark(p);fanTxt(p,'Block','#cfd6e0');return}
  p.by=by||foeName(src);
- amt=TR.soak(p,amt*(1-armorDR(p.armor)),src);p.ifr=.45;if(amt<=0)return;p.hp-=amt;p.flash=.15;run.shake=.25;
+ amt=TR.soak(p,amt*(1-armorDR(p.armor)),src);p.ifr=.45;fanMark(p);if(amt<=0)return;p.hp-=amt;p.flash=.15;run.shake=.25;
  if(p.channel){p.channel=null;toast('Escape interrupted','#ff6b5b')}
  if(src&&src.vamp&&src.hp>0)src.hp=Math.min(src.maxhp,src.hp+amt*(src.fire?.5:1));
  if(src){if(src.poison&&!p.immPoison){p.poison.push({dps:amt*.4/10,t:10});p.poisonBy=p.by}
@@ -1210,7 +1217,7 @@ function hurtPlayer(p,amt,src,magic,by){if(p.ally){TR.hurtAlly(p,amt);return}if(
   if(src.bleeds&&Math.random()<src.bleeds)bleedHero(p,amt,p.by);
   if(src.frozen&&!p.immCold){p.chill.push(1);if(p.chill.length>5)p.chill.shift();if(canHold(p)&&Math.random()<.02){p.frozen=2;toast('Frozen solid!','#9ad8ff')}}
   if(src.electric&&Math.random()<STUN.ch)stunHero(p,STUN.t)}
- fx({kind:'txt',x:p.x,y:p.y-.5,txt:'-'+Math.round(amt),col:'#ff6b5b'});
+ fanTxt(p,'-'+Math.round(amt),'#ff6b5b');
  if(p.hp<=0)killPlayer(p)}
 function phoenixRise(p){save.boons[p.cls]=save.boons[p.cls].filter(b=>b!=='phoenix');persist();
  p.hp=p.maxhp;p.poison=[];p.burn=null;p.bleed=null;p.chill=[];p.frozen=0;p.stun=0;p.ifr=3;p.channel=null;const dmg=pdmg(p)*100;
@@ -1493,7 +1500,7 @@ function step(dt,cmds){const r=run;if(r.ended)return;r.time+=dt;r.shake=Math.max
  for(let i=0;i<es.length;i++){const a=es[i];if(a.spawner||a.boss||a.subboss)continue;for(let j=i+1;j<es.length;j++){const b=es[j];if(b.spawner||b.boss||b.subboss)continue;
   const dx=b.x-a.x,dy=b.y-a.y,d=hyp(dx,dy),mm=a.r+b.r;if(d>0&&d<mm){const k=(mm-d)/2/d;move(a,-dx*k,-dy*k);move(b,dx*k,dy*k)}}}
  // projectiles
- for(const b of r.proj){b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;
+ for(const b of r.proj){if(b.t0==null)b.t0=r.time;b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;
   if(b.life<=0||wall(Math.floor(b.x),Math.floor(b.y))){b.dead=true;if(b.kind==='fire')explode(b.x,b.y,1.4,b.dmg,b.p,null,b.o);continue}
   if(b.owner==='p'){for(const e of es){if(e.hp>0&&!e.under&&hyp(e.x-b.x,e.y-b.y)<e.r+b.r){b.dead=true;if(b.kind==='fire')explode(b.x,b.y,1.4,b.dmg,b.p,null,b.o);else hitEnemy(e,b.dmg,b.p,null,false,Object.assign({},b.o));break}}}
   else for(const p of TR.bodies()){if(p.alive&&hyp(p.x-b.x,p.y-b.y)<p.r+b.r){b.dead=true;TR.shot=b;if(b.xk)XF.hit(b.src,p,b.xk,b.el,true);else hurtPlayer(p,b.dmg,b.src,!!(b.src&&(b.src.boss||b.src.type==='warlock')));TR.shot=null;break}}}
