@@ -527,7 +527,7 @@ const UPS=[{k:'vit',name:'Vitality',d:'+10% max health per level, all classes'},
 const magR=l=>.69*(l<=0?0:l<=4?1.35+1.05*(l-1):4.5+.525*(l-4));
 const upCost=l=>1000*Math.pow(2,l);
 const SUPPLY={hpot:{name:'Health potion',d:'Restores 40% health. Drinks itself at 30% health.',cost:25,max:10,col:'#d83a2a'},mpot:{name:'Mana potion',d:'Restores 50% mana.',cost:20,max:10,col:'#3a6ad8'},scroll:{name:'Escape scroll',d:'Channel to open a portal to camp and leave with your loot. The portal takes you back to the same spot once. Taking damage or moving interrupts it.',cost:60,max:3,col:'#e8d9a8'},
- reveal:{name:'Scroll of Revealing',d:'For the rest of the floor, each hidden door has a 50% chance to glow while you are within 4 tiles of it. If this floor hides a secret room, there is also a 50% chance that you glow purple for 5 seconds.',cost:0,max:5,col:'#b070ff',noShop:true}};
+ reveal:{name:'Scroll of Revealing',d:'For the rest of the floor, each hidden door has a 50% chance to glow while you are within 4 tiles of it. If this floor hides a secret room, there is also a 50% chance that you glow purple for 5 seconds.',cost:50000,max:3,col:'#b070ff'}};
 /* ----- Boons: granted by the fountain in large secret rooms. Up to 3, kept until the hero dies (escaping keeps them). */
 const BOONS={mountain:{n:'Blessing of the Mountain',d:'+25% max health'},panther:{n:'Blessing of the Panther',d:'+20% attack speed'},
  dragon:{n:'Blessing of the Dragon',d:'+15% damage'},stag:{n:'Blessing of the Stag',d:'+15% movement speed'},
@@ -1107,7 +1107,7 @@ function clearCheckpoint(){if(window.__xfer)return;try{localStorage.removeItem(R
 const saveRun=()=>{if(G.mode==='play'&&run&&!run.ended)checkpoint()};
 setInterval(saveRun,10000);
 // bring carried gold, supplies and loot home; returns how many items were sold because the stash was full
-function bankRun(gold,pack,bag){save.gold+=gold;for(const k in SUPPLY)save.bag[k]=Math.min(SUPPLY[k].max,(save.bag[k]||0)+(bag[k]||0));
+function bankRun(gold,pack,bag){save.gold+=gold;for(const k in SUPPLY){const a=save.bag[k]||0,b=bag[k]||0;save.bag[k]=Math.max(a,b,Math.min(SUPPLY[k].max,a+b))}/* a hero who carried more than a lowered limit keeps them */
  let sold=0;for(const it of pack){if(save.stash.length<save.stashCap||it.b==='glyph')save.stash.push(it);else{save.gold+=itemValue(it);sold++}}return sold}
 // death: worn gear and boons are gone and a grave appears; returns how many items were worn
 function buryHero(cls,depth){const ch=activeChar(),worn=Object.keys(save.gear[cls]).length;save.gear[cls]={};save.graves.push({cls,lv:save.lv[cls].l,floor:depth,t:Date.now(),p:save.graveN++%21,...(ch&&ch.n?{n:ch.n}:{}),...(ch&&ch.hc?{hc:1}:{})});if(save.graves.length>21)save.graves.shift();save.boons[cls]=[];return worn}
@@ -3320,7 +3320,7 @@ function showCamp(summary,cls){if(summary!==undefined){campMsg=summary;campCls=c
   <div class="stashbar"><button data-expand="1" ${save.stashCap>=STASH_TOP||save.gold<expandCost()?'disabled':''}>${save.stashCap>=STASH_TOP?'Stash at maximum size':`Add 10 slots · ${expandCost()} g`}</button><button data-sort="1">Sort</button><button data-junk="0" ${junk(0)?'':'disabled'}>${confirmJunk===0?'Tap again to confirm':`Sell Common · ${junk(0)} g`}</button><button data-junk="1" ${junk(1)?'':'disabled'}>${confirmJunk===1?'Tap again to confirm':`Sell Magic · ${junk(1)} g`}</button></div>`)}
  else if(campTab==='vendor'){
   body=`<div class="stats"><span>Gold <b>${save.gold}</b></span><span>Stash <b>${save.stash.length}/${save.stashCap}</b></span></div>
-  <h3>Supplies</h3>${Object.entries(SUPPLY).filter(([k,s])=>!s.noShop).map(([k,s])=>`<div class="up"><div class="n"><b>${s.name}</b><small>${s.d} Have ${save.bag[k]} of ${s.max}.</small></div><button data-buy="${k}" ${save.gold<s.cost||save.bag[k]>=s.max?'disabled':''}>${s.cost} g</button></div>`).join('')}
+  <h3>Supplies</h3>${Object.entries(SUPPLY).map(([k,s])=>`<div class="up"><div class="n"><b>${s.name}</b><small>${s.d} Have ${save.bag[k]} of ${s.max}.</small></div><button data-buy="${k}" ${save.gold<s.cost||save.bag[k]>=s.max?'disabled':''}>${s.cost.toLocaleString('en-US')} g</button></div>`).join('')}
   <h3>Gear for sale · restocks after every run</h3>${save.shop.map((s,i)=>`<div class="shopitem"><button class="cell r${s.it.r}" data-peek="${i}" aria-label="Inspect ${s.it.n}">${iconSVG(s.it)}</button><div class="n"><b class="rc${s.it.r}">${s.it.n}</b><small>${RN[s.it.r]} ${BASES[s.it.b].name} · ${s.it.aff.length+Object.keys(s.it.imp).length} stats</small></div><button data-shop="${i}" ${save.gold<s.price||save.stash.length>=save.stashCap?'disabled':''}>${s.price} g</button></div>`).join('')||'<p class="help">Sold out.</p>'}
   <p class="help">Sell items from the Gear tab. Bought gear goes to your stash.</p>`}
  else{body=`<div class="stats"><span>Gold <b>${save.gold}</b></span></div>`+UPS.map(u=>{const l=save.up[u.k]||0,M=u.max||MAX_UP,cost=(u.cost||upCost)(l),max=l>=M;
