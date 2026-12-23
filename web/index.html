@@ -1296,8 +1296,8 @@ function openChest(c){c.open=true;run.chests++;const d=run.depth,gm=(1+.15*d)*go
   const cls=run.players[0].cls,o=x=>Object.assign({minRar:3,q:.8+lootQ()},x),n=c.tier===5?5:3;
   for(let i=0;i<n;i++)loot.push({kind:'item',it:lootItem(d,cls,i===0&&c.tier===5?o({base:rand(['ring','amulet']),minRar:5}):i===0&&c.tier===6?o({base:rand(JEWEL)}):o())})}
  else if(c.tier===2){g(3+Math.floor(Math.random()*3));loot.push({kind:'hpot'},{kind:'mpot'});if(Math.random()<.4*sc)loot.push({kind:'scroll'});if(Math.random()<.03)loot.push({kind:'reveal'});items.push(.35);if(Math.random()<.35)items.push(.35)}
- else{g(6);loot.push({kind:'hpot'},{kind:'mpot'});items.push(.8);// boss chest: one Epic or better and one piece of jewelry, guaranteed
-  loot.push({kind:'item',it:lootItem(d,run.players[0].cls,{minRar:3,q:.8+lootQ()})},{kind:'item',it:lootItem(d,run.players[0].cls,{base:rand(JEWEL),minRar:2,q:.8+lootQ()})});if(Math.random()<.25)loot.push({kind:'reveal'})}
+ else{g(6);loot.push({kind:'hpot'},{kind:'mpot'});items.push(.8);// boss chest (v146, KRA), every boss: an Epic or better item, an Epic or better ring or amulet, a Rare or better trinket and one item of any rarity
+  loot.push({kind:'item',it:lootItem(d,run.players[0].cls,{minRar:3,q:.8+lootQ()})},{kind:'item',it:lootItem(d,run.players[0].cls,{base:rand(['ring','amulet']),minRar:3,q:.8+lootQ()})},{kind:'item',it:lootItem(d,run.players[0].cls,{base:'trinket',minRar:2,q:.8+lootQ()})});if(Math.random()<.25)loot.push({kind:'reveal'})}
  for(const q of items)loot.push({kind:'item',it:lootItem(d,run.players[0].cls,{q:q+lootQ()})});
  loot.forEach((l,i)=>{const a=i/loot.length*TAU+Math.random()*.5;let x=c.x+.5+Math.cos(a)*.9,y=c.y+.5+Math.sin(a)*.9;if(wall(Math.floor(x),Math.floor(y))){x=c.x+.5;y=c.y+.5}l.x=x;l.y=y;l.delay=.35;run.pickups.push(l)});
  fx({kind:'ring',x:c.x+.5,y:c.y+.5,col:['#c9965a','#cfd6e0','#ffd65a','#ff5a3a','#ffd65a','#8ff4ff','#ffd65a'][c.tier],t:.5,max:.5,rad:1.2});gainXP(3*(1+c.tier)*(1+.15*d))}
