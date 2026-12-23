@@ -1862,17 +1862,28 @@ C.addEventListener('pointerdown',e=>{if(G.mode==='title'){e.preventDefault();TIT
  if(tk){if(input.peek===tk)goPeek(tk);else showPeek(tk);return}
  const tc=hit?null:chestAt(x,y);if(tc){hidePeek();input.go={x:tc.x+.5,y:tc.y+.5,chest:tc};return}
  const tw=hit?null:wellAt(x,y);if(tw){hidePeek();input.go={x:tw.x+.5,y:tw.y+.5,well:tw};return}
- if(!hit&&input.peek)hidePeek();
- if(!hit&&G.view&&tapWorld(Math.floor((x-G.view.ox)/G.view.ts),Math.floor((y-G.view.oy)/G.view.ts)))return;
+ if(!hit&&input.peek&&!(!input.joy&&x<W*.55&&y<L.joyTop&&peekNear()))hidePeek();/* the movement thumb keeps a preview in reach open: see thumbTap */
+ if(!hit&&G.view&&tapWorld(Math.floor((x-G.view.ox)/G.view.ts),Math.floor((y-G.view.oy)/G.view.ts))){hidePeek();return}
  if(hit==='atk')input.atk=e.pointerId;
  else if(hit){input.acts.push(hit);input.press[hit]=.15}
- else if(!input.joy&&x<W*.55&&y<L.joyTop)input.joy={id:e.pointerId,ox:x,oy:y,x,y};
+ else if(!input.joy&&x<W*.55&&y<L.joyTop)input.joy={id:e.pointerId,ox:x,oy:y,x,y,t:e.timeStamp,far:0};
  else if(input.atk===null&&y<L.joyTop)input.atk=e.pointerId;
  try{C.setPointerCapture(e.pointerId)}catch(_){}});
 /* A tap on the bag or pause opens a menu on pointerdown; stop that same touch from also clicking whatever button now sits under the finger. */
 C.addEventListener('touchend',e=>{if(G.inv||G.paused||G.mode==='title'||G.mode==='menu'||G.mode==='camp')e.preventDefault()},{passive:false});
-C.addEventListener('pointermove',e=>{if(input.joy&&input.joy.id===e.pointerId){input.joy.x=e.clientX;input.joy.y=e.clientY}});
-const up=e=>{if(input.joy&&input.joy.id===e.pointerId)input.joy=null;if(input.atk===e.pointerId)input.atk=null};
+C.addEventListener('pointermove',e=>{if(input.joy&&input.joy.id===e.pointerId){const j=input.joy;j.x=e.clientX;j.y=e.clientY;j.far=Math.max(j.far||0,hyp(j.x-j.ox,j.y-j.oy))}});
+/* v143 (KRA): a quick tap of the movement thumb, without dragging, uses the nearest thing in reach: it opens a chest, or previews an item and a second tap picks it up. Walking away closes the preview. */
+const TAP_MS=250,TAP_PX=14,TAP_REACH=2;
+const peekNear=()=>{const p=run&&run.players[0],k=input.peek;return!!(p&&k&&hyp(k.x-p.x,k.y-p.y)<TAP_REACH+.5)};
+function nearThing(){const p=run&&run.players[0];if(!p||!p.alive)return null;let best=null,bd=TAP_REACH;
+ const see=(x,y,o)=>{const d=hyp(x-p.x,y-p.y);if(d<bd&&los(p.x,p.y,x,y)){bd=d;best=o}};
+ for(const c of run.chestList)if(!c.open)see(c.x+.5,c.y+.5,{chest:c});
+ for(const k of run.pickups)if(k.kind==='item'&&!k.taken&&!(p.goTo&&p.goTo.k===k))see(k.x,k.y,{item:k});
+ return best}
+function thumbTap(j,e){if(e.type!=='pointerup'||G.mode!=='play'||G.paused||e.timeStamp-j.t>TAP_MS||Math.max(j.far,hyp(e.clientX-j.ox,e.clientY-j.oy))>TAP_PX)return;
+ if(input.peek){goPeek(input.peek);return}
+ const n=nearThing();if(!n)return;if(n.item)showPeek(n.item);else input.go={x:n.chest.x+.5,y:n.chest.y+.5,chest:n.chest}}
+const up=e=>{if(input.joy&&input.joy.id===e.pointerId){const j=input.joy;input.joy=null;thumbTap(j,e)}if(input.atk===e.pointerId)input.atk=null};
 C.addEventListener('pointerup',up);C.addEventListener('pointercancel',up);
 const KEYACT={KeyQ:'s0',KeyE:'s1',KeyR:'ult',Digit1:'i0',Digit2:'i1',Digit3:'i2',Digit4:'i3'};
 addEventListener('keydown',e=>{if(e.repeat){if(e.code==='Space')e.preventDefault();return}input.keys[e.code]=true;if(G.mode==='town'&&(e.code==='Space'||e.code==='KeyE')){e.preventDefault();TOWN.use()}if(G.mode!=='play')return;
@@ -1880,7 +1891,7 @@ addEventListener('keydown',e=>{if(e.repeat){if(e.code==='Space')e.preventDefault
  if(KEYACT[e.code]&&!G.paused){input.acts.push(KEYACT[e.code]);input.press[KEYACT[e.code]]=.15}
  if((e.code==='Escape'||e.code==='KeyP')&&!G.inv)setPause(!G.paused);if(e.code==='Space')e.preventDefault()});
 addEventListener('keyup',e=>{input.keys[e.code]=false});
-function readInput(){const k=input.keys;let mx=0,my=0;
+function readInput(){const k=input.keys;let mx=0,my=0;if(input.peek&&input.joy&&!peekNear())hidePeek();
  if(k.KeyA||k.ArrowLeft)mx-=1;if(k.KeyD||k.ArrowRight)mx+=1;if(k.KeyW||k.ArrowUp)my-=1;if(k.KeyS||k.ArrowDown)my+=1;
  if(input.joy){const j=input.joy;let dx=(j.x-j.ox)/55,dy=(j.y-j.oy)/55,m=hyp(dx,dy);if(m>1){dx/=m;dy/=m}mx+=dx;my+=dy}
  const c={mx,my,attack:input.atk!==null||!!k.Space||!!k.KeyJ,acts:input.acts,go:input.go};input.acts=[];input.go=null;return c}
