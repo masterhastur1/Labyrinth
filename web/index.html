@@ -1255,7 +1255,7 @@ function aim(p,range){const t=findTarget(p,range);if(t){const d=hyp(t.x-p.x,t.y-
 function shoot(p,kind,f,mul,o){const sp=kind==='fire'?8:12;run.proj.push({owner:'p',p,kind,x:p.x,y:p.y,vx:f.x*sp,vy:f.y*sp,r:kind==='fire'?.2:.12,dmg:pdmg(p)*(mul||1),life:kind==='fire'?.95:kind==='knife'?KNIFE.throw/sp:.75,o})}
 // v104 (KRA): a ranger holding daggers throws them at monsters up to KNIFE.throw tiles away and stabs anything within KNIFE.stab tiles.
 // Both distances run to the monster's edge and the stab reaches exactly as far as the switch, so there is no gap between the two.
-const KNIFE={throw:4,stab:2,cone:.8};
+const KNIFE={throw:3,stab:1.5,cone:.8};// were 4 and 2 (KRA, v179)
 const knifeHands=p=>{const g=save.gear[p.cls]||{};return p.cls!=='archer'||bowHeld(g)?[]:['main','off'].filter(h=>g[h]&&g[h].b==='dagger')};
 function knifeAttack(p,hands){let t=null,bd=KNIFE.throw;
  for(const e of run.enemies){if(e.hp<=0||e.under)continue;const d=hyp(e.x-p.x,e.y-p.y)-e.r;if(d<bd&&los(p.x,p.y,e.x,e.y)){bd=d;t=e}}
