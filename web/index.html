@@ -616,7 +616,7 @@ const CAPS={
  head:{armor:[6,16],cdr:[.03,.07]},legs:{armor:[3,7]},hands:{atkSpd:[.02,.1]},feet:{moveSpd:[.05,.12]},
  ring:{crit:[.02,.05],critDmg:[.12,.3],dmg:[2,5],gf:[.06,.18],mf:[.05,.15]},
  amulet:{str:[2,6],dex:[2,6],int:[2,6],vit:[2,6],crit:[.04,.1],critDmg:[.2,.5],dmg:[2,6],dmgPct:[.05,.15],atkSpd:[.05,.15],mana:[8,20],mreg:[.6,1.8],cdr:[.03,.07],lifeSteal:[.01,.025],gf:[.06,.18],mf:[.05,.15]},
- trinket:{ultCharge:[.06,.15],gf:[.06,.18],mf:[.05,.15]}};
+ trinket:{moveSpd:[.02,.05],ultCharge:[.06,.15],gf:[.06,.18],mf:[.05,.15]}};
 const statRange=(k,type)=>(CAPS[type]&&CAPS[type][k])||[STAT[k][2],STAT[k][3]];
 const AFFIX_COUNT=[0,2,3,4,5,5,6];// common, magic, rare, epic, legendary, mythic, celestial
 const FLAT=new Set(['hp','mana','dmg','armor','str','dex','int','vit']);
