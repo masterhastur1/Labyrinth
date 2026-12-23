@@ -498,6 +498,8 @@ const HORDE_N=6,NO_HORDE=AFFIXES.filter(a=>a!=='Horde');
 const eliteChance=d=>Math.min(.16,.05+.003*d);
 // Champion packs (v150, KRA): 45% per floor from floor 3, 72.5% after one floor without, 100% after two. A floor with one has 1 in 3 for a second, never more than two.
 const PACK_ODDS=.45,PACK_TWO=1/3,PACK_GAP=2;
+// A champion counts as having at least a Skeleton's base health, so a Wisp, Bat or Imp doesn't fall over at once (v174)
+const CHAMP_HP=18;
 const CNAMES=['Khronx','Vel','Ysra','Morg','Thrask','Ulgra','Zev','Brannoc','Skorra','Malvek','Ghast','Orrin','Vashka','Druul','Kezzik','Nhal','Rukka','Ithra','Grell','Vorn','Azka','Mograth','Teshra','Belzan','Corvax','Hesk'];
 const CTITLE={Poison:['the Toxic','the Venomous','the Blighted'],Unstable:['the Unstable','the Volatile','the Shattered'],Frozen:['the Frostbound','the Glacial','the Winterborn'],Flaming:['the Burning','the Cinderborn','the Pyre'],
  Swift:['the Swift','the Fleet','the Quickblade'],Brutal:['the Brutal','the Butcher','the Crusher'],Armored:['the Unbroken','the Ironclad','the Bastion'],Vampiric:['the Bloodthirsty','the Leech','the Crimson'],Rending:['the Flayer','the Ripper','the Bloodletter'],
@@ -893,7 +895,7 @@ function genFloor(seed,depth,boss,cond){
   // a random room, but one that holds the whole pack (or the roomiest, if none does)
   let r=null,s=null;const rs=(pk?farFrom(packR):open.slice()).sort(()=>R()-.5);if(!pk&&cond>1){const ok=new Set(rs.filter(q=>farFrom(q).length));rs.sort((a,b)=>ok.has(b)-ok.has(a))}/* leave room for the second pack */if(isHorde(affs)){const fr=new Map(rs.map(q=>[q,freeIn(q).length]));rs.sort((a,b)=>Math.min(fr.get(b),nmin+6)-Math.min(fr.get(a),nmin+6))}
   for(const rr of rs){s=spot(rr);if(s){r=rr;break}}if(s){packR=r;
-  fl.monsters.push({type:pick(['brute','grunt','skel']),x:s.x,y:s.y,aff:affs,cond:`${pick(CNAMES)} ${pick(CTITLE[affs[0]])}`});
+  /* v174 (KRA): any regular monster of this depth can lead, all types equally likely */fl.monsters.push({type:pick([...new Set(tbl)]),x:s.x,y:s.y,aff:affs,cond:`${pick(CNAMES)} ${pick(CTITLE[affs[0]])}`});
   const mins=isHorde(affs)?packSpots(r,s,nmin):Array.from({length:nmin},()=>spot(r));for(const m of mins)if(m)fl.monsters.push({type:pick(tbl),x:m.x,y:m.y,aff:[share],minion:true})}}
  for(const[r,s]of hordes)for(const m of packSpots(r,s,HORDE_N))fl.monsters.push({type:pick(tbl),x:m.x,y:m.y,aff:null});
  const nc=3*(ri(1,2)+(depth>=4?1:0))+(R()<.3?1:0);
@@ -1070,7 +1072,7 @@ function makeEnemy(type,x,y,src,aff,o){o=o||{};const T=ETYPES[type],d=run.depth,
  if(affs.length){e.affs=affs;
   if(o.minion){e.minion=true;e.hp*=1.6;e.dmg*=1.15;e.xp*=1.5;e.gold=0}
   else{e.elite=affs.join(' · ');e.hp*=3;e.dmg*=1.3;e.r*=1.25;e.gold*=5;e.xp*=4}
-  if(o.cond){e.cond=o.cond;e.hp*=2.2;e.dmg*=1.6;e.r=Math.min(.62,e.r*1.15);e.gold*=3;e.xp*=3}
+  if(o.cond){e.cond=o.cond;e.hp*=2.2*Math.max(1,CHAMP_HP/T.hp);e.dmg*=1.6;e.r=Math.min(.62,e.r*1.15);e.gold*=3;e.xp*=3}
   for(const a of affs){if(a==='Swift')e.spd*=1.45;else if(a==='Brutal')e.dmg*=1.5;else if(a==='Armored')e.hp*=1.7;else if(a==='Vampiric')e.vamp=true;else if(a==='Poison')e.poison=true;else if(a==='Unstable')e.unstable=true;else if(a==='Frozen')e.frozen=true;else if(a==='Flaming')e.flaming=true;else if(a==='Rending')e.bleeds=1;else if(a==='Electric')e.electric=true}}
  e.spd=Math.min(e.spd,type==='bat'||T.swarm||affs.includes('Swift')?SWARM_CAP:SPD_CAP);
  if(src){const n=src.made=(src.made||0)+1;e.xpk=n<=XP_SPAWN.full?1:n<=XP_SPAWN.full+XP_SPAWN.half?.5:0;e.xp*=e.xpk;
@@ -1373,8 +1375,9 @@ function enemyBeh(e,tp,td,see,dt,spd){const r=run,dx=tp.x-e.x,dy=tp.y-e.y,d=td||
   if(e.cd<=0){let L=0;while(L<9&&!wall(Math.floor(e.x+dx/d*L),Math.floor(e.y+dy/d*L)))L+=.25;e.beam={t:.8,dx:dx/d,dy:dy/d,len:L};return true}
   const want=td<4?-1:td>6?1:0;e.wob+=dt*2;const sx=-dy/d*Math.sin(e.wob)*.6,sy=dx/d*Math.sin(e.wob)*.6;move(e,(dx/d*want+sx)*spd*dt,(dy/d*want+sy)*spd*dt);return true}
  if(e.beh==='kamikaze'){// wisp: drifts in and bursts into ghostfire
-  if(td>10||!see)return false;e.wob+=dt*7;const vx=dx/d+Math.cos(e.wob)*.6,vy=dy/d+Math.sin(e.wob)*.6,m=hyp(vx,vy)||1;move(e,vx/m*spd*dt,vy/m*spd*dt);
-  if(td<e.r+tp.r+.15){fx({kind:'ring',x:e.x,y:e.y,col:'#a8f0ff',t:.4,max:.4,rad:1.3});for(const p of TR.bodies())if(p.alive&&hyp(p.x-e.x,p.y-e.y)<1.3+p.r)hurtPlayer(p,e.dmg,{flaming:true,electric:e.electric,hp:0},true,foeName(e));e.hp=0}return true}
+  if(td>10||!see)return false;e.wob+=dt*7;const back=e.cond&&e.cd>0&&td<3.5?-1:1,vx=dx/d*back+Math.cos(e.wob)*.6,vy=dy/d*back+Math.sin(e.wob)*.6,m=hyp(vx,vy)||1;move(e,vx/m*spd*dt,vy/m*spd*dt);
+  // a champion wisp survives its own burst: it drifts back and returns two seconds later (v174), and its hits carry all its traits
+  if(td<e.r+tp.r+.15&&!(e.cond&&e.cd>0)){fx({kind:'ring',x:e.x,y:e.y,col:'#a8f0ff',t:.4,max:.4,rad:1.3});if(e.cond){e.flaming=true;e.cd=2}for(const p of TR.bodies())if(p.alive&&hyp(p.x-e.x,p.y-e.y)<1.3+p.r)hurtPlayer(p,e.dmg,e.cond?e:{flaming:true,electric:e.electric,hp:0},true,foeName(e));if(!e.cond)e.hp=0}return true}
  if(e.beh==='charge'){// golem: plants its feet, then barrels down a straight line until it hits a wall
   if(e.chg){const c=e.chg;if(c.wind>0){c.wind-=dt;return true}
    c.t-=dt;const ox=e.x,oy=e.y;move(e,c.dx*8.5*dt,c.dy*8.5*dt);if(!c.hit&&td<e.r+tp.r+.2){c.hit=true;c.t=Math.min(c.t,.08);hurtPlayer(tp,e.dmg*1.3,e);r.shake=Math.max(r.shake,.3)}
