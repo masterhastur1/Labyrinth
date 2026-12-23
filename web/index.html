@@ -1255,14 +1255,14 @@ function aim(p,range){const t=findTarget(p,range);if(t){const d=hyp(t.x-p.x,t.y-
 function shoot(p,kind,f,mul,o){const sp=kind==='fire'?8:12;run.proj.push({owner:'p',p,kind,x:p.x,y:p.y,vx:f.x*sp,vy:f.y*sp,r:kind==='fire'?.2:.12,dmg:pdmg(p)*(mul||1),life:kind==='fire'?.95:kind==='knife'?KNIFE.throw/sp:.75,o})}
 // v104 (KRA): a ranger holding daggers throws them at monsters up to KNIFE.throw tiles away and stabs anything within KNIFE.stab tiles.
 // Both distances run to the monster's edge and the stab reaches exactly as far as the switch, so there is no gap between the two.
-const KNIFE={throw:3,stab:1.5,cone:.8};// were 4 and 2 (KRA, v179)
+const KNIFE={throw:3.5,stab:1.5,cone:.8,cut:.75};// cut: a thrown dagger's share of a stab's damage (KRA, v180)
 const knifeHands=p=>{const g=save.gear[p.cls]||{};return p.cls!=='archer'||bowHeld(g)?[]:['main','off'].filter(h=>g[h]&&g[h].b==='dagger')};
 function knifeAttack(p,hands){let t=null,bd=KNIFE.throw;
  for(const e of run.enemies){if(e.hp<=0||e.under)continue;const d=hyp(e.x-p.x,e.y-p.y)-e.r;if(d<bd&&los(p.x,p.y,e.x,e.y)){bd=d;t=e}}
  if(t){const d=hyp(t.x-p.x,t.y-p.y)||1;p.face={x:(t.x-p.x)/d,y:(t.y-p.y)/d}}
  const f=p.face,h=hands[p.knifeN=((p.knifeN||0)+1)%hands.length],stab=!!t&&bd<=KNIFE.stab;// two daggers take turns
  p.knife={t:.14,h,stab,a:Math.atan2(f.y,f.x)};
- if(!stab){shoot(p,'knife',f,1,{basic:1,dag:1});run.proj[run.proj.length-1].rar=save.gear[p.cls][h].r;return}
+ if(!stab){shoot(p,'knife',f,KNIFE.cut,{basic:1,dag:1});run.proj[run.proj.length-1].rar=save.gear[p.cls][h].r;return}
  for(const e of run.enemies){if(e.hp<=0)continue;const dx=e.x-p.x,dy=e.y-p.y,d=hyp(dx,dy);
   if(e===t||d-e.r<=KNIFE.stab&&(d<.05||(dx*f.x+dy*f.y)/d>KNIFE.cone)&&los(p.x,p.y,e.x,e.y))hitEnemy(e,pdmg(p),p,null,false,{basic:1,dag:1})}}
 function attack(p){TR.act(p);p.lunge=.12;const kh=knifeHands(p);if(kh.length){knifeAttack(p,kh);return}const f=aim(p,p.atk==='melee'?3:p.range+.5);
@@ -3154,7 +3154,7 @@ function cmpPair(nw,old){const n=cmpVals(nw),o=cmpVals(old);return{n,o}}
 function itemCard(it,note,vs){const B=BASES[it.b];
  if(it.b==='glyph')return`<div class="card"><div class="ihead">${iconSVG(it)}<div><b style="color:#e8d9a8">${it.n}</b><small>Glyph page</small>${note||''}</div></div><p class="help" style="font-style:italic;margin:8px 0">A mysterious page torn from some unknown book.</p><p class="help" style="font-style:italic;margin:8px 0 0;text-align:center;color:#a8957a">Cannot be sold</p></div>`;
  return`<div class="card${vs?' cmp':''}"><div class="ihead">${iconSVG(it)}<div><b class="rc${it.r}">${it.n}</b><small>${RN[it.r]} ${B.name}${B.type==='main'?(B.hand===2?(QUIVER_OK.has(it.b)?' · two-handed, quiver allowed':' · two-handed'):' · one-handed'+(slotsFor(it).length>1?', either hand':'')):it.b==='quiver'?' · needs a bow or crossbow':''} · ${(()=>{const ok=save.lv[save.cls].l>=itemReq(it);return`<span style="color:${ok?'inherit':'#ff6b5b'}">level ${it.l}${ok?'':' required'}</span>`})()}${B.cls?' · '+B.cls.map(c=>CLASSES[c].name).join(' or '):''}</small>${note||''}</div></div>
- <ul>${Object.entries(it.imp).map(([k,v])=>`<li class="imp">${fmtStat(k,v)}${triFor(vs,'i',k)}</li>`).join('')}${it.aff.map(([k,v])=>`<li${IMMUNITY.includes(k)?' class="immu"':''}>${fmtStat(k,v)}${triFor(vs,'a',k)}</li>`).join('')}</ul>${!vs&&PAIRS.has(it.b)&&save.gear[save.cls].off===it?OFF_NOTE:''}${!vs&&it.b==='dagger'&&save.cls==='archer'?`<p class="help" style="margin:8px 0 0">Thrown up to ${KNIFE.throw} tiles, stabs within ${KNIFE.stab}. A dagger in each hand attacks ${Math.round((TWIN_SPD-1)*100)}% faster.</p>`:''}</div>`}
+ <ul>${Object.entries(it.imp).map(([k,v])=>`<li class="imp">${fmtStat(k,v)}${triFor(vs,'i',k)}</li>`).join('')}${it.aff.map(([k,v])=>`<li${IMMUNITY.includes(k)?' class="immu"':''}>${fmtStat(k,v)}${triFor(vs,'a',k)}</li>`).join('')}</ul>${!vs&&PAIRS.has(it.b)&&save.gear[save.cls].off===it?OFF_NOTE:''}${!vs&&it.b==='dagger'&&save.cls==='archer'?`<p class="help" style="margin:8px 0 0">Thrown up to ${KNIFE.throw} tiles for ${KNIFE.cut*100}% damage, stabs within ${KNIFE.stab} for full damage. A dagger in each hand attacks ${Math.round((TWIN_SPD-1)*100)}% faster.</p>`:''}</div>`}
 function statRows(st){const pc=v=>Math.round(v*100)+'%';
  return[['Health',st.maxhp],['Mana',st.mana],['Damage',Math.round(st.dmg)],['Armor',`${Math.round(st.armor)} (${pc(st.dr!=null?st.dr:armorDR(st.armor))})`],['Crit chance',pc(st.crit)],['Crit damage',pc(st.critMult)],['Attack speed',(st.atkSpd>=0?'+':'')+pc(st.atkSpd)],['Move speed',st.spd.toFixed(1)],['Block',pc(st.block)],['Life steal',pc(st.lifeSteal)],['Cooldowns',(st.cdr?'−':'')+pc(st.cdr)],['Magic find','+'+pc(st.mf)]].concat(IMMUNITY.some(k=>st[k])?[['Immune to',[st.immPoison&&'Poison',st.immBurn&&'Burning',st.immCold&&'Cold',st.immStun&&'Stun',st.immBleed&&'Bleeding',st.immPin&&'Pinned'].filter(Boolean).join(', ')]]:[])
   .map(([a,b])=>`<span>${a}<b>${b}</b></span>`).join('')}
