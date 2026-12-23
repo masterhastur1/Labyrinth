@@ -1498,7 +1498,7 @@ function step(dt,cmds){const r=run;if(r.ended)return;r.time+=dt;r.shake=Math.max
    dropItem(e.x,e.y,.8,{minRar:3,base:Math.random()<.25?rand(JEWEL):gearBase(r.players[0].cls)});if(Math.random()<.25)dropItem(e.x,e.y,.8,{base:rand(JEWEL)});if(Math.random()<.4)dropItem(e.x,e.y,.8);
    r.pickups.push({kind:Math.random()<.6?'hpot':'mpot',x:e.x-.4,y:e.y});toast(`${e.cond} has fallen`,'#ff5a5a');fx({kind:'ring',x:e.x,y:e.y,col:'#ff3a3a',t:.8,max:.8,rad:2})}
   else if(e.minion){fx({kind:'ring',x:e.x,y:e.y,col:'#ff5a5a',t:.3,max:.3,rad:.6})}
-  else if(e.elite){if(Math.random()<.5)r.pickups.push({kind:'gold',x:e.x,y:e.y,v:Math.round(e.gold*(1+.1*r.depth)*gm)});if(Math.random()<.25)dropItem(e.x,e.y,1);if(Math.random()<.4*scarce(r.depth,20))r.pickups.push({kind:Math.random()<.6?'hpot':'mpot',x:e.x+.4,y:e.y});fx({kind:'ring',x:e.x,y:e.y,col:'#ffd65a',t:.6,max:.6,rad:1.4})}
+  else if(e.elite){if(Math.random()<.5)r.pickups.push({kind:'gold',x:e.x,y:e.y,v:Math.round(e.gold*(1+.1*r.depth)*gm)});if(Math.random()<.25)dropItem(e.x,e.y,.4);/* v148 (KRA): elites roll worse rarities than champions */if(Math.random()<.4*scarce(r.depth,20))r.pickups.push({kind:Math.random()<.6?'hpot':'mpot',x:e.x+.4,y:e.y});fx({kind:'ring',x:e.x,y:e.y,col:'#ffd65a',t:.6,max:.6,rad:1.4})}
   else{fx({kind:'ring',x:e.x,y:e.y,col:e.col,t:.3,max:.3,rad:.6});if(Math.random()<.225)r.pickups.push({kind:'gold',x:e.x,y:e.y,v:Math.round(e.gold*(1+.1*r.depth)*gm)});if(Math.random()<.05)dropItem(e.x,e.y,0);else if(Math.random()<.0357*scarce(r.depth,20))r.pickups.push({kind:'hpot',x:e.x,y:e.y})}}
  r.enemies=es.filter(e=>e.hp>0);
  for(const f of r.fx)f.t-=dt;r.fx=r.fx.filter(f=>f.t>0);
