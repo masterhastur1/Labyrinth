@@ -2584,8 +2584,8 @@ function wellArt(cx,cy,k,w,t){const el=(x,y,rx,ry,col)=>{X.fillStyle=col;X.begin
  if(!w.used){X.fillStyle=Lh;const f=Math.floor(t*8)%3;for(let j=0;j<3;j++)X.fillRect(cx+(j===1?-k:k*.2)*(j?1:0),cy-(5-j*1.6-f*.5)*k,k,k);
   for(let j=0;j<3;j++){const a=(t*.9+j*.37)%1;X.globalAlpha=1-a;X.fillRect(cx+Math.sin(j*2.1)*3.2*k,cy-.3*k-a*2.5*k,k,k)}X.globalAlpha=1;
   X.globalAlpha=.6+.3*Math.sin(t*3);X.fillRect(cx-3*k,cy-1*k,2*k,k*.8);X.globalAlpha=1}}
-// secret doors that glow on their own, no blessing or scroll (KRA, v166): 10% from 4 tiles, another 22% from 3 tiles; magic find adds 1 point per full 10% to the 22%, up to AUTO_MF
-const AUTO_FAR=.1,AUTO_NEAR=.22,AUTO_MF=.1;
+// secret doors that glow on their own, no blessing or scroll (KRA, v170): 10% from 4 tiles, another 25% from 3 tiles; magic find adds 1 point per full 10% to the 25%, up to AUTO_MF
+const AUTO_FAR=.1,AUTO_NEAR=.25,AUTO_MF=.1;
 // Scroll of Revealing (KRA, v167): chance of the purple bubble, chance for each door to glow within 4 tiles for the rest of the floor
 const SCROLL_BUB=.5,SCROLL_DOOR=.5;
 function secretFx(r,fl,p,ox,oy,px1){const TSs=px1*16,path=hasBoon(p.cls,'pathfinder')||save.test.pathfinder,autoCh=AUTO_FAR+AUTO_NEAR+Math.min(AUTO_MF,Math.floor(Math.max(0,...r.players.map(q=>q.mf||0))*10+1e-9)*.01);
