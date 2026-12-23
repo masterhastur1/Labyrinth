@@ -496,6 +496,8 @@ const AFFIXES=['Swift','Brutal','Armored','Vampiric','Poison','Unstable','Frozen
 const HORDE_N=6,NO_HORDE=AFFIXES.filter(a=>a!=='Horde');
 // elites stay a minority: about 5% on floor 1, at most 16% deep down (Infested floors x1.8)
 const eliteChance=d=>Math.min(.16,.05+.003*d);
+// Champion packs (v150, KRA): 45% per floor from floor 3, 72.5% after one floor without, 100% after two. A floor with one has 1 in 3 for a second, never more than two.
+const PACK_ODDS=.45,PACK_TWO=1/3,PACK_GAP=2;
 const CNAMES=['Khronx','Vel','Ysra','Morg','Thrask','Ulgra','Zev','Brannoc','Skorra','Malvek','Ghast','Orrin','Vashka','Druul','Kezzik','Nhal','Rukka','Ithra','Grell','Vorn','Azka','Mograth','Teshra','Belzan','Corvax','Hesk'];
 const CTITLE={Poison:['the Toxic','the Venomous','the Blighted'],Unstable:['the Unstable','the Volatile','the Shattered'],Frozen:['the Frostbound','the Glacial','the Winterborn'],Flaming:['the Burning','the Cinderborn','the Pyre'],
  Swift:['the Swift','the Fleet','the Quickblade'],Brutal:['the Brutal','the Butcher','the Crusher'],Armored:['the Unbroken','the Ironclad','the Bastion'],Vampiric:['the Bloodthirsty','the Leech','the Crimson'],Rending:['the Flayer','the Ripper','the Bloodletter'],
@@ -875,12 +877,21 @@ function genFloor(seed,depth,boss,cond){
   if(!scrollPlaced&&R()<.08*scarce(depth,20)){const s=spot(r);if(s){fl.pickups.push({kind:'scroll',x:s.x+.5,y:s.y+.5});scrollPlaced=true}}});
  while(spMoved>0&&moveSpawner())spMoved--;
  for(let pk=0;pk<3;pk++)if(open.length&&depth>=2&&R()<.35+.04*depth){const r=pick(open),s=spot(r);if(s){const af=[pick(AFFIXES)];fl.monsters.push({type:depth>=3?'brute':'grunt',x:s.x,y:s.y,aff:af});if(isHorde(af))hordes.push([r,s]);else for(let k=0;k<2;k++){const m=spot(r);if(m)fl.monsters.push({type:pick(tbl),x:m.x,y:m.y,aff:null})}}}
- // Condemned: a named champion with 3-5 minions (9-15 with Horde) sharing its first trait other than Horde. Whether a floor gets one is decided per run (see nextFloor).
- if(open.length&&cond){const n=depth>100?3:2,affs=[];while(affs.length<n){const a=pick(AFFIXES);if(!affs.includes(a))affs.push(a)}
+ // Condemned: a named champion with 3-5 minions (9-15 with Horde) sharing its first trait other than Horde. How many a floor gets (cond: 0, 1 or 2) is decided per run (see nextFloor).
+ // v150 (KRA): two packs keep at least PACK_GAP other rooms between them on every walking route. If no room is far enough, the second pack is left out.
+ // roomSteps: for each room, the fewest rooms entered on the way from room a (2 rooms between = 3 steps)
+ const roomAt=cond>1?new Int16Array(FW*FH).fill(-1):null;if(roomAt)rooms.forEach((r,n)=>{for(let y=r.y;y<r.y+r.h;y++)for(let x=r.x;x<r.x+r.w;x++)roomAt[y*FW+x]=n});
+ const roomSteps=a=>{const d=new Int16Array(FW*FH).fill(-1),out=new Map([[a,0]]);let cur=[a.cy*FW+a.cx];d[cur[0]]=0;
+  for(let n=0;cur.length;n++){const next=[];for(let h=0;h<cur.length;h++){const i=cur[h];if(d[i]>=0&&d[i]<n)continue;d[i]=n;const q=roomAt[i];if(q>=0&&!out.has(rooms[q]))out.set(rooms[q],n);
+    for(const D of DIRS){const j=i+D[1]*FW+D[0];if(t[j]===1||d[j]>=0)continue;if(roomAt[j]>=0&&roomAt[j]!==q)next.push(j);else{d[j]=n;cur.push(j)}}}cur=next}
+  return out};
+ const farFrom=a=>{const m=roomSteps(a);return open.filter(r=>m.get(r)>PACK_GAP)};
+ let packR=null;
+ for(let pk=0;pk<cond&&open.length&&(!pk||packR);pk++){const n=depth>100?3:2,affs=[];while(affs.length<n){const a=pick(AFFIXES);if(!affs.includes(a))affs.push(a)}
   const nmin=(3+Math.floor(R()*3))*(isHorde(affs)?3:1),share=affs.find(a=>a!=='Horde');
   // a random room, but one that holds the whole pack (or the roomiest, if none does)
-  let r=null,s=null;const rs=open.slice().sort(()=>R()-.5);if(isHorde(affs)){const fr=new Map(rs.map(q=>[q,freeIn(q).length]));rs.sort((a,b)=>Math.min(fr.get(b),nmin+6)-Math.min(fr.get(a),nmin+6))}
-  for(const rr of rs){s=spot(rr);if(s){r=rr;break}}if(s){
+  let r=null,s=null;const rs=(pk?farFrom(packR):open.slice()).sort(()=>R()-.5);if(!pk&&cond>1){const ok=new Set(rs.filter(q=>farFrom(q).length));rs.sort((a,b)=>ok.has(b)-ok.has(a))}/* leave room for the second pack */if(isHorde(affs)){const fr=new Map(rs.map(q=>[q,freeIn(q).length]));rs.sort((a,b)=>Math.min(fr.get(b),nmin+6)-Math.min(fr.get(a),nmin+6))}
+  for(const rr of rs){s=spot(rr);if(s){r=rr;break}}if(s){packR=r;
   fl.monsters.push({type:pick(['brute','grunt','skel']),x:s.x,y:s.y,aff:affs,cond:`${pick(CNAMES)} ${pick(CTITLE[affs[0]])}`});
   const mins=isHorde(affs)?packSpots(r,s,nmin):Array.from({length:nmin},()=>spot(r));for(const m of mins)if(m)fl.monsters.push({type:pick(tbl),x:m.x,y:m.y,aff:[share],minion:true})}}
  for(const[r,s]of hordes)for(const m of packSpots(r,s,HORDE_N))fl.monsters.push({type:pick(tbl),x:m.x,y:m.y,aff:null});
@@ -1136,8 +1147,8 @@ function lairStep(p){const r=run,fl=r.fl,b=fl.bossDoor;if(!b||!b.open||b.done)re
   b.slam=true;b.wake=r.time+1.3;for(const x of lairXs(b))fl.t[b.y*fl.w+x]=2;r.flowT=0;r.shake=.8;p.channel=null;fx({kind:'ring',x:b.x+b.w/2,y:b.y+.5,col:'#ff3a2a',t:.7,max:.7,rad:2.5});toast('The door slams shut behind you','#ff6b5b');return}
  if(r.boss&&!r.boss.active&&r.time>=b.wake){r.boss.active=true;r.shake=.6;toast(`${BOSSES[r.boss.bt].name} emerges from the shadows`,'#ff6b5b')}}
 const markDeep=()=>{save.deep[save.cls]=Math.max(save.deep[save.cls]||0,run.depth)};
-function nextFloor(){const r=run;if(r.fl)save.clr[save.cls]=Math.max(save.clr[save.cls]||0,r.depth);r.depth++;const boss=r.depth===r.nextBoss?rand(Object.keys(BOSSES)):null;let cond=false;
- if(!boss&&r.depth>=3){cond=Math.random()<(1+(r.condMiss||0))/3;r.condMiss=cond?0:Math.min(2,(r.condMiss||0)+1)}
+function nextFloor(){const r=run;if(r.fl)save.clr[save.cls]=Math.max(save.clr[save.cls]||0,r.depth);r.depth++;const boss=r.depth===r.nextBoss?rand(Object.keys(BOSSES)):null;let cond=0;
+ if(!boss&&r.depth>=3){const m=r.condMiss||0;cond=Math.random()<PACK_ODDS+(1-PACK_ODDS)*m/2?1:0;r.condMiss=cond?0:Math.min(2,m+1);if(cond&&Math.random()<PACK_TWO)cond=2}
  enterFloor(boss,cond)}
 function enterFloor(boss,cond){const r=run;
  const fl=genFloor((r.seed+r.depth*7919)>>>0,r.depth,boss,cond);fl.condRoll=!!cond;r.fl=fl;r.enemies=[];r.proj=[];r.haz=[];r.tele=[];r.bombs=[];r.fx=[];TR.reset(r);r.pickups=fl.pickups;r.chestList=fl.chests.map(c=>Object.assign({open:false},c));r.boss=null;r.sub=null;
