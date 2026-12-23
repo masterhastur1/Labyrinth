@@ -2260,7 +2260,7 @@ XF.add('tallow',(()=>{const D={hp:1500,dmg:20,
    const x=e.x,y=e.y;B.chase(e,tp,td,see,dt,B.pace(e),.5);e.gone=(e.gone||0)+hyp(e.x-x,e.y-y);
    if(e.gone>=D.wax.step){e.gone=0;const L=(run.fl.pools||[]).filter(p=>p.k==='wax');if(L.length>=D.wax.max)L[0].t=Math.min(L[0].t,.5);B.pool({k:'wax',x,y:y+.25,rad:D.wax.rad,ry:.44,t:D.wax.t,dmg:e.dmg*D.wax.k,by:e.by,fl:Math.random()<.5})}},
   pose(e){const s=e.st;if(!s)return null;if(s.k==='fan')return s.wind>0?'fan':'cast';if(s.k==='snuff')return'raise';return s.wind>0?'lift':'strike'},
-  shot(b,x,y,px){const u=run.time;X.globalAlpha=.4;X.fillStyle='#ff7a1a';for(let i=1;i<4;i++)X.fillRect(x-b.vx*i*.022*TS-px*(1.4-i*.3),y-b.vy*i*.022*TS-px*(2+i*.3),px*(2.8-i*.6),px*(2.8-i*.6));X.globalAlpha=1;flame(x,y+px*3,px*1.5,4,b.x0||(b.x0=Math.random()*9));},
+  shot(b,x,y){PROJ.draw('candle',x,y,b.vx,b.vy,b.x0||(b.x0=Math.random()*9))},
   // how dark it is for the hero, 0 to 1
   step(dt){const f=run.fl,e=run.sub,t=e&&e.xf==='tallow'&&e.hp>0&&e.dark>0?1:0;f.dim=(f.dim||0)+(t-(f.dim||0))*Math.min(1,dt*5);if(f.snuffed&&!(e&&e.xf==='tallow'&&e.hp>0))f.snuffed=null},
   light(e,S,hole){if(e.fade>.5){const[x,y]=S(e.x,e.y-.8);hole(x,y,TS*.3,TS*(1.2+.22*candles(e)+.08*Math.sin(run.time*9)))}for(let i=0;i<7;i++)if(lit(e,i)){const[x,y]=spot(e,S,i);hole(x,y,TS*.12,TS*.4)}},
@@ -2531,6 +2531,78 @@ const miniDot=(fl,i)=>{mini.x.fillStyle=fl.t[i]===2?'#c08040':fl.t[i]===0||fl.t[
 function explore(){const r=run,fl=r.fl,p=r.players[0],px=Math.floor(p.x),py=Math.floor(p.y),R=fl.curse==='dark'&&!hasBoon(p.cls,'sun')?5:7;
  for(let y=py-R;y<=py+R;y++)for(let x=px-R;x<=px+R;x++){if(x<0||y<0||x>=fl.w||y>=fl.h)continue;const i=y*fl.w+x;
   if(!r.explored[i]&&(x-px)**2+(y-py)**2<=R*R&&!(fl.bossDoor&&!fl.bossDoor.open&&inLair(fl.bossDoor,x,y))){if(hidSecret(fl,i)){(fl.hidSeen||(fl.hidSeen=new Uint8Array(fl.w*fl.h)))[i]=1;continue}/* v81: an unfound secret room is seen as plain rock */r.explored[i]=1;miniDot(fl,i)}}}
+/* ================= Projectile art (KRA) =================
+   Every flying shot is 16-bit art at the game's own resolution (32 art pixels a tile). Each kind in K is a small recipe: `f(u,v,q)` gives the shade of the pixel u ahead
+   of the shot's middle and v beside its path at animation step q (0-3), from 0 (darkest in `pal`) up, or -1 for nothing. A picture is made once for each of 32 directions
+   and kept, so the pixels stay square whichever way a shot flies. The middle of the picture is where the shot hits. `glow` lights the shot up in the dark. */
+const PROJ=(()=>{
+const DIR=32,FR=4,cache={},glows=[],halo={},sin=Math.sin,ab=Math.abs;
+const rnd=(a,b)=>{const n=sin(a*127.1+b*311.7)*43758.5;return n-Math.floor(n)};
+const shade=(h,cut)=>{let l=-1;for(const c of cut)if(h>=c)l++;return l};
+// sparks shed behind a shot: n loose pixels drifting back over the four steps
+const sparks=(u,v,q,n,from,len,wide,s)=>{for(let i=0;i<n;i++){const k=(rnd(i,s)+q/FR)%1;if(ab(u+from+k*len)<.75-k*.2&&ab(v-(rnd(i,s+1)-.5)*wide*(1+k))<.75-k*.2)return k<.5?3:2}return-1};
+// a burning head of radius R with a tail of length L that licks from side to side
+const comet=(R,L,amp,cut,n)=>(u,v,q)=>{const ph=q/FR*TAU;let h;
+ if(u>=0)h=1-hyp(u*.92,v)/R;
+ else{const t=-u/L;if(t<1){const w=R*Math.pow(1-t,.7)*(1+.2*sin(u*.9+ph*2)),c=sin(u*.42+ph)*amp*R*t;h=(1-ab(v-c)/w)*(1-t*.75)}else h=-1}
+ const l=h>=0?shade(h,cut):-1;return l>=0?l:n?sparks(u,v,q,n,L*.45,L*.9,R*1.5,R):-1};
+const CUT=[0,.14,.32,.52,.74];
+// Warlock: a pointed shadow bolt, two strands of magic winding round each other behind it
+const warlock=(u,v,q)=>{const ph=q/FR*TAU;if(u>-6&&u<8.5){const w=u>0?3.9*Math.pow(1-u/8.5,.75):3.9*Math.pow(1+u/9,.6),h=1-ab(v)/w;if(h>=0)return shade(Math.min(h,1.05-hyp(u*.6-.6,v)/5.6),[-9,.2,.38,.56,.76])}
+ if(u<=-4&&u>-17){const t=(-u-4)/13,p=u*.62+ph,w=1.3*(1-t)+.3;for(const s of[1,-1])if(ab(v-s*2.7*(1-t*.5)*sin(p))<w)return s*Math.cos(p)>0?(t<.5?2:1):0}
+ return sparks(u,v,q,2,14,9,5,5)};
+// Pale Lich: a skull wrapped in red fire. The face stays upright, so it is put on after the flame is turned
+const SKULL=['.33333.','3444443','4444444','4004004','4004004','3440443','.34443.','.30303.'];
+// Brood Mother: a wet clot of venom with drops falling off it
+const glob=(u,v,q)=>{const ph=q/FR*TAU,a=Math.atan2(v,u),R=5.6+.7*sin(a*3+ph)+.5*sin(a*2-ph),s=u<0?1/(1+Math.min(1,-u/12)*.55):1,d=hyp(u*s,v*(u<0?1-u*.045:1))/R;
+ if(d<1){const lx=hyp(u-1.4,v+1.8);return lx<1.3?5:lx<2.6?4:d<.55?3:d<.8?2:1}
+ for(const[x,y,r]of[[10.5,1.2,2],[14.5,-1.5,1.5],[18,.8,1]]){const e=hyp(u+x+q*.5,v-y);if(e<r)return e<r*.5?3:2}return-1};
+// arrows: steel head, wooden shaft, feathers
+const arrow=(len,hl,hw,st)=>(u,v)=>{const a=ab(v);if(u>2)return-1;if(u>2-hl){const w=(2-u)/hl*hw;return a<=w+.2?(v<0?6:5):-1}
+ if(u>-len)if(a<st)return v<0?2:1;if(u<-len+6&&u>-len-2){const w=1.2+Math.min(1,(-u-(len-6))/3)*1.8;if(a<w&&a>=st&&u>-len-2+(a<1.5?1.5:0))return v<0?4:3}return-1};
+const heavy=(u,v,q)=>{const l=arrow(23,8,3.6,1.05)(u,v);if(l>=0)return l;if(u<-3&&u>-38){const t=(-u-3)/35,w=2.7*(1-t*.6),a=ab(v);if(a<w+.8&&a>w-.6&&(rnd(Math.round(u/3)+q*7,v>0?1:2)>.25+t*.5))return t<.4?8:7}return-1};
+// ice: a cut crystal, lit from one side
+const ice=(k)=>(u,v,q)=>{const F=20*k,B=-13*k,w=u>0?5.4*k*(1-u/F):5.4*k*(1-Math.pow(u/B,2.2)*.75);if(u<F&&u>B&&ab(v)<w){const r=v/w;return r<-.55?3:r<-.1?5:r<.35?(ab(u-(-2+q*3)*k*2)<1.2?5:4):r<.72?2:1}
+ return sparks(u,v,q,k>.8?5:3,10*k,20*k,8*k,11)};
+// ball lightning: a yellow core in a violet shell, with arcs crawling over it
+const orb=(u,v,q)=>{const d=hyp(u,v),a=Math.atan2(v,u);if(d<4.4)return d<2.6?6:5;for(let i=0;i<3;i++){const b=rnd(i,q)*TAU,j=(rnd(Math.floor(d/2),i+q*5)-.5)*(3.4),x=u*Math.cos(b)+v*sin(b),y=-u*sin(b)+v*Math.cos(b);if(x>3&&x<13.5+rnd(q,i)*4&&ab(y-j)<.8)return x<9?6:4}
+ if(d<9.6+.5*sin(a*5+q*1.6))return d>8.4?2:(sin(a*3+d*.9+q*TAU/4)>.35?3:d<6?3:1);return-1};
+// a falling rock on fire
+const flameM=comet(14,46,.22,[0,.12,.28,.46,.7],7),rock=(u,v,q)=>{const a=Math.atan2(v,u),R=8.6+.9*sin(a*3+1)+.6*sin(a*5),d=hyp(u,v)/R;
+ if(d<1){const c=ab(sin(u*.55+1.3*sin(v*.5)))+ab(sin(v*.6-u*.2+1));return c<.42?3:c<.6?2:d>.82&&u<2?6:u-v*.6>3?8:7}return flameM(u+1,v,q)};
+const FIRE=['#6e1606','#b8330a','#f06a14','#ffb02e','#fff0b4'],K={
+ warlock:{n:24,f:warlock,pal:['#3a0a4c','#7a1496','#c42cc8','#ff62e4','#ffd8fb'],o:'#12021a',glow:'255,74,220',gk:.75},
+ skel:{n:22,f:comet(5.2,17,.5,CUT,3),pal:['#12401c','#1f7a30','#43c04a','#94f36c','#eeffd0'],o:'#06180a',glow:'120,255,110'},
+ lich:{n:26,f:comet(7.4,21,.4,[0,.12,.26,.44,.8],4),pal:['#4e0810','#981420','#e0342c','#ff7a4a','#ffd9b0'],o:'#1c0306',glow:'255,70,50',face:SKULL,fp:['#2a0608','','','#d9a68e','#fff0dc']},
+ brood:{n:24,f:glob,pal:['#3a0508','#7a0e12','#b81c18','#e8452a','#ff9a5e','#fff0d8'],o:'#1c0204',glow:'255,80,50',gk:.7},
+ fire:{n:22,f:comet(5.8,17,.45,CUT,3),pal:FIRE,o:'#2c0803',glow:'255,140,50'},
+ fireball:{n:40,f:comet(11,30,.35,[0,.1,.26,.46,.72],7),pal:FIRE,o:'#2c0803',glow:'255,140,50',gk:1.5},
+ candle:{n:24,f:comet(4.6,20,.35,[0,.12,.26,.42,.64],2),pal:['#8a2a08','#d8560e','#ff9a26','#ffd860','#fffbe0'],o:'#2c0a03',glow:'255,170,70'},
+ meteor:{n:62,f:rock,pal:FIRE.concat('#000','#1e1210','#4a332c','#7c5c4c'),o:'#1c0603',glow:'255,130,45',gk:2},
+ arrow:{n:22,f:arrow(16,6,2.7,.95),pal:['#000','#6a4526','#b08450','#a9b89a','#eef2dc','#8e9aa8','#f2f7fc'],o:'#140d08',still:1},
+ heavy:{n:42,f:heavy,pal:['#000','#6a4526','#c0935a','#6f9a3e','#c4e684','#98a6b4','#ffffff','#5c8234','#b4e070'],o:'#140d08',no:7},
+ lance:{n:34,f:ice(1),pal:['#0c2c4c','#235f94','#3f93c8','#86cdf0','#b8e6fb','#ffffff'],o:'#071a30',glow:'120,200,255'},
+ shard:{n:18,f:ice(.55),pal:['#0c2c4c','#235f94','#3f93c8','#86cdf0','#b8e6fb','#ffffff'],o:'#071a30',glow:'120,200,255',gk:.6},
+ ball:{n:22,f:orb,pal:['#1c1648','#34308a','#5a58c8','#9a9cff','#ffe45c','#fff0a0','#ffffff'],o:'#0c0a26',glow:'170,170,255',gk:1.4}};
+const rgb=c=>[1,3,5].map(i=>parseInt(c.substr(i,2),16));
+function bake(k,d,q){const D=K[k],n=D.n,N=n*2+1,a=d/DIR*TAU,ca=Math.cos(a),sa=sin(a),L=new Int8Array(N*N).fill(-1),c=document.createElement('canvas');c.width=c.height=N;
+ // a shot flying left is the mirror image of one flying right, so the light always falls from above
+ const m=ca<-1e-6?-1:1;
+ for(let y=0;y<N;y++)for(let x=0;x<N;x++){const X0=x-n,Y0=y-n;L[y*N+x]=D.f(X0*ca+Y0*sa,(-X0*sa+Y0*ca)*m,q)}
+ const g=c.getContext('2d'),I=g.createImageData(N,N),P=D.pal.map(rgb),O=rgb(D.o),put=(i,p)=>{I.data.set([p[0],p[1],p[2],255],i*4)},solid=i=>L[i]>0&&!(D.no&&L[i]>=D.no);
+ for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x;if(L[i]>=0)put(i,P[L[i]]);else if(x&&y&&x<N-1&&y<N-1&&(solid(i-1)||solid(i+1)||solid(i-N)||solid(i+N)))put(i,O)}
+ if(D.face){const F=D.fp.map(s=>s&&rgb(s));D.face.forEach((r,j)=>[...r].forEach((s,i)=>{if(s!=='.')put((n-4+j)*N+n-3+(m<0?6-i:i),F[+s])}))}
+ g.putImageData(I,0,0);return c}
+// draws shot kind k flying along (vx,vy) with its middle at (x,y) on screen; s = its own number, so shots side by side don't flicker in step
+function draw(k,x,y,vx,vy,s){const D=K[k],z=TS/32,d=(Math.round(Math.atan2(vy,vx)/TAU*DIR)+DIR)%DIR,q=D.still?0:Math.floor(run.time*12+(s||0))%FR,id=k+d+'.'+q,c=cache[id]||(cache[id]=bake(k,d,q)),w=c.width*z;
+ X.drawImage(c,Math.round((x-(D.n+.5)*z)*DPR)/DPR,Math.round((y-(D.n+.5)*z)*DPR)/DPR,w,w);if(D.glow)glows.push([x,y,D])}
+// which art a shot in run.proj wears
+const kindOf=b=>b.kind==='arrow'||b.kind==='fire'?b.kind:b.src&&b.src.boss?(b.src.bt==='brood'?'brood':'lich'):b.src&&b.src.type==='warlock'?'warlock':'skel';
+// the darkness pass: a small light around each glowing shot, then its colour
+function dark(hole){for(const[x,y,D]of glows)hole(x,y,TS*.12,TS*.62*(D.gk||1))}
+function shine(){for(const[x,y,D]of glows){const c=halo[D.glow]||(halo[D.glow]=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),h=g.createRadialGradient(32,32,0,32,32,32);h.addColorStop(0,`rgba(${D.glow},.2)`);h.addColorStop(1,`rgba(${D.glow},0)`);g.fillStyle=h;g.fillRect(0,0,64,64);return c})()),r=TS*.85*(D.gk||1);X.drawImage(c,x-r,y-r,r*2,r*2)}glows.length=0}
+return{draw,kindOf,dark,shine,K}})();
+
 /* v69 (KRA): blurred sword swipe. A soft crescent that trails the blade across the 270-degree hit arc (SWA = 135 deg each side of the aim),
    brightest at the blade, fading toward where the swing began, then fading out ~0.09 s after the swing ends. */
 const SWA=2.356;
@@ -2797,14 +2869,12 @@ function render(){
   circle(sx,sy,b.rad*TS,'rgba(255,60,20,.1)','rgba(255,90,40,.75)',2);circle(sx,sy,b.rad*TS*a,'rgba(255,80,20,.22)');
   const on=Math.floor(r.time*(6+a*14))%2;blit(tintOf(SP,on?'#ff2a1a':'#ff9a2a',0),sx,sy+b.r*TS,px1*(b.big||1),b.flip)}
  // meteor shadows
- for(const h of r.haz){const[sx,sy]=S(h.x,h.y),a=1-h.t/h.max;circle(sx,sy,h.rad*TS*a,'rgba(0,0,0,.35)','rgba(255,120,40,.6)',2);circle(sx+(1-a)*TS*1.5,sy-(1-a)*TS*4,TS*.3,'#ff7a2a');circle(sx+(1-a)*TS*1.5,sy-(1-a)*TS*4,TS*.15,'#ffe08a')}
+ for(const h of r.haz){const[sx,sy]=S(h.x,h.y),a=1-h.t/h.max;circle(sx,sy,h.rad*TS*a,'rgba(0,0,0,.35)','rgba(255,120,40,.6)',2);PROJ.draw('meteor',sx+(1-a)*TS*1.5,sy-(1-a)*TS*4,-1.5,4)}
  // projectiles
- for(const b of r.proj){const[sx,sy]=S(b.x,b.y);
-  if(b.xk){XF.of(b.src).shot(b,sx,sy,px1);continue}
-  if(b.kind==='arrow'){const m=hyp(b.vx,b.vy)||1,ux=b.vx/m,uy=b.vy/m;X.strokeStyle='#d8ccb0';X.lineWidth=px1;X.beginPath();X.moveTo(sx,sy);X.lineTo(sx-ux*TS*.5,sy-uy*TS*.5);X.stroke();X.fillStyle='#e8ecf0';X.fillRect(sx-px1,sy-px1,px1*2,px1*2)}
+ r.proj.forEach((b,i)=>{const[sx,sy]=S(b.x,b.y);
+  if(b.xk)XF.of(b.src).shot(b,sx,sy,px1);
   else if(b.kind==='knife')drawKnife(sx,sy,Math.atan2(b.vy,b.vx),b.rar||0,px1);
-  else if(b.kind==='fire'){X.fillStyle='#ff6a1a';X.fillRect(sx-3*px1,sy-3*px1,6*px1,6*px1);X.fillStyle='#ffcf4a';X.fillRect(sx-2*px1,sy-2*px1,4*px1,4*px1);X.fillStyle='#fff6d0';X.fillRect(sx-px1,sy-px1,px1*2,px1*2)}
-  else{const bo=b.src&&b.src.boss;X.fillStyle=b.c1||(bo?'#5a1010':'#1a3a10');X.fillRect(sx-3*px1,sy-3*px1,6*px1,6*px1);X.fillStyle=b.c2||(bo?'#ff5a4a':'#9aff7a');X.fillRect(sx-2*px1,sy-2*px1,4*px1,4*px1)}}
+  else PROJ.draw(PROJ.kindOf(b),sx,sy,b.vx,b.vy,i)});
  TRD.over(r,S);FLN.over(r,S);XF.over(r,S);
  // flying gibs
  if(fl.gibs)for(const g of fl.gibs){if(g.z<=0||!vis(g.x,g.y))continue;const[sx,sy]=S(g.x,g.y-g.z);X.globalAlpha=Math.min(1,g.t);X.fillStyle=g.col;X.fillRect(Math.round(sx),Math.round(sy),px1*g.sz,px1*g.sz)}X.globalAlpha=1;
@@ -2824,7 +2894,7 @@ function render(){
  for(const[cx,cy,k]of candles)hole(cx,cy,TS*.15,TS*(1.1+Math.sin(r.time*11+k)*.08));
  for(const[cx,cy]of wellsL)hole(cx,cy,TS*.3,TS*1.6);
  for(const[cx,cy]of embers)hole(cx,cy,TS*.1,TS*.9);
- for(const[cx,cy,q]of TRD.lights(r,S))hole(cx,cy,TS*.2,TS*q);XF.lights(r,S,hole);
+ for(const[cx,cy,q]of TRD.lights(r,S))hole(cx,cy,TS*.2,TS*q);XF.lights(r,S,hole);PROJ.dark(hole);
  for(const q of pts){const[sx,sy]=S(q.x,q.y-1.1);hole(sx,sy,TS*.9*q.e,TS*(.6+2.6*q.e))}
  X.drawImage(lightC,0,0,W,H);
  X.globalCompositeOperation='lighter';
@@ -2833,6 +2903,7 @@ function render(){
  for(const[cx,cy,kd]of wellsL){const g=X.createRadialGradient(cx,cy,0,cx,cy,TS*1.4),c=kd==='hp'?'255,60,50':'70,130,255';g.addColorStop(0,`rgba(${c},${.22+.05*Math.sin(r.time*3)})`);g.addColorStop(1,`rgba(${c},0)`);X.fillStyle=g;X.fillRect(cx-TS*1.4,cy-TS*1.4,TS*2.8,TS*2.8)}
  for(const[cx,cy]of embers){const g=X.createRadialGradient(cx,cy,0,cx,cy,TS*.9);g.addColorStop(0,'rgba(255,110,40,.07)');g.addColorStop(1,'rgba(255,110,40,0)');X.fillStyle=g;X.fillRect(cx-TS,cy-TS,TS*2,TS*2)}
  for(const[cx,cy]of candles){const g=X.createRadialGradient(cx,cy,0,cx,cy,TS);g.addColorStop(0,'rgba(255,150,60,.16)');g.addColorStop(1,'rgba(255,150,60,0)');X.fillStyle=g;X.fillRect(cx-TS,cy-TS,TS*2,TS*2)}
+ PROJ.shine();
  X.globalCompositeOperation='source-over';
  for(const[gx,gy,k,v]of glows){X.globalAlpha=.55+.25*Math.sin(r.time*2+k);X.drawImage(TILE.glyphG[v],gx-TS*.5,gy-TS*.45,TS,TS)}X.globalAlpha=1;
  for(const[cx,cy,k]of candles){const f=Math.floor(r.time*10+k)%3;X.fillStyle='#d8cfb0';X.fillRect(cx-px1,cy-px1,px1*2,px1*3);X.fillStyle='#a89a7a';X.fillRect(cx,cy,px1,px1*2);X.fillStyle='#ff8a2a';X.fillRect(cx-(f===2?px1:0),cy-(3+f%2)*px1,px1*(f===2?2:1)+px1,px1*2);X.fillStyle='#fff0b0';X.fillRect(cx,cy-2*px1,px1,px1)}
@@ -2982,13 +3053,10 @@ function over(r,S){const t=r.time,u=TS/16;
   else if(z.k==='blizzard'){circle(sx,sy,R,'rgba(170,220,250,.1)','rgba(220,245,255,.4)',2);X.fillStyle='#eefaff';for(let i=0;i<60;i++){const q=(hash(i,1)+t*(.5+hash(i,4)*.5))%1,w=(hash(i,2)+t*.9)%1,x=(q*2-1)*R,y=(w*2-1)*R;if(x*x+y*y<R*R)X.fillRect(sx+x,sy+y,u*(1+i%2),u)}}
   else if(z.k==='rod'){X.fillStyle='#6a5a8a';X.fillRect(sx-u,sy-14*u,2*u,15*u);X.fillStyle='#ffe45c';X.fillRect(sx-2*u,sy-17*u,4*u,4*u);if(Math.random()<.4)jag(sx,sy-15*u,sx+(Math.random()-.5)*TS,sy-15*u+(Math.random()-.5)*TS,.6)}}
  for(const s of r.shots){const[x,y]=S(s.x,s.y),m=hyp(s.vx,s.vy)||1,ux=s.vx/m,uy=s.vy/m,a=Math.atan2(uy,ux);
-  if(s.k==='arrow'||s.k==='heavy'){const h=s.k==='heavy'?1.7:1;if(h>1){X.strokeStyle='rgba(200,235,140,.35)';X.lineWidth=u*3;X.beginPath();X.moveTo(x,y);X.lineTo(x-ux*TS*1.3,y-uy*TS*1.3);X.stroke()}X.strokeStyle='#d8ccb0';X.lineWidth=u*h;X.beginPath();X.moveTo(x,y);X.lineTo(x-ux*TS*.5*h,y-uy*TS*.5*h);X.stroke();X.fillStyle='#f4f8ff';X.fillRect(x-u*h,y-u*h,u*2*h,u*2*h)}
+  if(PROJ.K[s.k])PROJ.draw(s.k,x,y,s.vx,s.vy,s.x0||(s.x0=Math.random()*9));
   else if(s.k==='crescent'){X.save();X.translate(x,y);X.rotate(a);for(const[c,w,o]of[['rgba(150,190,255,.35)',TS*.3,-4],['#eef4ff',TS*.12,0]]){X.strokeStyle=c;X.lineWidth=w;X.beginPath();X.arc(-TS*.5+o,0,TS*.8,-.95,.95);X.stroke()}X.restore()}
-  else if(s.k==='axe'||s.k==='shield'){X.save();X.translate(x,y);X.rotate(s.spin);if(s.k==='axe'){const g=save.gear[s.p.cls],h=['main','off'].map(q=>g[q]).find(q=>q&&(q.b==='axe'||q.b==='dblaxe')),c=A16.spr('W'+(h?h.b:'axe'),h?h.r:0),w=c.a[2]*u,H=c.a[3]*u;X.imageSmoothingEnabled=false;X.drawImage(c,-w/2,-H/2,w,H)}else{circle(0,0,TS*.34,'#aab2be','#1a120c',2);X.fillStyle='#ffe08a';X.fillRect(-u,-5*u,2*u,10*u);X.fillRect(-5*u,-u,10*u,2*u)}X.restore()}
-  else if(s.k==='fireball'){for(let i=3;i>=0;i--){circle(x-ux*i*TS*.2,y-uy*i*TS*.2,TS*(.36-i*.07),['#ffe08a','#ff9a2a','#e8500e','#8a2208'][i])}circle(x,y,TS*.16,'#fff6d0')}
-  else if(s.k==='lance'||s.k==='shard'){const h=s.k==='lance'?1:.5;X.save();X.translate(x,y);X.rotate(a);X.fillStyle='#5aa8d8';X.beginPath();X.moveTo(TS*.7*h,0);X.lineTo(-TS*.5*h,-TS*.17*h);X.lineTo(-TS*.5*h,TS*.17*h);X.fill();X.fillStyle='#e8f8ff';X.beginPath();X.moveTo(TS*.7*h,0);X.lineTo(-TS*.4*h,-TS*.06*h);X.lineTo(-TS*.4*h,TS*.06*h);X.fill();X.restore()}
-  else if(s.k==='spark')jag(x-ux*TS*.9,y-uy*TS*.9,x,y,1.3);
-  else if(s.k==='ball'){circle(x,y,TS*(.42+Math.random()*.06),'rgba(140,150,255,.45)');circle(x,y,TS*.26,'#fff6b0');for(let i=0;i<2;i++){const q=Math.random()*TAU;jag(x,y,x+Math.cos(q)*TS*.7,y+Math.sin(q)*TS*.7,.6)}}}
+  else if(s.k==='axe'||s.k==='shield'){X.save();X.translate(x,y);X.rotate(s.spin);if(s.k==='axe'){const g=save.gear[s.p.cls],h=['main','off'].map(q=>g[q]).find(q=>q&&(q.b==='axe'||q.b==='dblaxe')),c=A16.spr('W'+(h?h.b:'axe'),h?h.r:0),w=c.a[2]*u,H=c.a[3]*u;X.imageSmoothingEnabled=false;X.drawImage(c,-w/2,-H/2,w,H)}else{const g=save.gear[s.p.cls].off,c=A16.spr('I'+(g&&(g.b==='shield'||g.b==='buckler')?g.b:'shield'),g?g.r:0),w=c.width*TS/32,H=c.height*TS/32;X.imageSmoothingEnabled=false;X.drawImage(c,-w/2,-H/2,w,H)}X.restore()}
+  else if(s.k==='spark')jag(x-ux*TS*.9,y-uy*TS*.9,x,y,1.3);}
  for(const a of r.art){const[x,y]=S(a.x,a.y),k=a.t/a.max,[x2,y2]=a.x2!=null?S(a.x2,a.y2):[x,y];X.globalAlpha=Math.min(1,k*1.5);
   if(a.k==='bolt')jag(x,y-TS*.3,x2,y2-TS*.3,a.w);
   else if(a.k==='thrust'||a.k==='slash'||a.k==='king'){const w=a.k==='king'?TS*.9:TS*.2,c=a.col||'#fff6c0';X.strokeStyle=c;X.globalAlpha*=.45;X.lineWidth=w*k;X.beginPath();X.moveTo(x,y-TS*.2);X.lineTo(x2,y2-TS*.2);X.stroke();X.globalAlpha=Math.min(1,k*1.5);X.strokeStyle='#fff';X.lineWidth=Math.max(1.5,w*.35*k);X.stroke()}
