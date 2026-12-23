@@ -518,9 +518,9 @@ const SPD_CAP=3.24,SWARM_CAP=4.32;
 const portalChance=d=>d<=2?0:Math.max(.08,.4-.025*d);
 const scarce=(d,f)=>Math.max(.25,1-d/f);
 // camp upgrades: all classes, 10 levels each, 1000 g doubling per level
-const UP_PER={vit:.1,mig:.1,spd:.04,cdr:.02,gf:.05,mf:.05};
-const UPS=[{k:'vit',name:'Vitality',d:'+10% max health per level, all classes'},{k:'mig',name:'Might',d:'+10% damage per level, all classes'},{k:'spd',name:'Swiftness',d:'+4% move speed per level, all classes'},
- {k:'cdr',name:'Focus',d:'2% cooldown reduction per level, all classes'},{k:'gf',name:'Fortune',d:'+5% gold find per level, all classes'},{k:'mf',name:'Treasure sense',d:'+5% magic find per level, all classes'},
+// v173 (KRA, "for now"): Vitality, Might, Swiftness, Focus and Fortune are off. Bought levels stay in save.up but count for nothing (were vit .1, mig .1, spd .04, cdr .02, gf .05)
+const UP_PER={vit:0,mig:0,spd:0,cdr:0,gf:0,mf:.05};
+const UPS=[{k:'mf',name:'Treasure sense',d:'+5% magic find per level, all classes'},
  {k:'mag',name:'Gold magnet',d:'Pulls gold to you from further away.'}];
 // gold magnet radius in tiles
 // levels 1-4 add 1.05 tiles each; from level 5 each level adds half that
