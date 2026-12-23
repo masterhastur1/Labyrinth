@@ -527,7 +527,7 @@ const UPS=[{k:'vit',name:'Vitality',d:'+10% max health per level, all classes'},
 const magR=l=>.69*(l<=0?0:l<=4?1.35+1.05*(l-1):4.5+.525*(l-4));
 const upCost=l=>1000*Math.pow(2,l);
 const SUPPLY={hpot:{name:'Health potion',d:'Restores 40% health. Drinks itself at 30% health.',cost:25,max:10,col:'#d83a2a'},mpot:{name:'Mana potion',d:'Restores 50% mana.',cost:20,max:10,col:'#3a6ad8'},scroll:{name:'Escape scroll',d:'Channel to open a portal to camp and leave with your loot. The portal takes you back to the same spot once. Taking damage or moving interrupts it.',cost:60,max:3,col:'#e8d9a8'},
- reveal:{name:'Scroll of Revealing',d:'Read it to make hidden doors within 7 tiles of you glow for 60 seconds. If this floor hides a secret room, you glow purple for 5 seconds.',cost:0,max:5,col:'#b070ff',noShop:true}};
+ reveal:{name:'Scroll of Revealing',d:'For the rest of the floor, each hidden door has a 50% chance to glow while you are within 4 tiles of it. If this floor hides a secret room, there is also a 50% chance that you glow purple for 5 seconds.',cost:0,max:5,col:'#b070ff',noShop:true}};
 /* ----- Boons: granted by the fountain in large secret rooms. Up to 3, kept until the hero dies (escaping keeps them). */
 const BOONS={mountain:{n:'Blessing of the Mountain',d:'+25% max health'},panther:{n:'Blessing of the Panther',d:'+20% attack speed'},
  dragon:{n:'Blessing of the Dragon',d:'+15% damage'},stag:{n:'Blessing of the Stag',d:'+15% movement speed'},
@@ -1289,7 +1289,7 @@ function drinkPotion(p,k){if(p.pcd[k]>0)return false;
  p.pcd[k]=POT_CD;fx({kind:'ring',x:p.x,y:p.y,col:k==='hpot'?'#ff6b5b':'#6a9aff',t:.4,max:.4,rad:.9});return true}
 function useItem(p,k){if(!k||p.bag[k]<=0)return;
  if(k==='hpot'||k==='mpot'){if(!drinkPotion(p,k))return}
- else if(k==='reveal'){p.bag.reveal--;p.reveal=60;const any=(run.fl.secrets||[]).length>0;if(any)p.revGlow=5;fx({kind:'ring',x:p.x,y:p.y,col:'#b070ff',t:.6,max:.6,rad:7});toast(any?'Something hidden stirs nearby…':'The scroll reveals nothing on this floor','#c890ff');return}
+ else if(k==='reveal'){p.bag.reveal--;const S=run.fl.secrets||[],any=S.length>0&&Math.random()<SCROLL_BUB;if(any)p.revGlow=5;/* a door's first scroll uses its own seeded roll, so its chance to glow is SCROLL_DOOR in all; later scrolls roll afresh */for(const sr of S){if((sr.read?Math.random():sr.autoR)<SCROLL_DOOR)sr.lit=true;sr.read=true}fx({kind:'ring',x:p.x,y:p.y,col:'#b070ff',t:.6,max:.6,rad:4});toast(any?'Something hidden stirs on this floor…':'The scroll stays silent','#c890ff');return}
  else if(k==='scroll'){{const b=run.fl.bossDoor;if(b&&b.open&&!b.done&&inLair(b,Math.floor(p.x),Math.floor(p.y))){toast('There is no escape from the lair','#ff6b5b');return}}if(!p.channel){const T=Math.min(5,2.5+.1*run.depth);p.channel={t:T,max:T};toast('Escaping… hold still','#e8d9a8')}return}
  p.bag[k]--}
 // Drops are the hero's level. Only Mythic and Celestial items can roll higher: half of them land 1 to 5 levels above.
@@ -1319,7 +1319,7 @@ function openChest(c){c.open=true;run.chests++;const d=run.depth,gm=(1+.15*d)*go
  loot.forEach((l,i)=>{const a=i/loot.length*TAU+Math.random()*.5;let x=c.x+.5+Math.cos(a)*.9,y=c.y+.5+Math.sin(a)*.9;if(wall(Math.floor(x),Math.floor(y))){x=c.x+.5;y=c.y+.5}l.x=x;l.y=y;l.delay=.35;run.pickups.push(l)});
  fx({kind:'ring',x:c.x+.5,y:c.y+.5,col:['#c9965a','#cfd6e0','#ffd65a','#ff5a3a','#ffd65a','#8ff4ff','#ffd65a'][c.tier],t:.5,max:.5,rad:1.2});gainXP(3*(1+c.tier)*(1+.15*d))}
 /* ----- Secret rooms: sealed on entry (sanctuary), opened by tapping the door within 3 tiles ----- */
-function secretStep(p,dt){const r=run,fl=r.fl;p.reveal=(p.reveal||0)-dt;p.revGlow=(p.revGlow||0)-dt;p.sanct=false;
+function secretStep(p,dt){const r=run,fl=r.fl;p.revGlow=(p.revGlow||0)-dt;p.sanct=false;
  for(const sr of fl.secrets||[]){const di=sr.door.y*fl.w+sr.door.x,m=p.r+.02,inside=p.x>=sr.x&&p.x<sr.x+sr.w&&p.y>=sr.y&&p.y<sr.y+sr.h&&(sr.dir==='s'?p.y>sr.y+m:sr.dir==='e'?p.x>sr.x+m:sr.dir==='w'?p.x<sr.x+sr.w-m:p.y<sr.y+sr.h-m);
   if(inside&&!sr.pin){if(!sr.found){sr.found=true;revealSecret(sr);toast('You found a secret room','#c890ff')}
    if(fl.t[di]===3){fl.t[di]=1;sr.sealed=true;r.shake=Math.max(r.shake,.2);fx({kind:'ring',x:sr.door.x+.5,y:sr.door.y+.5,col:'#c890ff',t:.5,max:.5,rad:1.2});toast('The wall seals behind you','#c890ff');r.flowT=0}}
@@ -2586,11 +2586,13 @@ function wellArt(cx,cy,k,w,t){const el=(x,y,rx,ry,col)=>{X.fillStyle=col;X.begin
   X.globalAlpha=.6+.3*Math.sin(t*3);X.fillRect(cx-3*k,cy-1*k,2*k,k*.8);X.globalAlpha=1}}
 // secret doors that glow on their own, no blessing or scroll (KRA, v166): 10% from 4 tiles, another 22% from 3 tiles; magic find adds 1 point per full 10% to the 22%, up to AUTO_MF
 const AUTO_FAR=.1,AUTO_NEAR=.22,AUTO_MF=.1;
+// Scroll of Revealing (KRA, v167): chance of the purple bubble, chance for each door to glow within 4 tiles for the rest of the floor
+const SCROLL_BUB=.5,SCROLL_DOOR=.5;
 function secretFx(r,fl,p,ox,oy,px1){const TSs=px1*16,path=hasBoon(p.cls,'pathfinder')||save.test.pathfinder,autoCh=AUTO_FAR+AUTO_NEAR+Math.min(AUTO_MF,Math.floor(Math.max(0,...r.players.map(q=>q.mf||0))*10+1e-9)*.01);
  if(p.revGlow>0){X.globalAlpha=Math.min(1,p.revGlow)*(.35+.15*Math.sin(r.time*8));circle(ox+p.x*TSs,oy+p.y*TSs,TSs*.9,'#b070ff');X.globalAlpha=1}
  for(const sr of fl.secrets){const d=sr.door,i=d.y*fl.w+d.x,sx=ox+d.x*TSs,sy=oy+d.y*TSs;
   if(fl.t[i]===1&&r.explored[i]){if(sr.found)X.drawImage(TILE.glyphG[1],sx,sy,TSs,TSs);
-   const dist=hyp(p.x-d.x-.5,p.y-d.y-.5);if(!sr.found&&((p.reveal>0&&dist<=7)||((path||sr.autoR<AUTO_FAR)&&dist<=4.5)||(sr.autoR<autoCh&&dist<=3.5))){X.globalAlpha=.22+.14*Math.sin(r.time*3);X.fillStyle='#b070ff';X.fillRect(sx,sy,TSs,TSs);X.globalAlpha=.6;X.strokeStyle='#e0c0ff';X.lineWidth=px1;X.strokeRect(sx+px1,sy+px1,TSs-2*px1,TSs-2*px1);X.globalAlpha=1}}
+   const dist=hyp(p.x-d.x-.5,p.y-d.y-.5);if(!sr.found&&(((path||sr.lit||sr.autoR<AUTO_FAR)&&dist<=4.5)||(sr.autoR<autoCh&&dist<=3.5))){X.globalAlpha=.22+.14*Math.sin(r.time*3);X.fillStyle='#b070ff';X.fillRect(sx,sy,TSs,TSs);X.globalAlpha=.6;X.strokeStyle='#e0c0ff';X.lineWidth=px1;X.strokeRect(sx+px1,sy+px1,TSs-2*px1,TSs-2*px1);X.globalAlpha=1}}
   const f=sr.fountain;if(f&&r.explored[f.y*fl.w+f.x]){const A=fountainArt(),fx0=ox+(f.x+.5)*TSs,fy0=oy+(f.y+1.1)*TSs,k=px1*1.15;
    X.drawImage(A,Math.round(fx0-16*k),Math.round(fy0-41*k),32*k,42*k);
    if(!f.used)for(let j=0;j<6;j++){const a=r.time*1.6+j*TAU/6;X.fillStyle=j%2?'#fff3b0':'#ffd65a';X.fillRect(Math.round(fx0+Math.cos(a)*9*k),Math.round(fy0-7*k+Math.sin(a)*3*k),k*1.5,k)}
