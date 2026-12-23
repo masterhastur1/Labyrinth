@@ -528,8 +528,8 @@ const UPS=[{k:'mf',name:'Treasure sense',d:'+5% magic find per level, all classe
 // levels 1-4 add 1.05 tiles each; from level 5 each level adds half that
 const magR=l=>.69*(l<=0?0:l<=4?1.35+1.05*(l-1):4.5+.525*(l-4));
 const upCost=l=>1000*Math.pow(2,l);
-const SUPPLY={hpot:{name:'Health potion',d:'Restores 40% health. Drinks itself at 30% health.',cost:25,max:10,col:'#d83a2a'},mpot:{name:'Mana potion',d:'Restores 50% mana.',cost:20,max:10,col:'#3a6ad8'},scroll:{name:'Escape scroll',d:'Channel to open a portal to camp and leave with your loot. The portal takes you back to the same spot once. Taking damage or moving interrupts it.',cost:60,max:3,col:'#e8d9a8'},
- reveal:{name:'Scroll of Revealing',d:'For the rest of the floor, each hidden door has a 50% chance to glow while you are within 4 tiles of it. If this floor hides a secret room, there is also a 50% chance that you glow purple for 5 seconds.',cost:50000,max:3,col:'#b070ff'}};
+const SUPPLY={hpot:{name:'Health potion',d:'Restores 40% health. Drinks itself at 30% health.',cost:25,max:10,col:'#d83a2a'},mpot:{name:'Mana potion',d:'Restores 50% mana.',cost:20,max:10,col:'#3a6ad8'},scroll:{name:'Escape scroll',d:'Channel to open a portal to camp and leave with your loot. The portal takes you back to the same spot once. Taking damage or moving interrupts it.',cost:60,max:5,col:'#e8d9a8'},
+ reveal:{name:'Scroll of Revealing',d:'For the rest of the floor, each hidden door has a 50% chance to glow while you are within 4 tiles of it. If this floor hides a secret room, there is also a 50% chance that you glow purple for 5 seconds.',cost:50000,max:5,col:'#b070ff'}};
 /* ----- Boons: granted by the fountain in large secret rooms. Up to 3, kept until the hero dies (escaping keeps them). */
 const BOONS={mountain:{n:'Blessing of the Mountain',d:'+25% max health'},panther:{n:'Blessing of the Panther',d:'+20% attack speed'},
  dragon:{n:'Blessing of the Dragon',d:'+15% damage'},stag:{n:'Blessing of the Stag',d:'+15% movement speed'},
@@ -691,7 +691,7 @@ function slotsFor(it,cls=save.cls){const t=BASES[it.b].type;if(DUAL[cls]&&DUAL[c
 const SKEY='descent_save_v1';
 let save={v:0,upV:2,xpV:3,gold:0,best:0,cls:'warrior',up:{vit:0,mig:0,spd:0,mag:0},bag:{hpot:1,mpot:0,scroll:0,reveal:0},lv:{},nid:1,stash:[],gear:{},shop:[]};
 let hadSave=false;
-try{const s=JSON.parse(localStorage.getItem(SKEY));if(s){hadSave=true;save=Object.assign(save,s);save.up=Object.assign({vit:0,mig:0,spd:0,mag:0,cdr:0,gf:0,mf:0},s.up||{});if((s.upV||0)<2){for(const k in save.up)save.up[k]=0}save.upV=2;save.xpV=s.xpV||1;save.bag=Object.assign({hpot:0,mpot:0,scroll:0},s.bag||{});if(s.scrolls)save.bag.scroll=Math.min(3,save.bag.scroll+s.scrolls);delete save.scrolls}}catch(e){}
+try{const s=JSON.parse(localStorage.getItem(SKEY));if(s){hadSave=true;save=Object.assign(save,s);save.up=Object.assign({vit:0,mig:0,spd:0,mag:0,cdr:0,gf:0,mf:0},s.up||{});if((s.upV||0)<2){for(const k in save.up)save.up[k]=0}save.upV=2;save.xpV=s.xpV||1;save.bag=Object.assign({hpot:0,mpot:0,scroll:0},s.bag||{});if(s.scrolls)save.bag.scroll=Math.min(SUPPLY.scroll.max,save.bag.scroll+s.scrolls);delete save.scrolls}}catch(e){}
 save.stashCap=Math.max(STASH_BASE,save.stashCap||0);save.opt=Object.assign({autoPick:true,gore:true,landscape:false},save.opt||{});save.test=Object.assign({pathfinder:false,glyphs:false,skills:false},save.test||{});save.camp=Object.assign({glyphs:[0,0,0,0,0,0,0],portal:false,met:false},save.camp||{});save.graves=save.graves||[];save.graveN=save.graveN||0;/* TESTING toggles: remove before release */save.deep=save.deep||{};
 for(const k in CLASSES){save.lv[k]=Object.assign({l:1,x:0},save.lv[k]||{});save.gear[k]=save.gear[k]||{}}
 save.sk=save.sk||{};save.eq=save.eq||{};save.tsk=save.tsk||{};save.skRef=save.skRef||{};save.boons=save.boons||{};save.attr=save.attr||{};save.attrRef=save.attrRef||{};save.clr=save.clr||{};for(const k in CLASSES)save.attr[k]=save.attr[k]||{};save.bag.reveal=save.bag.reveal||0;for(const k in CLASSES)save.boons[k]=save.boons[k]||[];for(const k in CLASSES)save.sk[k]=save.sk[k]||{};
@@ -2413,6 +2413,34 @@ function gridCanvas(rows,pal){const w=Math.max(...rows.map(r=>r.length)),c=docum
  rows.forEach((r,y)=>{for(let i=0;i<r.length;i++){const ch=r[i];if(ch==='.')continue;const col=pal[ch]||PAL0[ch];if(!col)continue;x.fillStyle=col;x.fillRect(i,y,1,1)}});return c}
 function tintOf(SP,col,fr){SP.tc=SP.tc||{};if(!SP.tc[col])SP.tc[col]=SP.frames.map(f=>tinted(f,col));return SP.tc[col][fr%SP.frames.length]}
 function tinted(c,col){const s=document.createElement('canvas');s.width=c.width;s.height=c.height;s.a=c.a;const x=s.getContext('2d');x.drawImage(c,0,0);x.globalCompositeOperation='source-in';x.fillStyle=col;x.fillRect(0,0,s.width,s.height);return s}
+// the rolled-up Escape scroll, 2 px per unit like the other pickups: R = runes, capitals = parchment lit by them
+const ESC_ROLL=[
+ '.............kkkk.....',
+ '............kfbbak....',
+ '...........kffhhbak...',
+ '...........kffahhbak..',
+ '..........kfbffahhbak.',
+ '.........kRFfBbbahfbk.',
+ '........kfFRBRGbbbfbk.',
+ '.......kfffBRGgaaggbk.',
+ '......kfFfBRGRAaaaak..',
+ '.....kfFRBbGgARAagk...',
+ '...kkfFRBRGaaaAagk....',
+ '..kafBRBbGRAaaagk.....',
+ '.kffFbBRGRAaaagk......',
+ '.kfBRBbGRAaaagk.......',
+ '.kFFRBggAaaagk........',
+ '.kRRRGgaaaagk.........',
+ '..kGBRAahagk..........',
+ '...kgGRAagk...........',
+ '....kaAaak............',
+ '.....kkkk.............'];
+// four strengths of the blue glow, dim to bright: rune colour, then the lit parchment for A, G, B, F
+const ESC_LIT=[['#1456f0','#735f4c','#a18a69','#c5b390','#dbd0b4'],
+ ['#1c74ff','#6d5f58','#998773','#baae98','#cec9b9'],
+ ['#2e94ff','#675f64','#90857d','#afa99f','#c2c2be'],
+ ['#54b8ff','#626070','#878287','#a4a3a6','#b5bac3']];
+const escFrame=t=>Math.round(1.5+1.5*Math.sin(t*2.6));// the runes pulse slowly
 function buildSprites(){
  const make=(key,frames,w,h)=>{SPR[key]={frames,white:frames.map(f=>tinted(f,'#ffffff')),gold:frames.map(f=>tinted(f,'#ffcf4a')),w,h}};
  // [name, shadow width]; monsters have a resting frame then four walking frames, except those that never stop moving (loop = frames per second)
@@ -2421,7 +2449,10 @@ function buildSprites(){
   const f=(LOOP[k]?[1,2,3,4]:[0,1,2,3,4]).map(i=>A16.spr('M'+k+i));make(k,f,w,Math.ceil(-Math.min(...f.map(c=>c.a[1]))));if(LOOP[k])SPR[k].loop=LOOP[k]}
  FLN.sprite();XF.sprites();
  for(const k of['chest','chest1','chest2','chest3','chestX'])make(k,[A16.spr('P'+k+'_0'),A16.spr('P'+k+'_1')],16,16);
- for(const k of['potion','mpot','coin','food','scroll','reveal']){const f=A16.spr('P'+k);make(k,[f],f.a[2],f.a[3])}
+ for(const k of['potion','mpot','coin','food']){const f=A16.spr('P'+k);make(k,[f],f.a[2],f.a[3])}
+ // KRA (v177): the Scroll of Revealing has the open scroll that used to be the Escape scroll's, the Escape scroll is rolled up
+ {const f=A16.spr('Pscroll');make('reveal',[f],f.a[2],f.a[3])}
+ make('scroll',ESC_LIT.map(([rune,...lit])=>{const f=gridCanvas(ESC_ROLL,{h:'#4a3420',a:'#7c5e38',g:'#b08e58',b:'#d8bc84',f:'#f0dcac',R:rune,A:lit[0],G:lit[1],B:lit[2],F:lit[3]});f.a=[-5.5,-10,11,10];return f}),11,10);
  RCOL.forEach((c,i)=>{const f=A16.spr('Pbag0',i);make('bag'+i,[f],f.a[2],f.a[3])})}
 
 /* ----- crypt tiles, generated pixel by pixel from a seeded RNG ----- */
@@ -2648,7 +2679,8 @@ const PORTAL=(()=>{const N=16,w=88,h=120,CX=44,CY=62,RX=25,RY=50,CA={},INK=['#04
   const sm=X.imageSmoothingEnabled;X.imageSmoothingEnabled=false;X.drawImage(art(Math.floor(t*12)%N,Math.max(1,Math.round(e*10))),Math.round(x-CX*u),Math.round(cy-CY*u),Math.round(w*u),Math.round(h*u));X.imageSmoothingEnabled=sm;
   const q=Math.max(1,Math.round(2*u));for(let i=0;i<10;i++){const n=(t*.55+i*.1)%1,a=i*2.4+n*2.2,o=1.45-n*.95;X.fillStyle=`rgba(200,228,255,${S(n*Math.PI)})`;X.fillRect(Math.round(x+Math.cos(a)*RX*u*e*o),Math.round(cy+S(a)*RY*u*e*o),q,q)}}// sparks spiral in
  return{draw}})();
-function scrollIcon(x,y,s){slotPic(SPR.scroll.frames[0],x,y,s*1.2)}
+function escGlow(x,y,rad,f){const g=X.createRadialGradient(x,y,0,x,y,rad),a=.2+.1*f;g.addColorStop(0,`rgba(60,140,255,${a})`);g.addColorStop(1,'rgba(60,140,255,0)');X.fillStyle=g;X.fillRect(x-rad,y-rad,rad*2,rad*2)}
+function scrollIcon(x,y,s,lit){const f=lit?escFrame(run.time):0;if(lit)escGlow(x,y,s*.75,f);slotPic(SPR.scroll.frames[f],x,y,s*1.2)}
 const lightC=document.createElement('canvas'),LX=lightC.getContext('2d');
 const CHEST_SPR=['chest','chest1','chest2','chest3','chest2','chestX','chest2'];
 const sprKey=e=>e.sprK||e.cls||(e.boss?e.bt:e.spawner?'spawner':e.type);
@@ -2797,7 +2829,7 @@ function render(){
   if(!k.taken&&(k===input.peek||(p.goTo&&p.goTo.k===k))){X.globalAlpha=.6+.3*Math.sin(r.time*8);circle(sx,sy+TS*.2,TS*.42,null,k===input.peek?'#fff':RCOL[k.it.r],px1);X.globalAlpha=1}
   if(k.kind==='gold'){blit(SPR.coin.frames[0],sx-px1*2,sy+bob+3*px1,px1);blit(SPR.coin.frames[0],sx+px1*2,sy+bob+4*px1,px1)}
   else if(k.kind==='food')blit(SPR.food.frames[0],sx,sy+bob+3*px1,px1);
-  else if(k.kind==='scroll')blit(SPR.scroll.frames[0],sx,sy+bob+3*px1,px1);
+  else if(k.kind==='scroll'){const f=escFrame(r.time);escGlow(sx,sy+bob-2*px1,TS*.5,f);blit(SPR.scroll.frames[f],sx,sy+bob+3*px1,px1)}
   else if(k.kind==='reveal'){X.globalAlpha=.35+.15*Math.sin(r.time*4);circle(sx,sy+bob,TS*.35,'#b070ff');X.globalAlpha=1;blit(SPR.reveal.frames[0],sx,sy+bob+3*px1,px1)}
   else if(k.kind==='item'){if(k.it.r>=2){X.globalAlpha=.22+.1*Math.sin(r.time*4);X.fillStyle=RCOL[k.it.r];X.fillRect(sx-px1,sy-TS*(k.it.r>=3?1.7:.9),px1*2,TS*(k.it.r>=3?1.7:.9));X.globalAlpha=1}
    {const ol=tintOf(SPR['bag'+k.it.r],'#0a0604',0);for(const[ax,ay]of[[-.5,0],[.5,0],[0,-.5],[0,.5]])blit(ol,sx+ax*px1,sy+bob+(4+ay)*px1,px1)}
@@ -2966,7 +2998,7 @@ function hud(){const r=run,p=r.players[0],L=layout(),lv=save.lv[p.cls];
  globe(L.mp,p.mana/p.maxmana,'#2a5ad0','#060c2a',`${Math.floor(p.mana)}`);
  for(const s of L.slots){X.fillStyle=input.press['i'+s.i]>0?'#4a3828':'#1c140e';X.fillRect(s.x,s.y,s.s,s.s);X.strokeStyle=s.k==='scroll'&&p.channel?'#9ac0ff':'#6a5440';X.lineWidth=2;X.strokeRect(s.x,s.y,s.s,s.s);
   const cx=s.x+s.s/2,cy=s.y+s.s/2+2;
-  if(s.k){const n=p.bag[s.k];X.globalAlpha=n>0?1:.3;if(s.k==='scroll')scrollIcon(cx,cy,s.s*.62);else if(s.k==='reveal')revealIcon(cx,cy,s.s*.62);else flask(cx,cy,s.s*.55,SUPPLY[s.k].col);X.globalAlpha=1;
+  if(s.k){const n=p.bag[s.k];X.globalAlpha=n>0?1:.3;if(s.k==='scroll')scrollIcon(cx,cy,s.s*.62,n>0);else if(s.k==='reveal')revealIcon(cx,cy,s.s*.62);else flask(cx,cy,s.s*.55,SUPPLY[s.k].col);X.globalAlpha=1;
    X.font='700 12px Inter,sans-serif';X.textAlign='right';X.fillStyle='#fff';X.strokeStyle='#000';X.lineWidth=3;X.strokeText(n,s.x+s.s-3,s.y+s.s-4);X.fillText(n,s.x+s.s-3,s.y+s.s-4);
    const cdl=p.pcd[s.k]||0;if(cdl>0){X.fillStyle='rgba(0,0,0,.65)';const hh=s.s*Math.min(1,cdl/3);X.fillRect(s.x,s.y+s.s-hh,s.s,hh);X.font='700 14px Inter,sans-serif';X.textAlign='center';X.fillStyle='#fff';X.fillText(Math.ceil(cdl),s.x+s.s/2,s.y+s.s/2+5)}}
   X.font='600 9px Inter,sans-serif';X.textAlign='left';X.fillStyle='#a8957a';X.fillText(s.i+1,s.x+3,s.y+10)}
