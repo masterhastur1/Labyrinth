@@ -1289,7 +1289,7 @@ function drinkPotion(p,k){if(p.pcd[k]>0)return false;
  p.pcd[k]=POT_CD;fx({kind:'ring',x:p.x,y:p.y,col:k==='hpot'?'#ff6b5b':'#6a9aff',t:.4,max:.4,rad:.9});return true}
 function useItem(p,k){if(!k||p.bag[k]<=0)return;
  if(k==='hpot'||k==='mpot'){if(!drinkPotion(p,k))return}
- else if(k==='reveal'){p.bag.reveal--;const S=run.fl.secrets||[],any=S.length>0&&Math.random()<SCROLL_BUB;if(any)p.revGlow=5;/* a door's first scroll uses its own seeded roll, so its chance to glow is SCROLL_DOOR in all; later scrolls roll afresh */for(const sr of S){if((sr.read?Math.random():sr.autoR)<SCROLL_DOOR)sr.lit=true;sr.read=true}fx({kind:'ring',x:p.x,y:p.y,col:'#b070ff',t:.6,max:.6,rad:4});toast(any?'Something hidden stirs on this floor…':'The scroll stays silent','#c890ff');return}
+ else if(k==='reveal'){p.bag.reveal--;const S=run.fl.secrets||[],any=S.length>0&&Math.random()<SCROLL_BUB;if(any)p.revGlow=5;/* the door's own seeded roll decides, so its chance to glow is SCROLL_DOOR in all and more scrolls on the same floor only roll the bubble again (KRA) */for(const sr of S)if(sr.autoR<SCROLL_DOOR)sr.lit=true;fx({kind:'ring',x:p.x,y:p.y,col:'#b070ff',t:.6,max:.6,rad:4});toast(any?'Something hidden stirs on this floor…':'The scroll stays silent','#c890ff');return}
  else if(k==='scroll'){{const b=run.fl.bossDoor;if(b&&b.open&&!b.done&&inLair(b,Math.floor(p.x),Math.floor(p.y))){toast('There is no escape from the lair','#ff6b5b');return}}if(!p.channel){const T=Math.min(5,2.5+.1*run.depth);p.channel={t:T,max:T};toast('Escaping… hold still','#e8d9a8')}return}
  p.bag[k]--}
 // Drops are the hero's level. Only Mythic and Celestial items can roll higher: half of them land 1 to 5 levels above.
