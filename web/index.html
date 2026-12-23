@@ -1260,11 +1260,15 @@ function useSkill(p,i){const k=p.skills[i],S=SKILLS[k];if(!k)return;
  if(S.ch&&p.dash&&p.dash.k===k){p.dash.next=i;return}/* a quick second tap waits for the first dash to finish instead of cutting it short */
  if(TR.cast(p,k,SKILL_FN[k])){p.scd[k]=Math.max(0,p.scd[k]||0)+c.one;if(S.ch&&p.dash)p.dash.k=k}}
 function useUlt(p){if(p.ult<100||p.iceb>0)return;if(!TR.usable(p,p.ultK)){noTool(p.ultK);return}if(!TR.cast(p,p.ultK,SKILL_FN[p.ultK]))return;p.ult=0;toast(ULTS[p.ultK].name+'!')}
-function useItem(p,k){if(!k||p.bag[k]<=0)return;
+// Drinks a potion if it is off cooldown and would do something; says whether it did. The caller takes the potion from the belt or the floor.
 // each potion type has its own fixed 3 s cooldown; cooldown reduction does not apply
- const POT_CD=3;if((k==='hpot'||k==='mpot')&&p.pcd[k]>0)return;
- if(k==='hpot'){if(p.hp>=p.maxhp)return;p.pcd.hpot=POT_CD;heal(p,p.maxhp*.4);fx({kind:'ring',x:p.x,y:p.y,col:'#ff6b5b',t:.4,max:.4,rad:.9})}
- else if(k==='mpot'){if(p.mana>=p.maxmana)return;p.pcd.mpot=POT_CD;p.mana=Math.min(p.maxmana,p.mana+p.maxmana*.5);fx({kind:'ring',x:p.x,y:p.y,col:'#6a9aff',t:.4,max:.4,rad:.9})}
+const POT_CD=3;
+function drinkPotion(p,k){if(p.pcd[k]>0)return false;
+ if(k==='hpot'){if(p.hp>=p.maxhp)return false;heal(p,p.maxhp*.4)}
+ else{if(p.mana>=p.maxmana)return false;p.mana=Math.min(p.maxmana,p.mana+p.maxmana*.5)}
+ p.pcd[k]=POT_CD;fx({kind:'ring',x:p.x,y:p.y,col:k==='hpot'?'#ff6b5b':'#6a9aff',t:.4,max:.4,rad:.9});return true}
+function useItem(p,k){if(!k||p.bag[k]<=0)return;
+ if(k==='hpot'||k==='mpot'){if(!drinkPotion(p,k))return}
  else if(k==='reveal'){p.bag.reveal--;p.reveal=60;const any=(run.fl.secrets||[]).length>0;if(any)p.revGlow=5;fx({kind:'ring',x:p.x,y:p.y,col:'#b070ff',t:.6,max:.6,rad:7});toast(any?'Something hidden stirs nearby…':'The scroll reveals nothing on this floor','#c890ff');return}
  else if(k==='scroll'){{const b=run.fl.bossDoor;if(b&&b.open&&!b.done&&inLair(b,Math.floor(p.x),Math.floor(p.y))){toast('There is no escape from the lair','#ff6b5b');return}}if(!p.channel){const T=Math.min(5,2.5+.1*run.depth);p.channel={t:T,max:T};toast('Escaping… hold still','#e8d9a8')}return}
  p.bag[k]--}
@@ -1424,6 +1428,8 @@ function step(dt,cmds){const r=run;if(r.ended)return;r.time+=dt;r.shake=Math.max
    else if(k.kind==='food'){if(p.hp<p.maxhp){const h=Math.round(heal(p,p.maxhp*.25));fx({kind:'txt',x:k.x,y:k.y-.4,txt:'+'+h,col:'#7be07b'});k.taken=true}}
    else if(k.kind==='item'){if(!save.opt.autoPick&&!(p.goTo&&p.goTo.k===k))continue;if(r.pack.length<PACK_MAX){r.pack.push(k.it);k.taken=true;fx({kind:'txt',x:k.x,y:k.y-.4,txt:k.it.n,col:RCOL[k.it.r]});if(k.it.r>=3)toast(`${RN[k.it.r]}: ${k.it.n}`,RCOL[k.it.r])}
     else if(!k.warned){k.warned=true;toast('Backpack full','#ff6b5b')}}
+   // a potion on the floor is drunk on the spot if it is needed and off cooldown (KRA); otherwise it goes on the belt
+   else if((k.kind==='hpot'||k.kind==='mpot')&&drinkPotion(p,k.kind)){fx({kind:'txt',x:k.x,y:k.y-.4,txt:SUPPLY[k.kind].name+' used',col:k.kind==='hpot'?'#ff8a7a':'#8ab8ff'});k.taken=true}
    else if(SUPPLY[k.kind]){if(p.bag[k.kind]<SUPPLY[k.kind].max){p.bag[k.kind]++;fx({kind:'txt',x:k.x,y:k.y-.4,txt:'+1 '+SUPPLY[k.kind].name,col:SUPPLY[k.kind].col});k.taken=true}}}
   secretStep(p,dt);lairStep(p);
   for(const d of r.fl.doors)if(!r.fl.doorsOpen[d.g]&&hyp(p.x-d.x-.5,p.y-d.y-.5)<p.r+.65){openDoors(d.g);break}
@@ -2955,7 +2961,7 @@ let setTab='gen';
 function showSettings(){const o=save.opt;const ST=[['gen','General'],['disp','Display'],['aud','Audio']];
  const stabs=`<div class="tabs" role="tablist" style="position:static;background:none;margin:4px 0 2px">${ST.map(([k,n])=>`<button role="tab" aria-selected="${setTab===k}" class="${setTab===k?'on':''}" data-stab="${k}">${n}</button>`).join('')}</div>`;
  const land=`<div class="optrow"><div><b>Landscape mode</b><small>${o.landscape?'Play sideways, with controls laid out for a wide screen. Holding the phone upright pauses the game until you turn it.':'Play holding the phone upright.'}</small></div><button class="tgl" data-opt="landscape" aria-pressed="${o.landscape}">${o.landscape?'On':'Off'}</button></div>`;
- const body=setTab==='disp'?land:setTab==='aud'?`<p class="help" style="padding:14px 0;border-bottom:1px solid #3a2c20">No sound yet. Music and sound options will go here.</p>`:`<div class="optrow"><div><b>Auto-pickup items</b><small>${o.autoPick?'Walking over gear picks it up.':'Gear stays on the floor until you tap it, then tap again to pick it up.'} Gold and potions are always picked up.</small></div><button class="tgl" data-opt="autoPick" aria-pressed="${o.autoPick}">${o.autoPick?'On':'Off'}</button></div>
+ const body=setTab==='disp'?land:setTab==='aud'?`<p class="help" style="padding:14px 0;border-bottom:1px solid #3a2c20">No sound yet. Music and sound options will go here.</p>`:`<div class="optrow"><div><b>Auto-pickup items</b><small>${o.autoPick?'Walking over gear picks it up.':'Gear stays on the floor until you tap it, then tap again to pick it up.'} Gold and potions are always picked up. A potion is used on the spot if you need it.</small></div><button class="tgl" data-opt="autoPick" aria-pressed="${o.autoPick}">${o.autoPick?'On':'Off'}</button></div>
  <div class="optrow"><div><b>Blood and gore</b><small>${o.gore?'Kills spray blood and gibs and leave pools on the floor.':'Kills leave no blood or gibs.'}</small></div><button class="tgl" data-opt="gore" aria-pressed="${o.gore}">${o.gore?'On':'Off'}</button></div>
  <div class="optrow"><div><b>Move save</b><small>Copy a save code here and paste it on another device (or in the app) to carry on there.</small></div><button class="tgl" data-xfer="1">Open</button></div>`;
  sheetEl.innerHTML=`<div class="backdrop" data-close="1"></div><div class="sheet"><h2>Settings</h2>${stabs}${body}
