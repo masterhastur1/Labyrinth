@@ -666,7 +666,8 @@ function genItem(ilvl,o={}){const bk=o.base||rand(Object.keys(BASES).filter(k=>!
   :r===5?rand([()=>`${rand(MYTH)}, ${rand(TITLE)}`,()=>`${rand(W1)} ${fn()}`,()=>`${rand(W1)}${rand(FORGE)} ${fn()}`,()=>`${fn()} of ${rand(W3)}`])()
   :`${rand(CEL)} ${fn()}`);
  return{id:save.nid++,b:bk,r,l:ilvl,imp,aff,n:name,v:lookRoll(B.type)}}
-const itemValue=it=>it.b==='glyph'?0:Math.round((5+it.l*3)*[1,2.5,6,15,40,100,250][it.r]);
+const itemWorth=it=>it.b==='glyph'?0:Math.round((5+it.l*3)*[1,2.5,6,15,40,100,250][it.r]);// what the vendor's prices are based on
+const itemValue=it=>Math.round(itemWorth(it)*.5);// what the player gets for selling it: half its worth (KRA, v172)
 const who=it=>{const n=BASES[it.b].cls.map(c=>CLASSES[c].name).join(' or ');return(/^[AEIOU]/.test(n)?'an ':'a ')+n};
 const itemReq=it=>reqOf(it.l);
 const classOK=(it,cls)=>!BASES[it.b].cls||BASES[it.b].cls.includes(cls);
@@ -740,7 +741,7 @@ persist();
 // heroes from before a leveling change keep their level and how full their experience bar was (xpV 1 = before v123, 2 = v123 to v125)
 if(save.xpV<3){for(const L of new Set([...Object.values(save.lv),...save.chars.map(c=>c.d&&c.d.lv)]))if(L&&L.x)L.x*=xpNeed(L.l)/Math.round(save.xpV<2?xpBase(L.l):xpSteep(L.l));save.xpV=3}
 function restockShop(){const lv=save.lv[save.cls]?save.lv[save.cls].l:1,il=Math.max(1,lv);
- save.shop=[genItem(il,{base:CLASSES[save.cls].starter,rar:0})].concat(Array.from({length:6},()=>genItem(il,{rar:Math.random()<.3?1:0}))).map(it=>({it,price:itemValue(it)*3}))}
+ save.shop=[genItem(il,{base:CLASSES[save.cls].starter,rar:0})].concat(Array.from({length:6},()=>genItem(il,{rar:Math.random()<.3?1:0}))).map(it=>({it,price:itemWorth(it)*3}))}
 const HC_XP=1.2,HC_MF=.2;// hardcore reward (KRA): 20% more experience and +20% magic find
 // attribute points: spent ones live in save.attr[cls]; unspent = ATTR_PTS per level gained minus spent, so older heroes get theirs too
 const atSpent=k=>Object.values(save.attr[k]||{}).reduce((a,b)=>a+b,0),atPoints=k=>Math.max(0,ATTR_PTS*(save.lv[k].l-1)-atSpent(k));
@@ -1059,6 +1060,8 @@ function trailBlood(p){const d=hyp(p.x-p.tx,p.y-p.ty);if(p.tx==null||d>1.5){p.tx
  for(let y=-R;y<=R;y++)for(let x=-R;x<=R;x++){const k=Math.max(-len,Math.min(0,x*ux+y*uy)),q=Math.hypot(x-ux*k,(y-uy*k)/.7),w=sz*(1+k/(len+2)*.6);if(q<w*.6)dot(cx+x,cy+y,'#7a0a0a');else if(q<w||q<w+1&&Math.random()<.3)dot(cx+x,cy+y,'#5a0606')}
  for(let i=0;i<2;i++)if(Math.random()<.6)dot(cx+(Math.random()-.5)*13,cy+(Math.random()-.5)*9,'#5a0606')}
 function toast(txt,col){run.msg={txt,t:2.4,col:col||'#f0c070'}}
+/* KRA (v172): every pile of gold in the dungeon is worth half of what it was dropped with, from any source. Applied once, at pickup. */
+const GOLD_PILE=.5;
 const goldMul=()=>run.fl.curse?1.6:1;
 const lootQ=()=>(run.fl.curse?.25:0)+Math.max(0,...run.players.map(p=>p.mf||0));
 
@@ -1452,7 +1455,7 @@ function step(dt,cmds){const r=run;if(r.ended)return;r.time+=dt;r.shake=Math.max
   for(const k of r.pickups){if(k.taken)continue;if(k.delay>0){k.delay-=dt;continue}
    if(k.kind==='gold'&&mR>0){const d=hyp(p.x-k.x,p.y-k.y);if(d<mR&&d>.05){k.pull=Math.min(18,(k.pull||3)+dt*30);const st=Math.min(d,k.pull*dt);k.x+=(p.x-k.x)/d*st;k.y+=(p.y-k.y)/d*st}}
    if(hyp(k.x-p.x,k.y-p.y)>p.r+.35)continue;
-   if(k.kind==='gold'){const v=Math.round(k.v*(1+p.gf));r.gold+=v;fx({kind:'txt',x:k.x,y:k.y-.4,txt:'+'+v,col:'#f0c070'});k.taken=true}
+   if(k.kind==='gold'){const v=Math.round(k.v*GOLD_PILE*(1+p.gf));r.gold+=v;fx({kind:'txt',x:k.x,y:k.y-.4,txt:'+'+v,col:'#f0c070'});k.taken=true}
    else if(k.kind==='food'){if(p.hp<p.maxhp){const h=Math.round(heal(p,p.maxhp*.25));fx({kind:'txt',x:k.x,y:k.y-.4,txt:'+'+h,col:'#7be07b'});k.taken=true}}
    else if(k.kind==='item'){if(!save.opt.autoPick&&!(p.goTo&&p.goTo.k===k))continue;if(r.pack.length<PACK_MAX){r.pack.push(k.it);k.taken=true;fx({kind:'txt',x:k.x,y:k.y-.4,txt:k.it.n,col:RCOL[k.it.r]});if(k.it.r>=3)toast(`${RN[k.it.r]}: ${k.it.n}`,RCOL[k.it.r])}
     else if(!k.warned){k.warned=true;toast('Backpack full','#ff6b5b')}}
