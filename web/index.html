@@ -1209,7 +1209,11 @@ const fanMark=p=>{const s=TR.shot;const h=p.fanHit;p.fanHit=s?{src:s.src,t0:s.t0
  fanNext=p=>{const s=TR.shot,h=p.fanHit;return!!(s&&h&&h.src===s.src&&h.t0===s.t0&&Math.abs(run.time+p.ifr-h.end)<1e-6)},
  // the numbers of one fan stand side by side instead of on top of each other
  fanTxt=(p,txt,col)=>{const n=p.fanHit?p.fanHit.n:0;fx({kind:'txt',x:p.x+[0,-1,1][n%3]*1.05,y:p.y-.5-Math.floor(n/3)*.5,txt,col})};
-function hurtPlayer(p,amt,src,magic,by){if(p.ally){TR.hurtAlly(p,amt);return}if(p.ifr>0&&!fanNext(p)||!p.alive||p.sanct)return;
+// Elemental damage is magic damage (KRA, v175, a rule for every monster now and later): beams, bolts, bursts, breath, storms and spells of fire, ice, poison or lightning.
+// Automatic for anything shot by a monster with an element, for the touch of a monster made of fire (`burns`), and for XF.hit/XF.strike with an element (`el`).
+// Any other elemental attack has to pass `magic`. Weapons, claws and charges stay physical, also from a Flaming or Frozen elite. Magic can't be parried, except a touch.
+const elemental=e=>!!(e&&(e.frozen||e.flaming||e.poison||e.electric)),isMagic=(src,magic)=>magic||(TR.shot?elemental(src):src&&ETYPES[src.type]&&ETYPES[src.type].burns?'touch':false);
+function hurtPlayer(p,amt,src,magic,by){if(p.ally){TR.hurtAlly(p,amt);return}if(p.ifr>0&&!fanNext(p)||!p.alive||p.sanct)return;magic=isMagic(src,magic);
  if(hasBoon(p.cls,'guardian'))amt*=magic?.75:.75;// physical and magic cuts are both 25% for now; kept apart for later tuning
  amt=TR.guard(p,amt,src,magic);if(amt<0){fanMark(p);return}
  if(p.block>0&&!TR.B(p,'thrown')&&Math.random()<p.block){TR.onBlock(p,src);p.ifr=.2;fanMark(p);fanTxt(p,'Block','#cfd6e0');return}
@@ -1626,7 +1630,7 @@ function onBlock(p,src,parry){if(rk(p,'ws5'))p.b.rip=2;
  if(parry)return;if(rk(p,'wp6'))p.ansL=1;if(rk(p,'wp14')&&!B(p,'devcd')){p.b.devcd=1;heal(p,p.maxhp*tp(p,'wp14'))}
  if(T.shot&&src&&src.hp>0&&rk(p,'wp13'))shot(p,{k:'arrow',a:Math.atan2(src.y-p.y,src.x-p.x),sp:10,life:1.2,r:.2,dmg:T.shot.dmg,o:{soft:1}})}
 T.onBlock=onBlock;
-T.guard=(p,amt,src,magic)=>{const s=T.shot,at=s||src,melee=!!(src&&!s&&!magic&&src.x!=null),R=Math.random,no=(t,c)=>{say(p,t,c);p.ifr=.2;return-1};
+T.guard=(p,amt,src,magic)=>{const s=T.shot,at=s||src,melee=!!(src&&!s&&(!magic||magic==='touch')&&src.x!=null),R=Math.random,no=(t,c)=>{say(p,t,c);p.ifr=.2;return-1};
  if(melee&&B(p,'pguard')){onBlock(p,src,1);ART({k:'slash',x:p.x,y:p.y,x2:src.x,y2:src.y,col:'#dfe8ff',t:.15});hitEnemy(src,Dn(p,150),p,'#cfe0ff',true,{soft:1});return no('Parry','#cfe0ff')}
  if(B(p,'uwall')&&at&&at.x!=null&&front(p,at.x,at.y,0)){onBlock(p,src);if(melee)knock(src,p.x,p.y,1.2);return no('Block','#cfd6e0')}
  if(melee&&p.parry>0&&R()<p.parry){onBlock(p,src,1);return no('Parry','#cfe0ff')}
@@ -1635,7 +1639,7 @@ T.guard=(p,amt,src,magic)=>{const s=T.shot,at=s||src,melee=!!(src&&!s&&!magic&&s
  if(s&&B(p,'haze')&&R()<tp(p,'mf15'))return no('Miss','#ffb48a');
  T.full=amt;let m=1;
  if(rk(p,'ml8')&&R()<tp(p,'ml8')){m*=.5;say(p,'Grounded','#ffe45c')}
- if(magic||s&&src&&(src.frozen||src.flaming||src.poison||src.electric))m*=T.ward(p);
+ if(magic)m*=T.ward(p);
  m*=1-tp(p,'wp11')*(p.hp<p.maxhp*.5?2:1);
  if(rk(p,'wa13'))m*=1-tp(p,'wa13')*Math.min(5,near(p.x,p.y,3).length);
  if(B(p,'ramp'))m*=.8;if(p.onHoly)m*=.9;if(B(p,'last'))m*=1-tp(p,'rh17');if(B(p,'inf'))m*=1-tp(p,'mf11');if(B(p,'shade'))m*=1-tp(p,'rs8');
@@ -2101,7 +2105,7 @@ const XF=(()=>{const K={},EL={Poison:'poison',Frozen:'frozen',Flaming:'flaming',
  function begin(e,k,o,tp,aim,fire){e.st={k,o,wind:o.wind,max:o.wind,t:0,aim,fire,w:aim(tp)};e.dir=tp.x-e.x;return e.st}
  function winding(e,tp,see,dt){const s=e.st;s.t+=dt;if(!(s.wind>0))return false;s.wind-=dt;if(see&&s.wind>s.max*.5&&!s.fixed){s.w=s.aim(tp);e.dir=tp.x-e.x}if(s.wind<=0){s.wind=0;s.t=0;s.fire(s)}return true}
  // one hit. el: the element of this attack, on top of any affix
- function hit(e,p,k,el,magic){const f=EL[el],o=f&&e[f],h=p.ifr;if(f)e[f]=true;hurtPlayer(p,e.dmg*k,e,!!magic,e.by);if(f)e[f]=o;return!(h>0)}
+ function hit(e,p,k,el,magic){const f=EL[el],o=f&&e[f],h=p.ifr;if(f)e[f]=true;hurtPlayer(p,e.dmg*k,e,!!(magic||f),e.by);if(f)e[f]=o;return!(h>0)}
  function strike(e,W,k,el,o){o=o||{};let n=0;for(const p of TR.bodies())if(p.alive&&W.some(s=>inside(s,p))&&(o.thru||los(e.x,e.y,p.x,p.y))&&hit(e,p,k,el,o.magic)){n++;if(o.shove&&!p.ally){const s=o.from||e,dx=p.x-s.x,dy=p.y-s.y,d=hyp(dx,dy)||1;p.shove={vx:dx/d*o.shove,vy:dy/d*o.shove,t:.2}}}return n}
  const softened=(p,v)=>v*(1-armorDR(p.armor));
  // ---- ground that hurts: {k,x,y,rad,ry,t,e,dmg}. What each kind does is in POOL
@@ -2320,7 +2324,7 @@ XF.add('stag',(()=>{const D={hp:2600,dmg:24,spd:1.5,
  function breath(e,tp){const o=D.breath;B.begin(e,'breath',o,tp,t=>[{k:'arc',x:e.x,y:e.y,rad:o.rad,a:Math.atan2(t.y-e.y,t.x-e.x),arc:o.arc}],s=>{for(const p of TR.bodies())if(p.alive&&B.inside(s.w[0],p)&&los(e.x,e.y,p.x,p.y)){const h=p.hp;B.hit(e,p,o.k,'Frozen',true);if(p.hp<h&&!p.ally&&!p.immCold&&canHold(p)&&Math.random()<o.freeze){p.frozen=2;toast('Frozen solid!','#9ad8ff')}}})}
  function icefall(e,tp,then){const o=D.icefall,L=[];const ok=(x,y)=>roomy(Math.floor(x),Math.floor(y))&&hyp(x-e.x,y-e.y)>1.9&&los(e.x,e.y,x,y)&&L.every(q=>hyp(q.x-x,q.y-y)>2.3);
   if(ok(tp.x,tp.y))L.push({k:'c',x:Math.floor(tp.x)+.5,y:Math.floor(tp.y)+.5,rad:o.rad});for(let i=0;i<60&&L.length<o.n;i++){const a=Math.random()*TAU,d=2.2+Math.random()*3,x=Math.floor(tp.x+Math.cos(a)*d)+.5,y=Math.floor(tp.y+Math.sin(a)*d)+.5;if(ok(x,y))L.push({k:'c',x,y,rad:o.rad})}
-  B.begin(e,'icefall',o,tp,()=>L,s=>{run.shake=Math.max(run.shake,.5);B.strike(e,L,o.k,null,{thru:true});for(const w of L){B.dust(w.x,w.y,10,ICE);fx({kind:'ring',x:w.x,y:w.y,col:'#dcf8ff',t:.4,max:.4,rad:o.rad+.2});if(B.stand('ice',w.x,w.y,1e9,{})){const P=pillars();if(P.length>o.max)shatter(P[0])}}});e.st.fixed=true;e.st.then=then}
+  B.begin(e,'icefall',o,tp,()=>L,s=>{run.shake=Math.max(run.shake,.5);B.strike(e,L,o.k,null,{thru:true,magic:true});for(const w of L){B.dust(w.x,w.y,10,ICE);fx({kind:'ring',x:w.x,y:w.y,col:'#dcf8ff',t:.4,max:.4,rad:o.rad+.2});if(B.stand('ice',w.x,w.y,1e9,{})){const P=pillars();if(P.length>o.max)shatter(P[0])}}});e.st.fixed=true;e.st.then=then}
  function whiteout(e,tp){const o=D.white;toast('Whiteout! Hide behind the ice','#dcf4ff');B.begin(e,'white',o,tp,()=>[],s=>{s.on=true;s.next=0;run.shake=Math.max(run.shake,.4)});e.st.fixed=true}
  B.PROP.ice=(q,x,y,px)=>{const p=run.players[0],back=Math.abs(p.x-q.x-.5)<.9&&p.y<q.y+.6&&p.y>q.y-1.7,sc=px*2.6;X.fillStyle='rgba(0,0,0,.4)';X.beginPath();X.ellipse(x,y-px*2,TS*.66,TS*.24,0,0,TAU);X.fill();X.globalAlpha=back?.5:1;B.put(B.K.stag.IM.pillar,x,y,sc,(q.x+q.y)%2);X.globalAlpha=1};
  return{name:'The Rime Stag',from:20,el:'Frozen',hp:D.hp,dmg:D.dmg,spd:D.spd,r:.9,big:2.6,col:'#64b4e0',w:20,h:24,sw:24,art:ART_STAG,cds:['cc','bc','ic','wc'],D,sight:30,fps:7,shelter,
@@ -2372,8 +2376,8 @@ XF.add('cinder',(()=>{const D={hp:2600,dmg:30,spd:1.75,
  const side=(e,o,a,n)=>[{k:'arc',x:e.x,y:e.y,rad:o.rad,a:a+n*o.off*(Math.cos(a)<0?-1:1),arc:o.arc}];
  function cleave(e,tp){B.begin(e,'cleave',quick(e,D.cleave),tp,t=>{e.aim=dir(e,t);return side(e,D.cleave,e.aim,-1)},s=>{run.shake=Math.max(run.shake,.3);B.strike(e,s.w,D.cleave.k)})}
  function second(e,tp){B.begin(e,'second',quick(e,D.second),tp,()=>side(e,D.second,e.aim,1),s=>{run.shake=Math.max(run.shake,.3);B.strike(e,s.w,D.second.k)});e.st.fixed=true;e.dir=Math.cos(e.aim)}
- function lanes(e,tp){const o=quick(e,D.lanes);B.begin(e,'lanes',o,tp,t=>{const a0=dir(e,t);return[-1,0,1].map(i=>{const a=a0+i*o.fan;let L=0;while(L<o.len&&!wall(Math.floor(e.x+Math.cos(a)*(L+.2)),Math.floor(e.y+Math.sin(a)*(L+.2))))L+=.2;return{k:'lane',x:e.x,y:e.y,a,len:L,w:o.w}})},s=>{run.shake=Math.max(run.shake,.45);B.strike(e,s.w,o.k);for(const w of s.w)for(let d=1.8+Math.random()*.8;d<w.len-.4;d+=D.scorch.gap+.1)scorch(e,w.x+Math.cos(w.a)*d,w.y+Math.sin(w.a)*d)})}
- function decree(e,tp){const o=D.decree;toast('Royal decree! Stand close to him','#ffb060');B.begin(e,'decree',o,tp,()=>[],s=>{run.shake=Math.max(run.shake,.8);for(const p of TR.bodies())if(p.alive&&hyp(p.x-e.x,p.y-e.y)>o.safe)B.hit(e,p,o.k)});e.st.fixed=true}
+ function lanes(e,tp){const o=quick(e,D.lanes);B.begin(e,'lanes',o,tp,t=>{const a0=dir(e,t);return[-1,0,1].map(i=>{const a=a0+i*o.fan;let L=0;while(L<o.len&&!wall(Math.floor(e.x+Math.cos(a)*(L+.2)),Math.floor(e.y+Math.sin(a)*(L+.2))))L+=.2;return{k:'lane',x:e.x,y:e.y,a,len:L,w:o.w}})},s=>{run.shake=Math.max(run.shake,.45);B.strike(e,s.w,o.k,null,{magic:true});for(const w of s.w)for(let d=1.8+Math.random()*.8;d<w.len-.4;d+=D.scorch.gap+.1)scorch(e,w.x+Math.cos(w.a)*d,w.y+Math.sin(w.a)*d)})}
+ function decree(e,tp){const o=D.decree;toast('Royal decree! Stand close to him','#ffb060');B.begin(e,'decree',o,tp,()=>[],s=>{run.shake=Math.max(run.shake,.8);for(const p of TR.bodies())if(p.alive&&hyp(p.x-e.x,p.y-e.y)>o.safe)B.hit(e,p,o.k,null,true)});e.st.fixed=true}
  function shatter(e){e.rage=true;e.take=D.broken.take;e.st={k:'break',wind:0,t:0};run.shake=Math.max(run.shake,.8);B.dust(e.x,e.y-.8,46,['#2a2022','#4a3a36','#ff7a1a','#ffc850']);fx({kind:'ring',x:e.x,y:e.y,col:'#ff8a2a',t:.6,max:.6,rad:2.6});toast('His armor breaks','#ffb060')}
  return{name:'The Cinder King',from:30,el:'Flaming',hp:D.hp,dmg:D.dmg,spd:D.spd,r:.85,big:2.6,col:'#e8580e',w:20,h:26,sw:24,art:ART_CINDER,cds:['cc','lc','kc'],D,sight:30,fps:6,
   frames:['0','1','2','3','4','up','sw1','sw2','slam','kneel'].concat(['0','1','2','3','4','up','sw1','sw2','slam','kneel'].map(n=>'b'+n)),
