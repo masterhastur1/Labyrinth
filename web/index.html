@@ -535,7 +535,7 @@ const BOONS={mountain:{n:'Blessing of the Mountain',d:'+25% max health'},panther
  guardian:{n:'Blessing of the Guardian',d:'25% less physical damage and 25% less magic damage taken'},
  sun:{n:'Blessing of the Sun',d:'Dark floors are always lit'},
  phoenix:{n:'Blessing of the Phoenix',d:'Once: dropping to 0 health makes you explode for 10,000% weapon damage within 10 tiles, return at full health and blink invulnerable for 3 seconds',rare:true},
- pathfinder:{n:'Blessing of the Pathfinder',d:'+20% magic find and +20% gold find. Secret doors glow while you are within 2 tiles of them',rare:true}};
+ pathfinder:{n:'Blessing of the Pathfinder',d:'+20% magic find and +20% gold find. Secret doors glow while you are within 4 tiles of them, and you glow purple for 5 seconds when you enter a floor that hides a secret room',rare:true}};
 const BOON_MAX=3,hasBoon=(cls,b)=>!!(save.boons&&save.boons[cls]&&save.boons[cls].includes(b));
 const SLOTS=['hpot','mpot','scroll','reveal'];
 const SAFE_ROOMS=3,MAX_UP=10,PACK_MAX=40,STASH_BASE=60,STASH_TOP=200;
@@ -1156,7 +1156,7 @@ function enterFloor(boss,cond){const r=run;
  fl.spawners.forEach(s=>r.enemies.push(makeSpawner(s.x+.5,s.y+.5)));r.spawnTot=fl.spawners.length;r.spawnMet=false;
  fl.monsters.forEach(m=>r.enemies.push(makeEnemy(m.type,m.x+.5,m.y+.5,null,m.aff,m)));
  if(boss){r.boss=makeBoss(boss,fl.bossPos.x,fl.bossPos.y);r.enemies.push(r.boss)}
- r.players.forEach((p,i)=>{p.x=fl.start.x+.5+i*.7;p.y=fl.start.y+.5;p.dash=null;p.channel=null;if(save.test.pathfinder&&fl.secrets.length)p.revGlow=5});
+ r.players.forEach((p,i)=>{p.x=fl.start.x+.5+i*.7;p.y=fl.start.y+.5;p.dash=null;p.channel=null;if((hasBoon(p.cls,'pathfinder')||save.test.pathfinder)&&fl.secrets.length)p.revGlow=5});
  if(!boss&&(r.wantSub||r.depth>=FL.from&&Math.random()<FL.odds))XF.placeSub(r.wantSub);r.wantSub=0;
  TR.place(r);cam.x=r.players[0].x;cam.y=r.players[0].y;
  if(!isHC())markDeep();
@@ -2588,7 +2588,7 @@ function secretFx(r,fl,p,ox,oy,px1){const TSs=px1*16,path=hasBoon(p.cls,'pathfin
  if(p.revGlow>0){X.globalAlpha=Math.min(1,p.revGlow)*(.35+.15*Math.sin(r.time*8));circle(ox+p.x*TSs,oy+p.y*TSs,TSs*.9,'#b070ff');X.globalAlpha=1}
  for(const sr of fl.secrets){const d=sr.door,i=d.y*fl.w+d.x,sx=ox+d.x*TSs,sy=oy+d.y*TSs;
   if(fl.t[i]===1&&r.explored[i]){if(sr.found)X.drawImage(TILE.glyphG[1],sx,sy,TSs,TSs);
-   const dist=hyp(p.x-d.x-.5,p.y-d.y-.5);if(!sr.found&&((p.reveal>0&&dist<=7)||((path||sr.autoR<autoCh)&&dist<=3.5))){X.globalAlpha=.22+.14*Math.sin(r.time*3);X.fillStyle='#b070ff';X.fillRect(sx,sy,TSs,TSs);X.globalAlpha=.6;X.strokeStyle='#e0c0ff';X.lineWidth=px1;X.strokeRect(sx+px1,sy+px1,TSs-2*px1,TSs-2*px1);X.globalAlpha=1}}
+   const dist=hyp(p.x-d.x-.5,p.y-d.y-.5);if(!sr.found&&((p.reveal>0&&dist<=7)||(path&&dist<=4.5)||(sr.autoR<autoCh&&dist<=3.5))){X.globalAlpha=.22+.14*Math.sin(r.time*3);X.fillStyle='#b070ff';X.fillRect(sx,sy,TSs,TSs);X.globalAlpha=.6;X.strokeStyle='#e0c0ff';X.lineWidth=px1;X.strokeRect(sx+px1,sy+px1,TSs-2*px1,TSs-2*px1);X.globalAlpha=1}}
   const f=sr.fountain;if(f&&r.explored[f.y*fl.w+f.x]){const A=fountainArt(),fx0=ox+(f.x+.5)*TSs,fy0=oy+(f.y+1.1)*TSs,k=px1*1.15;
    X.drawImage(A,Math.round(fx0-16*k),Math.round(fy0-41*k),32*k,42*k);
    if(!f.used)for(let j=0;j<6;j++){const a=r.time*1.6+j*TAU/6;X.fillStyle=j%2?'#fff3b0':'#ffd65a';X.fillRect(Math.round(fx0+Math.cos(a)*9*k),Math.round(fy0-7*k+Math.sin(a)*3*k),k*1.5,k)}
@@ -3333,7 +3333,7 @@ function showCamp(summary,cls){if(summary!==undefined){campMsg=summary;campCls=c
  <div class="proto">Prototype build · placeholder art · progress saved in this browser</div></div>`}
 const campCtx={where:'camp',get list(){return save.stash},get cap(){return save.stashCap},title:'Stash',refresh:()=>showCamp()};
 function showTesting(){const o=save.test;sheetEl.innerHTML=`<div class="backdrop" data-close="1"></div><div class="sheet"><h2>Testing</h2><p class="help">Testing-only toggles. They will be removed before release.</p>
- <div class="optrow"><div><b>Pathfinder</b><small>${o.pathfinder?'On every new floor that hides a secret room, your hero glows purple for 5 seconds. A secret door glows while you are within 1 tile of it.':'Off. Secret rooms stay hidden as normal.'}</small></div><button class="tgl" data-topt="pathfinder" aria-pressed="${o.pathfinder}">${o.pathfinder?'On':'Off'}</button></div>
+ <div class="optrow"><div><b>Pathfinder</b><small>${o.pathfinder?'On every new floor that hides a secret room, your hero glows purple for 5 seconds. A secret door glows while you are within 4 tiles of it.':'Off. Secret rooms stay hidden as normal.'}</small></div><button class="tgl" data-topt="pathfinder" aria-pressed="${o.pathfinder}">${o.pathfinder?'On':'Off'}</button></div>
  <div class="optrow"><div><b>Add glyph pages</b><small>${o.glyphs?'On. Unknown Glyph 1 to 7 are in your camp stash. Turning this off removes them and resets the stones and the portal.':'Off. Turn on to put Unknown Glyph 1 to 7 in your camp stash.'}</small></div><button class="tgl" data-topt="glyphs" aria-pressed="${o.glyphs}">${o.glyphs?'On':'Off'}</button></div>
  <div class="optrow"><div><b>Extra skill points</b><small>${o.skills?`On. Every hero has ${TEST_SP} extra skill points and can take points back for free. Turning this off brings back their real points and buttons.`:`Off. Turn on to give every hero ${TEST_SP} extra skill points for trying out the skill trees.`}</small></div><button class="tgl" data-topt="skills" aria-pressed="${o.skills}">${o.skills?'On':'Off'}</button></div>
  <div class="row"><button data-close="1">Close</button></div></div>`;sheetEl.classList.remove('hidden')}
