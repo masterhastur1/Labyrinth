@@ -178,6 +178,7 @@ img.pix{-webkit-user-drag:none;user-select:none;pointer-events:none;image-render
 @media (max-width:700px){.widescr .bag{grid-template-columns:repeat(auto-fill,minmax(29px,1fr))}}
 @media (min-width:701px) and (max-height:350px){.widescr .bag{grid-template-columns:repeat(auto-fill,minmax(35px,1fr))}}
 .stashcol{display:flex;flex-direction:column;min-height:0;min-width:0;background:#221d18;border:2px solid #6a5634;border-radius:6px;padding:0 5px 5px}.stashcol.drop{border-color:#5ad05a;box-shadow:0 0 0 2px rgba(90,208,90,.35)}
+.stashcol{position:relative}.mbox{position:absolute;left:3px;right:3px;bottom:3px;z-index:5;display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:8px;background:#140d08;border:2px solid var(--gold);border-radius:6px;box-shadow:0 -6px 18px #000}.mbox .mhead{grid-column:1/-1;display:flex;justify-content:space-between;gap:6px;font-size:13px}.mbox .mhead span{color:var(--gold)}.mbox button{min-height:42px;padding:3px 4px;font-size:13px;line-height:1.15}.stashscr:not(.land) .mbox{position:static;flex:none;margin-top:5px;box-shadow:none}.stashscr:not(.land) .mbox .mhead{font-size:15px}.stashscr:not(.land) .mbox button{min-height:clamp(42px,calc(50vh - 328px),66px);font-size:min(14px,3.4vw);padding:3px 1px}.mbox .pri{background:#6a4a18;border-color:var(--gold)}
 .stashcol .baghead{align-items:center;min-height:34px;margin:2px 2px 4px}.stashcol .baghead span,.stashcol .baghead button{white-space:nowrap}
 .stashscr:not(.land) .baghead{font-size:12px}.stashscr:not(.land) .baghead span{font-size:11px}.stashscr:not(.land) .baghead button{margin-left:4px;padding:2px 6px;font-size:11px}.stashscr:not(.land) .stashbar button{flex:1 1 20%;font-size:12px;padding:5px 4px;min-height:42px}
 .stashcol .bag{flex:1 1 0;min-height:0;overflow-y:auto;align-content:start;grid-auto-rows:max-content;overscroll-behavior:contain;touch-action:pan-y;grid-template-columns:repeat(auto-fill,minmax(38px,1fr))}.stashcol .bc{touch-action:pan-y}
@@ -3345,7 +3346,12 @@ function gearHTML(ctx,stashBar){const cls=save.cls,g=save.gear[cls],si=selItem(c
     ${cs==='off'&&PAIRS.has(si.b)?OFF_NOTE:''}
     <div class="row">${acts}<button data-act="desel">Close</button></div></div></div>`}
   else det=`<div class="detail one${land}" role="region" aria-label="Item details"><div class="row">${acts}<button data-act="desel">Close</button></div>${itemCard(si)}</div>${gap('')}`}
- if(stashBar)return`${stashBar}<div class="stashpair"><div class="stashcol" data-bag="stash">${bagHead(campCtx)}${bagHTML(campCtx,ctx)}</div><div class="stashcol" data-bag="pack">${bagHead(packCtx,`<button data-act="storeall" ${packCtx.list.length?'':'disabled'}>Store all</button>`)}${bagHTML(packCtx,ctx)}</div></div>${det}`;
+ // KRA: on the stash screen the multi-select box never covers the items being picked: sideways it lies over the
+ // other list, upright it always stands in the free space under the backpack slots
+ let boxS='',boxP='';if(stashBar&&multi){const n=multi.size,val=[...multi].reduce((a,x)=>a+itemValue(x),0),off=n?'':'disabled',
+   box=`<div class="mbox" role="region" aria-label="Selected items"><div class="mhead"><b>${n} selected</b><span>${val} g</span></div><button class="pri" data-act="msell" ${off}>${mConfirm?'Tap again':'Sell'}</button><button class="pri" data-act="mmove" ${off}>${ctx.to}</button><button data-act="mall">Select all</button><button data-act="mdone">Done</button></div>`;
+  det='';if(ctx===campCtx||!land)boxP=box;else boxS=box}
+ if(stashBar)return`${stashBar}<div class="stashpair"><div class="stashcol" data-bag="stash">${bagHead(campCtx)}${bagHTML(campCtx,ctx)}${boxS}</div><div class="stashcol" data-bag="pack">${bagHead(packCtx,`<button data-act="storeall" ${packCtx.list.length?'':'disabled'}>Store all</button>`)}${bagHTML(packCtx,ctx)}${boxP}</div></div>${det}`;
  return`<div class="inv"><div class="doll">${EQUIP_SLOTS.map(slot).join('')}</div>
  <div class="bagside">${bagHead(ctx)}
  ${bagHTML(ctx,ctx)}</div></div>${det}`}
@@ -3562,7 +3568,7 @@ function selectClick(t){const d=t.dataset,c=save.chars.find(q=>q.id===selId);
 function openSelect(){G.mode='camp';heroTab='live';selId=save.char;selTab='stats';skPath=0;showSelect()}
 // v200 (KRA): the squares on the stash screen are as large as they can be, up to 50 px, with the whole backpack in view, so it never scrolls
 function fitStash(){const bags=campEl.querySelectorAll('.stashscr .stashpair .bag');if(bags.length<2)return;
- const b=bags[1],w=b.clientWidth-8,h=b.clientHeight-8;let n=1;for(;n<PACK_MAX;n++){const s=(w-3*(n-1))/n;if(s<=50&&(s+3)*Math.ceil(PACK_MAX/n)-3<=h)break}
+ const b=bags[1],box=campEl.querySelector('.stashscr:not(.land) .mbox'),w=b.clientWidth-8,h=b.clientHeight-8+(box?box.offsetHeight+5:0);let n=1;for(;n<PACK_MAX;n++){const s=(w-3*(n-1))/n;if(s<=50&&(s+3)*Math.ceil(PACK_MAX/n)-3<=h)break}
  bags.forEach(q=>{q.style.gridTemplateColumns=`repeat(${n},minmax(0,1fr))`})}
 addEventListener('resize',()=>{if(G.mode==='camp')fitStash()});
 function showCamp(summary,cls){if(summary!==undefined){campMsg=summary;campCls=cls||''}campEl.classList.remove('hidden');newCls=null;syncChar();
