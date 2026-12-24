@@ -160,6 +160,30 @@ img.pix{-webkit-user-drag:none;user-select:none;pointer-events:none;image-render
 .baghead{display:flex;justify-content:space-between;align-items:baseline;margin:10px 2px 6px;font:600 14px Cinzel,serif;color:#d9b277}.baghead span{font:13px Inter,sans-serif;color:var(--quiet)}
 .bag{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:3px;background:#120e0a;padding:4px;border:2px solid #3a3024}
 .bc{aspect-ratio:1;border-width:1px;border-color:#2e261c}.bag.big{grid-template-columns:repeat(auto-fill,minmax(52px,1fr))}
+.baghead button{margin:0 auto 0 8px;min-height:30px;padding:2px 10px;font:600 12px Inter,sans-serif}
+.stashscr{position:absolute;inset:0;display:flex;flex-direction:column;gap:6px;padding:10px;overflow:hidden}.stashscr>*{flex:none}
+.stashtop{display:flex;gap:8px;align-items:center}.stashtop .tabs{flex:1;margin:0;padding:0;background:none}.stashtop .invx{position:relative;top:auto;right:auto;flex:none}.stashscr .stashcount,.stashscr .stashbar{margin:0 2px}
+.stashscr .stashpair{flex:1 1 0;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.stashhint{display:none}
+/* upright: the lists keep this size, with room below for the item you tap, so nothing jumps (KRA) */
+@media (orientation:portrait){.stashscr{padding-bottom:36vh}.stashscr .spacer{display:none}.stashhint{display:flex;position:absolute;left:10px;right:10px;bottom:10px;height:calc(36vh - 18px);margin:0;align-items:center;justify-content:center;text-align:center;border:1px dashed #4a3a28;border-radius:10px;color:var(--quiet);font-size:13px}}
+/* sideways: worn gear on the left, backpack on the right, sized to the screen so nothing scrolls (KRA) */
+@media (orientation:portrait){.gearscr{margin:-14px 0 -34px}#inv .gearscr{margin-top:0}.gearscr .inv{padding:6px 8px;margin-top:6px}.gearscr .invhead{margin-bottom:0}.gearscr .doll{--h:min(26px,calc((100vw - 132px)/16),calc((100vh - 450px)/15 - 3px));margin-top:0;padding:8px 8px}.gearscr .baghead{margin:6px 2px 4px}.gearscr .bag{grid-template-columns:repeat(auto-fill,minmax(38px,1fr))}}
+.subtabs{margin:6px 0 0}.subtabs button{min-height:38px;padding:6px 2px}
+.widescr{position:absolute;inset:0;display:flex;flex-direction:column;gap:6px;padding:6px 10px;overflow:hidden}.widescr>*{flex:none}
+.widescr>.inv{flex:1 1 0;min-height:0;margin:0;padding:6px;display:flex;gap:10px}
+.widescr .doll{--h:max(13px,calc((100vh - 126px)/15));flex:none;margin:0;padding:6px 8px;align-content:center}
+.widescr .bagside{flex:1;min-width:0;display:flex;flex-direction:column;min-height:0}.widescr .baghead{margin:2px 2px 4px}.widescr .bag{flex:1 1 0;min-height:0;overflow-y:auto;align-content:start;grid-auto-rows:max-content;grid-template-columns:repeat(auto-fill,minmax(40px,1fr))}
+.widescr .slot span{font-size:8px}
+.widescr.run{padding-right:64px}.widescr.run .invhead{margin:0}.widescr.run .inv-tabs button{min-height:36px;padding:4px 2px}.widescr.run .testcamp{flex:none;width:130px;margin:0;padding:3px 6px;font-size:11px;line-height:1.2;min-height:36px}
+@media (max-width:700px){.widescr .bag{grid-template-columns:repeat(auto-fill,minmax(29px,1fr))}}
+@media (min-width:701px) and (max-height:350px){.widescr .bag{grid-template-columns:repeat(auto-fill,minmax(35px,1fr))}}
+.stashcol{display:flex;flex-direction:column;min-height:0;min-width:0;background:#221d18;border:2px solid #6a5634;border-radius:6px;padding:0 5px 5px}.stashcol.drop{border-color:#5ad05a;box-shadow:0 0 0 2px rgba(90,208,90,.35)}
+.stashcol .baghead{align-items:center;min-height:34px;margin:2px 2px 4px}.stashcol .baghead span,.stashcol .baghead button{white-space:nowrap}
+.stashscr:not(.land) .baghead{font-size:12px}.stashscr:not(.land) .baghead span{font-size:11px}.stashscr:not(.land) .baghead button{margin-left:4px;padding:2px 6px;font-size:11px}.stashscr:not(.land) .stashbar button{flex:1 1 20%;font-size:12px;padding:5px 4px;min-height:42px}
+.stashcol .bag{flex:1 1 0;min-height:0;overflow-y:auto;align-content:start;grid-auto-rows:max-content;overscroll-behavior:contain;touch-action:pan-y;grid-template-columns:repeat(auto-fill,minmax(38px,1fr))}.stashcol .bc{touch-action:pan-y}
+.stashscr.land{padding:6px 10px;gap:4px}.stashtop.land .tabs{flex-wrap:nowrap}.stashtop.land .tabs button{flex:1 1 0;min-height:36px;padding:4px 2px}.stashtop.land .invx{width:38px;height:38px}
+.stashscr.land .stashbar{flex-wrap:nowrap}.stashscr.land .stashbar button{flex:1 1 0;min-height:32px;padding:3px 6px;font-size:12px}
 .stashbar{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.stashbar button{flex:1 1 30%;font-size:13px;padding:8px 6px}
 .stashcount{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--quiet);margin:0 2px 8px}.bc svg{width:72%;height:72%}
 .ghost{position:fixed;left:0;top:0;width:56px;height:56px;pointer-events:none;z-index:70;background:rgba(20,14,10,.85);border:2px solid #f0c070;border-radius:4px;display:flex;align-items:center;justify-content:center}.ghost svg{width:70%;height:70%}
@@ -190,7 +214,7 @@ img.pix{-webkit-user-drag:none;user-select:none;pointer-events:none;image-render
 .voice{background:linear-gradient(#1e1a2a,#140e18);border:1px solid #6a5a8a;border-radius:12px;padding:12px 14px;margin-bottom:8px}.voice b{color:#d8c8ff;font-family:Cinzel,serif}.voice p{margin:6px 0 0;font-style:italic;color:#e8e0f8;line-height:1.45}
 .testcamp{width:100%;margin:0 0 8px;padding:6px;font-size:12px;border:1px dashed #6a5a44;background:none;color:var(--quiet)}
 .invhead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
-#inv{padding-top:62px}#inv.land{padding-top:24px;padding-right:64px}.invx{position:fixed;top:10px;right:10px;z-index:5;width:44px;height:44px;padding:0;min-height:0;display:flex;align-items:center;justify-content:center;background:#1c140e;border:2px solid #6a5a44;border-radius:4px;color:var(--ink)}.invx::before,.invx::after{content:"";position:absolute;width:22px;height:3px;background:currentColor;border-radius:1px}.invx::before{transform:rotate(45deg)}.invx::after{transform:rotate(-45deg)}.invx:active{border-color:var(--gold);color:var(--gold)}
+#inv{padding-top:12px}#inv:not(.land) .invhead{margin-right:46px;min-height:44px}#inv.land{padding-top:24px;padding-right:64px}.invx{position:fixed;top:10px;right:10px;z-index:5;width:44px;height:44px;padding:0;min-height:0;display:flex;align-items:center;justify-content:center;background:#1c140e;border:2px solid #6a5a44;border-radius:4px;color:var(--ink)}.invx::before,.invx::after{content:"";position:absolute;width:22px;height:3px;background:currentColor;border-radius:1px}.invx::before{transform:rotate(45deg)}.invx::after{transform:rotate(-45deg)}.invx:active{border-color:var(--gold);color:var(--gold)}
 .csel{position:absolute;inset:0;display:flex;flex-direction:column;gap:8px;padding:10px 12px;overflow:hidden}
 .cstop{display:flex;align-items:center;gap:8px;flex:none}.cstop>button{font-size:13px;font-weight:600;padding:8px 14px;color:var(--quiet)}.cstop .tabs{flex:1;max-width:420px;margin:0 0 0 auto!important;padding:0}.cstop .tabs button{flex:1 1 0}
 .csmain{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
@@ -453,7 +477,7 @@ const treeOn=(t,g)=>!t.need||['main','off'].some(h=>g&&g[h]&&SK_NEED[t.need][1].
 // points per skill that count right now: skills whose weapon or shield is not in hand are left out
 /* Points and buttons in use: the hero's own, or a test copy while the Testing switch is on (KRA). The copy lives in save.tsk[cls],
    starts as the real build, and never touches save.sk or save.eq. */
-const TEST_SP=500,buildOf=cls=>{if(!save.test.skills)return{sk:save.sk[cls]=save.sk[cls]||{},eq:save.eq[cls]=save.eq[cls]||{}};
+const TEST_SP=500,buildOf=cls=>{if(!testOn('skills'))return{sk:save.sk[cls]=save.sk[cls]||{},eq:save.eq[cls]=save.eq[cls]||{}};
  return save.tsk[cls]=save.tsk[cls]||{sk:Object.assign({},save.sk[cls]),eq:Object.assign({},save.eq[cls])}};
 const skOf=cls=>buildOf(cls).sk,eqOf=cls=>buildOf(cls).eq;
 function liveRanks(cls,g){const o={},sk=skOf(cls);for(const t of SKTREES[cls])if(treeOn(t,g))for(const s of t.s)if(sk[s.id]>0){o[s.id]=Math.min(s.max,sk[s.id]);o[t.k]=1}return o}
@@ -695,9 +719,9 @@ const SKEY='descent_save_v1';
 let save={v:0,upV:2,xpV:3,gold:0,best:0,cls:'warrior',up:{vit:0,mig:0,spd:0,mag:0},bag:{hpot:1,mpot:0,scroll:0,reveal:0},lv:{},nid:1,stash:[],gear:{},shop:[]};
 let hadSave=false;
 try{const s=JSON.parse(localStorage.getItem(SKEY));if(s){hadSave=true;save=Object.assign(save,s);save.up=Object.assign({vit:0,mig:0,spd:0,mag:0,cdr:0,gf:0,mf:0},s.up||{});if((s.upV||0)<2){for(const k in save.up)save.up[k]=0}save.upV=2;save.xpV=s.xpV||1;save.bag=Object.assign({hpot:0,mpot:0,scroll:0},s.bag||{});if(s.scrolls)save.bag.scroll=Math.min(SUPPLY.scroll.max,save.bag.scroll+s.scrolls);delete save.scrolls}}catch(e){}
-save.stashCap=Math.max(STASH_BASE,save.stashCap||0);save.opt=Object.assign({autoPick:true,gore:true,landscape:false,clock24:false},save.opt||{});save.test=Object.assign({pathfinder:false,glyphs:false,skills:false},save.test||{});save.camp=Object.assign({glyphs:[0,0,0,0,0,0,0],portal:false,met:false},save.camp||{});save.graves=save.graves||[];save.graveN=save.graveN||0;/* TESTING toggles: remove before release */save.deep=save.deep||{};
+save.stashCap=Math.max(STASH_BASE,save.stashCap||0);save.opt=Object.assign({autoPick:true,gore:true,landscape:false,clock24:false},save.opt||{});if(save.opt.testing==null)save.opt.testing=!!(save.test&&(testOn('pathfinder')||save.test.glyphs||testOn('skills')));/* whoever was using a testing switch keeps it on */save.test=Object.assign({pathfinder:false,glyphs:false,skills:false},save.test||{});save.camp=Object.assign({glyphs:[0,0,0,0,0,0,0],portal:false,met:false},save.camp||{});save.graves=save.graves||[];save.graveN=save.graveN||0;/* TESTING toggles: remove before release */save.deep=save.deep||{};
 for(const k in CLASSES){save.lv[k]=Object.assign({l:1,x:0},save.lv[k]||{});save.gear[k]=save.gear[k]||{}}
-save.sk=save.sk||{};save.eq=save.eq||{};save.tsk=save.tsk||{};save.skRef=save.skRef||{};save.boons=save.boons||{};save.attr=save.attr||{};save.attrRef=save.attrRef||{};save.clr=save.clr||{};for(const k in CLASSES)save.attr[k]=save.attr[k]||{};save.bag.reveal=save.bag.reveal||0;for(const k in CLASSES)save.boons[k]=save.boons[k]||[];for(const k in CLASSES)save.sk[k]=save.sk[k]||{};
+save.sk=save.sk||{};save.eq=save.eq||{};save.tsk=save.tsk||{};save.skRef=save.skRef||{};save.boons=save.boons||{};save.attr=save.attr||{};save.attrRef=save.attrRef||{};save.clr=save.clr||{};save.pack=save.pack||{};for(const k in CLASSES)save.pack[k]=save.pack[k]||[];for(const k in CLASSES)save.attr[k]=save.attr[k]||{};save.bag.reveal=save.bag.reveal||0;for(const k in CLASSES)save.boons[k]=save.boons[k]||[];for(const k in CLASSES)save.sk[k]=save.sk[k]||{};
 if(save.v<3){save.v=3;save.stash=save.stash||[];
  const names={sword:'Rusty Sword',bow:'Short Bow',wand:'Gnarled Wand'};
  for(const k in CLASSES){const b=CLASSES[k].starter;if(!save.gear[k].main)save.gear[k].main=genItem(1,{base:b,rar:0,name:names[b]})}
@@ -705,7 +729,7 @@ if(save.v<3){save.v=3;save.stash=save.stash||[];
 /* v84 characters: save.chars=[{id,cls,d:{lv,gear,deep,sk,skRef,boons}}]. The active one (save.char) is played through the
    per-class fields (save.lv[cls], save.gear[cls], ...); persist() copies those back into its record. */
 const CHAR_SLOTS=6,slotsFull=()=>save.chars.length>=CHAR_SLOTS;// six character slots (KRA); a save with more keeps them all
-const CHF=['lv','gear','deep','sk','eq','tsk','skRef','boons','attr','attrRef','clr'],STARTER={sword:'Rusty Sword',bow:'Short Bow',wand:'Gnarled Wand'};
+const CHF=['lv','gear','deep','sk','eq','tsk','skRef','boons','attr','attrRef','clr','pack'],STARTER={sword:'Rusty Sword',bow:'Short Bow',wand:'Gnarled Wand'};
 const activeChar=()=>save.chars.find(c=>c.id===save.char)||null;
 /* Hardcore (KRA): a hero with hc:1 owns everything in POOL (c.pool). While one is active, save.gold, save.stash... are theirs
    and the shared set used by all standard heroes waits in save.shared. Death removes the hero and their pool for good. */
@@ -713,22 +737,29 @@ const POOL=['gold','stash','stashCap','up','bag','shop','camp'];
 const takePool=()=>{const o={};for(const f of POOL)o[f]=save[f];return o};
 function usePool(c){if(c&&c.hc){if(!save.shared)save.shared=takePool();Object.assign(save,c.pool)}else if(save.shared){Object.assign(save,save.shared);delete save.shared}}
 const isHC=()=>{const c=activeChar();return !!(c&&c.hc)};
+/* The backpack (KRA): save.pack[cls] is what the hero carries, in camp and in the labyrinth alike (run.pack is the same list).
+   Coming back to camp moves nothing: the player puts things in the stash. Death empties it (buryHero). */
+const carried=()=>save.pack[save.cls];
+// backpacks of every hero who shares the active hero's stash
+const packsHere=()=>{const h=isHC();return h?[carried()]:save.chars.filter(c=>!c.hc).map(c=>c.id===save.char?carried():c.d.pack||(c.d.pack=[]))};
 const esc=t=>String(t).replace(/[&<>"']/g,m=>'&#'+m.charCodeAt(0)+';');
 const SKULL='<svg class="skull" viewBox="0 0 9 9" role="img" aria-label="Hardcore"><path fill="#f0e6d4" d="M2 0h5v1h1v1h1v3h-1v1h-1v3h-5v-3h-1v-1h-1v-3h1v-1h1z"/><path fill="#1a0807" d="M2 3h2v2h-2zM5 3h2v2h-2zM4 5h1v1h-1zM3 7h1v2h-1zM5 7h1v2h-1z"/></svg>';
 const heroName=c=>c&&(c.n||CLASSES[c.cls].name)||'Hero';// plain text: wrap in esc() for HTML. Heroes made before names existed go by their class
 const NAME_MAX=16,cleanName=t=>String(t||'').replace(/\s+/g,' ').trim().slice(0,NAME_MAX).trim();
 function syncChar(){const c=activeChar();if(c){c.cls=save.cls;c.d={};for(const f of CHF)c.d[f]=save[f][save.cls];if(c.hc)c.pool=takePool()}}
 function loadChar(c){usePool(c);c.at=Date.now();save.char=c.id;save.cls=c.cls;const D=blankHero();for(const f of CHF)save[f][c.cls]=c.d[f]==null?D[f]:c.d[f];stowQuiver()}
-const blankHero=()=>({lv:{l:1,x:0},gear:{},deep:0,sk:{},eq:{},tsk:null,skRef:0,boons:[],attr:{},attrRef:0,clr:0});
+const blankHero=()=>({lv:{l:1,x:0},gear:{},deep:0,sk:{},eq:{},tsk:null,skRef:0,boons:[],attr:{},attrRef:0,clr:0,pack:[]});
 // a hero saved with a quiver but no bow (possible before v101) gets the quiver back in the stash, even if the stash is full
 function stowQuiver(){const g=save.gear[save.cls];if(g&&g.off&&g.off.b==='quiver'&&!bowHeld(g)){save.stash.push(g.off);delete g.off}}
+// TESTING ONLY, remove before release: the switches in save.test count only while Settings > Testing mode is on
+function testOn(k){return !!(save.opt.testing&&save.test[k])}
 function readRun(){try{const c=JSON.parse(localStorage.getItem(RKEY));return c&&CLASSES[c.cls]&&c.depth>0?c:null}catch(e){return null}}
 function selectChar(id){const c=save.chars.find(q=>q.id===id),o=activeChar();if(!c||c===o)return;syncChar();loadChar(c);persist()}
 function createChar(cls,name,hc){if(slotsFull())return false;const b=CLASSES[cls].starter,c={id:save.charN++,cls,d:{lv:{l:1,x:0},gear:{main:genItem(1,{base:b,rar:0,name:STARTER[b]})},deep:0,sk:{},skRef:0,boons:[]}};if(name)c.n=name;
  if(hc){c.hc=1;c.pool={gold:0,stash:[],stashCap:STASH_BASE,up:{vit:0,mig:0,spd:0,mag:0,cdr:0,gf:0,mf:0},bag:{hpot:1,mpot:0,scroll:0,reveal:0},shop:[],camp:{glyphs:[0,0,0,0,0,0,0],portal:false,met:!!save.camp.met}}}
  save.chars.push(c);selectChar(c.id);if(hc){restockShop();persist()}return true}
 // Take a hero out of their slot (hardcore death or Delete). A hardcore hero's own stash, gold and upgrades go with them; the last played survivor becomes active.
-function dropChar(c){held.delete(c.id);save.chars=save.chars.filter(q=>q!==c);if(save.char!==c.id)return;for(const f of CHF)delete save[f][c.cls];save.lv[c.cls]={l:1,x:0};save.gear[c.cls]={};save.sk[c.cls]={};save.eq[c.cls]={};save.boons[c.cls]=[];save.attr[c.cls]={};
+function dropChar(c){held.delete(c.id);save.chars=save.chars.filter(q=>q!==c);if(save.char!==c.id)return;for(const f of CHF)delete save[f][c.cls];save.lv[c.cls]={l:1,x:0};save.gear[c.cls]={};save.sk[c.cls]={};save.eq[c.cls]={};save.boons[c.cls]=[];save.attr[c.cls]={};save.pack[c.cls]=[];
  const nx=save.chars.slice().sort((a,b)=>(b.at||0)-(a.at||0))[0];if(nx)loadChar(nx);else{usePool(null);save.char=0}}
 function loseHero(){const c=activeChar();if(!c||!c.hc)return;if(c.n)save.fallen=(save.fallen||[]).concat(c.n.toLowerCase());dropChar(c)}
 const RKEY='descent_run_v1';
@@ -1096,30 +1127,30 @@ function makePlayer(k){const c=CLASSES[k];return{slot:0,cls:k,x:0,y:0,r:.32,atkc
   cd:0,ifr:0,flash:0,swing:0,face:{x:1,y:0},alive:true,skills:c.skills,ultK:c.ult,scd:{},k:{},b:{},shs:[],ult:0,berserk:0,dash:null,rain:null,meteor:null,channel:null,pcd:{hpot:0,mpot:0},poison:[],burn:null,bleed:null,chill:[],frozen:0,frozenImm:0,stun:0,stunImm:0,lsBudget:0,bag:{hpot:0,mpot:0,scroll:0}}}
 function baseRun(o){return Object.assign({seed:(Math.random()*1e9)>>>0,depth:0,players:[],pack:[],gold:0,fx:[],art:[],shots:[],zones:[],traps:[],later:[],allies:[],proj:[],haz:[],tele:[],bombs:[],time:0,over:0,msg:null,shake:0,kills:0,chests:0,bosses:0,nextBoss:5+Math.floor(Math.random()*6)},o)}
 /* v138 (KRA): portals work both ways. Leaving by a scroll or a blue portal keeps the whole run in `held` (per hero, memory only), and the portal in camp
-   leads back to the same spot once: gold and loot are banked, everything else on the floor waits as it was. Both ends close after the trip back,
+   leads back to the same spot once: gold is banked, loot stays in the backpack, everything else on the floor waits as it was. Both ends close after the trip back,
    and a new run closes the old portal. pt = the portal used: {x,y} feet of the art, floor: it was the floor's own. */
 const held=new Map(),heldRun=()=>held.get(save.char)||null;
 const floorPt=q=>({x:q.x+.5,y:q.y+.85,floor:true});
 function resumeRun(){const h=heldRun();if(!h)return false;held.delete(save.char);const r=run=h.run,p=r.players[0],fl=r.fl;
- r.ended=false;r.msg=null;r.fx=[];p.channel=null;p.goTo=null;p.bag=Object.assign({hpot:0,mpot:0,scroll:0,reveal:0},save.bag);save.bag={hpot:0,mpot:0,scroll:0,reveal:0};applyStats(p);
+ r.ended=false;r.pack=carried();r.msg=null;r.fx=[];p.channel=null;p.goTo=null;p.bag=Object.assign({hpot:0,mpot:0,scroll:0,reveal:0},save.bag);save.bag={hpot:0,mpot:0,scroll:0,reveal:0};applyStats(p);
  if(h.pt.floor)fl.portal=null;r.shut={x:h.pt.x,y:h.pt.y,t:PT_SHUT};
  mini.reset(fl);for(let i=0;i<r.explored.length;i++)if(r.explored[i])miniDot(fl,i);for(const s of fl.secrets||[])if(s.found){mini.x.fillStyle='#c890ff';mini.x.fillRect(s.door.x,s.door.y,1,1)}
  cam.x=p.x;cam.y=p.y;toast(`Floor ${r.depth} · right where you left it`,'#9ac0ff');checkpoint();return true}
 const PT_SHUT=1.6,PT_FADE=.8;// after the trip back the portal stands for a moment, then shrinks away
 function newRun(startAt){held.delete(save.char);startAt=Math.max(1,startAt||1);const p=makePlayer(save.cls);p.bag={hpot:save.bag.hpot,mpot:save.bag.mpot,scroll:save.bag.scroll,reveal:save.bag.reveal||0};
  applyStats(p);p.hp=p.maxhp;p.mana=p.maxmana;save.bag={hpot:0,mpot:0,scroll:0,reveal:0};persist();
- run=baseRun({players:[p],depth:startAt-1,nextBoss:startAt+4+Math.floor(Math.random()*6)});nextFloor()}
-// Run record: what the hero is carrying, saved on every new floor, every 10 s and when the app goes to the background.
+ run=baseRun({players:[p],pack:carried(),depth:startAt-1,nextBoss:startAt+4+Math.floor(Math.random()*6)});nextFloor()}
+// Run record: the gold and supplies of the run (the backpack is saved with the hero), saved on every new floor, every 10 s and when the app goes to the background.
 // If the app closes mid-run the hero is back in camp next time with what is recorded here; a hero who had died stays dead.
-function checkpoint(){if(window.__xfer)return;const r=run,p=r.players[0];persist();try{localStorage.setItem(RKEY,JSON.stringify({depth:r.depth,gold:r.gold,pack:r.pack,cls:p.cls,char:save.char,bag:p.bag,dead:!p.alive,by:p.alive?'':p.by||''}))}catch(e){}}
+function checkpoint(){if(window.__xfer)return;const r=run,p=r.players[0];persist();try{localStorage.setItem(RKEY,JSON.stringify({depth:r.depth,gold:r.gold,cls:p.cls,char:save.char,bag:p.bag,dead:!p.alive,by:p.alive?'':p.by||''}))}catch(e){}}
 function clearCheckpoint(){if(window.__xfer)return;try{localStorage.removeItem(RKEY)}catch(e){}}
 const saveRun=()=>{if(G.mode==='play'&&run&&!run.ended)checkpoint()};
 setInterval(saveRun,10000);
-// bring carried gold, supplies and loot home; returns how many items were sold because the stash was full
-function bankRun(gold,pack,bag){save.gold+=gold;for(const k in SUPPLY){const a=save.bag[k]||0,b=bag[k]||0;save.bag[k]=Math.max(a,b,Math.min(SUPPLY[k].max,a+b))}/* a hero who carried more than a lowered limit keeps them */
- let sold=0;for(const it of pack){if(save.stash.length<save.stashCap||it.b==='glyph')save.stash.push(it);else{save.gold+=itemValue(it);sold++}}return sold}
-// death: worn gear and boons are gone and a grave appears; returns how many items were worn
-function buryHero(cls,depth){const ch=activeChar(),worn=Object.keys(save.gear[cls]).length;save.gear[cls]={};save.graves.push({cls,lv:save.lv[cls].l,floor:depth,t:Date.now(),p:save.graveN++%21,...(ch&&ch.n?{n:ch.n}:{}),...(ch&&ch.hc?{hc:1}:{})});if(save.graves.length>21)save.graves.shift();save.boons[cls]=[];return worn}
+// bring the run's gold and supplies home; loot stays in the backpack
+function bankRun(gold,bag){save.gold+=gold;for(const k in SUPPLY){const a=save.bag[k]||0,b=bag[k]||0;save.bag[k]=Math.max(a,b,Math.min(SUPPLY[k].max,a+b))}/* a hero who carried more than a lowered limit keeps them */}
+const packNote=n=>n?`<br>Your loot is in your backpack. Put it in the stash to keep it safe.`:'';
+// death: worn gear, the backpack and boons are gone and a grave appears; returns how many items were worn
+function buryHero(cls,depth){const ch=activeChar(),worn=Object.keys(save.gear[cls]).length;save.gear[cls]={};save.pack[cls]=[];save.graves.push({cls,lv:save.lv[cls].l,floor:depth,t:Date.now(),p:save.graveN++%21,...(ch&&ch.n?{n:ch.n}:{}),...(ch&&ch.hc?{hc:1}:{})});if(save.graves.length>21)save.graves.shift();save.boons[cls]=[];return worn}
 /* Crypt of the Fallen (KRA): every hardcore death, newest last, up to 999. Kept under its own key because it is only written on a death. */
 const CKEY='descent_crypt_v1',CRYPT_MAX=999;
 let crypt=null;try{crypt=JSON.parse(localStorage.getItem(CKEY))}catch(e){}
@@ -1137,7 +1168,7 @@ function deadSheet(t){sheetEl.innerHTML=`<div class="backdrop"></div><div class=
 function settleRun(){const c=readRun();if(!c||c.char!=null&&c.char!==save.char){clearCheckpoint();return}
  if(c.dead&&isHC()){const s=hcEpitaph(heroName(activeChar()),c.cls,save.lv[c.cls].l,c.depth,c.by);entomb(c.cls,c.depth,c.by);buryHero(c.cls,c.depth);loseHero();backMsg={s,cls:'dead',hc:1};clearCheckpoint();persist();return}
  if(c.dead){buryHero(c.cls,c.depth);backMsg={s:`You died on floor ${c.depth}. Everything you carried was lost.`,cls:'dead'}}
- else{const n=(c.pack||[]).length,sold=bankRun(c.gold||0,c.pack||[],c.bag||{});backMsg={s:`The game closed while you were on floor ${c.depth}. You are safe in camp with <b>${c.gold||0}</b> gold and <b>${n}</b> item${n===1?'':'s'} from the run.${sold?` The stash was full, so ${sold} were sold.`:''}`,cls:''}}
+ else{if(c.pack)carried().push(...c.pack);/* a run saved before the backpack stayed with the hero */const n=carried().length;bankRun(c.gold||0,c.bag||{});backMsg={s:`The game closed while you were on floor ${c.depth}. You are safe in camp with <b>${c.gold||0}</b> gold from the run and <b>${n}</b> item${n===1?'':'s'} in your backpack.${packNote(n)}`,cls:''}}
  restockShop();clearCheckpoint();persist()}
 
 // Condemned odds from floor 3 (not on boss floors): 1 in 3, then 2 in 3 after a floor without one, guaranteed after two misses in a row.
@@ -1165,7 +1196,7 @@ function enterFloor(boss,cond){const r=run;
  fl.spawners.forEach(s=>r.enemies.push(makeSpawner(s.x+.5,s.y+.5)));r.spawnTot=fl.spawners.length;r.spawnMet=false;
  fl.monsters.forEach(m=>r.enemies.push(makeEnemy(m.type,m.x+.5,m.y+.5,null,m.aff,m)));
  if(boss){r.boss=makeBoss(boss,fl.bossPos.x,fl.bossPos.y);r.enemies.push(r.boss)}
- r.players.forEach((p,i)=>{p.x=fl.start.x+.5+i*.7;p.y=fl.start.y+.5;p.dash=null;p.channel=null;if((hasBoon(p.cls,'pathfinder')||save.test.pathfinder)&&fl.secrets.length)p.revGlow=5});
+ r.players.forEach((p,i)=>{p.x=fl.start.x+.5+i*.7;p.y=fl.start.y+.5;p.dash=null;p.channel=null;if((hasBoon(p.cls,'pathfinder')||testOn('pathfinder'))&&fl.secrets.length)p.revGlow=5});
  if(!boss&&(r.wantSub||r.depth>=FL.from&&Math.random()<FL.odds))XF.placeSub(r.wantSub);r.wantSub=0;
  TR.place(r);cam.x=r.players[0].x;cam.y=r.players[0].y;
  if(!isHC())markDeep();
@@ -1177,13 +1208,13 @@ function enterFloor(boss,cond){const r=run;
 
 function endRun(kind,pt){const r=run,p=r.players[0];if(r.ended)return;r.ended=true;p.channel=null;let s,cls='';const lv=save.lv[p.cls].l;
  if(G.inv)closeInv();
- if(kind==='escape'||kind==='test'){if(kind==='escape')markDeep();const sold=bankRun(r.gold,r.pack,p.bag);
-  s=`${kind==='test'?'Test exit from':'You escaped from'} floor ${r.depth} with <b>${r.gold}</b> gold and <b>${r.pack.length}</b> items.${sold?` The stash was full, so ${sold} were sold.`:''}`;
+ if(kind==='escape'||kind==='test'){if(kind==='escape')markDeep();bankRun(r.gold,p.bag);
+  s=`${kind==='test'?'Test exit from':'You escaped from'} floor ${r.depth} with <b>${r.gold}</b> gold and <b>${r.pack.length}</b> item${r.pack.length===1?'':'s'}.${packNote(r.pack.length)}`;
   if(pt){r.gold=0;r.pack=[];held.set(save.char,{run:r,pt});s+=`<br>The portal stays open for one trip back to the same spot.`}}
  else if(isHC()){const by=p.alive?'abandoned':p.by;s=hcEpitaph(heroName(activeChar()),p.cls,lv,r.depth,by)+`<br><small>${r.kills} kills · ${r.chests} chests · ${r.bosses} bosses</small>`;
   entomb(p.cls,r.depth,by);buryHero(p.cls,r.depth);loseHero();clearCheckpoint();persist();G.paused=false;document.getElementById('pause').classList.add('hidden');campTab='hero';heroTab='live';campMsg='';sel=null;multi=null;openSelect();deadSheet(s);return}
  else{const worn=buryHero(p.cls,r.depth);cls='dead';
-  s=`You died on floor ${r.depth}. Lost everything you carried: <b>${r.gold}</b> gold, <b>${r.pack.length}</b> looted items, <b>${worn}</b> equipped items and your supplies.`}
+  s=`You died on floor ${r.depth}. Lost everything you carried: <b>${r.gold}</b> gold, <b>${r.pack.length}</b> items in your backpack, <b>${worn}</b> equipped items and your supplies.`}
  s+=`<br><small>${r.kills} kills · ${r.chests} chests · ${r.bosses} bosses · ${CLASSES[p.cls].name} is level ${lv}</small>`;
  restockShop();clearCheckpoint();persist();G.paused=false;document.getElementById('pause').classList.add('hidden');campTab='hero';campMsg='';TOWN.enter('run',s,cls)}
 
@@ -2757,7 +2788,7 @@ function wellArt(cx,cy,k,w,t){const el=(x,y,rx,ry,col)=>{X.fillStyle=col;X.begin
 const AUTO_FAR=.1,AUTO_NEAR=.25,AUTO_MF=.1;
 // Scroll of Revealing (KRA, v167): chance of the purple bubble, chance for each door to glow within 4 tiles for the rest of the floor
 const SCROLL_BUB=.5,SCROLL_DOOR=.5;
-function secretFx(r,fl,p,ox,oy,px1){const TSs=px1*16,path=hasBoon(p.cls,'pathfinder')||save.test.pathfinder,autoCh=AUTO_FAR+AUTO_NEAR+Math.min(AUTO_MF,Math.floor(Math.max(0,...r.players.map(q=>q.mf||0))*10+1e-9)*.01);
+function secretFx(r,fl,p,ox,oy,px1){const TSs=px1*16,path=hasBoon(p.cls,'pathfinder')||testOn('pathfinder'),autoCh=AUTO_FAR+AUTO_NEAR+Math.min(AUTO_MF,Math.floor(Math.max(0,...r.players.map(q=>q.mf||0))*10+1e-9)*.01);
  if(p.revGlow>0){X.globalAlpha=Math.min(1,p.revGlow)*(.35+.15*Math.sin(r.time*8));circle(ox+p.x*TSs,oy+p.y*TSs,TSs*.9,'#b070ff');X.globalAlpha=1}
  for(const sr of fl.secrets){const d=sr.door,i=d.y*fl.w+d.x,sx=ox+d.x*TSs,sy=oy+d.y*TSs;
   if(fl.t[i]===1&&r.explored[i]){if(sr.found)X.drawImage(TILE.glyphG[1],sx,sy,TSs,TSs);
@@ -3275,24 +3306,29 @@ function attrClick(t,cls){const d=t.dataset;
  return false}
 const attrSpans=o=>Object.entries(ATTRS).map(([a,n])=>`<span>${n}<b>${o[a]}</b></span>`).join('');
 function selItem(ctx){if(!sel)return null;return sel.from==='g'||sel.from==='slot'?save.gear[save.cls][sel.key]:ctx.list[sel.key]}
-function gearHTML(ctx,only,dollOnly){const cls=save.cls,g=save.gear[cls],st=heroStats(cls),si=selItem(ctx);ctx.dollOnly=!!dollOnly;if(!si&&!(sel&&sel.from==='slot'))sel=null;
- const slot=s=>{const it=g[s],ok=si&&sel.from!=='slot'&&(sel.from==='l'?fits(si,s):canMove(si,sel.key,s)),pk=sel&&(sel.from==='g'||sel.from==='slot')&&sel.key===s,nfit=dollOnly?ctx.list.filter(x=>fits(x,s)).length:0,big=['main','off','chest','legs'].includes(s);
-  return`<button class="slot ${it?'r'+it.r:''} ${big?'bigs':''} ${ok?'ok':''} ${pk?'picked':''}" style="grid-area:${s}" data-g="${s}" aria-label="${SLOT_LABEL[s]}${it?': '+it.n:', empty'}${nfit?`, ${nfit} in stash fit`:''}">${nfit?`<i class="nfit">${nfit}</i>`:''}${it?iconSVG(it):`<svg class="ph" viewBox="0 0 24 24" fill="none" stroke="#c8b898" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[SLOT_ICON[stype(s)]]}</svg><span>${SLOT_LABEL[s].replace(/ ([LR])\d$/,' $1')}</span>`}</button>`};
- const cells=[];for(let i=0;i<ctx.cap;i++){const it=ctx.list[i];cells.push(`<button class="bc ${it?'r'+it.r:''} ${it&&multi&&multi.has(it)?'msel':''} ${sel&&sel.from==='l'&&sel.key===i?'picked':''} ${si&&sel.from==='g'&&!it?'ok':''}" data-l="${i}" aria-label="${it?it.n:'Empty slot'}${it&&multi&&multi.has(it)?', selected':''}">${it?iconSVG(it):''}${it&&multi&&multi.has(it)?'<i class="ck">✓</i>':''}</button>`)}
+const pickFrom=(ctx,k)=>k[0]==='s'?campCtx:ctx,pickItem=ctx=>sel&&sel.pick?pickFrom(ctx,sel.pick).list[+sel.pick.slice(1)]:null;// slot picker: 'l3' = 4th item of this list, 's3' = 4th in the stash
+// one grid of items; ctx = whose, act = the list the selection is in
+function bagHTML(ctx,act){const si=selItem(act),here=ctx===act,cells=[];for(let i=0;i<ctx.cap;i++){const it=ctx.list[i],m=it&&multi&&multi.has(it);cells.push(`<button class="bc ${it?'r'+it.r:''} ${m?'msel':''} ${here&&sel&&sel.from==='l'&&sel.key===i?'picked':''} ${here&&si&&sel.from==='g'&&!it?'ok':''}" data-l="${i}" aria-label="${it?it.n:'Empty slot'}${m?', selected':''}">${it?iconSVG(it):''}${m?'<i class="ck">✓</i>':''}</button>`)}
+ return`<div class="bag" data-bag="${ctx.id}">${cells.join('')}</div>`}
+const bagHead=(ctx,extra)=>`<div class="baghead"><b>${ctx.title}</b>${extra||''}<span>${ctx.list.length} / ${ctx.cap}</span></div>`;
+function gearHTML(ctx,stashBar){const cls=save.cls,g=save.gear[cls],si=selItem(ctx);if(!si&&!(sel&&sel.from==='slot'))sel=null;
+ const slot=s=>{const it=g[s],ok=si&&sel.from!=='slot'&&(sel.from==='l'?fits(si,s):canMove(si,sel.key,s)),pk=sel&&(sel.from==='g'||sel.from==='slot')&&sel.key===s,nfit=ctx.picker?ctx.list.concat(save.stash).filter(x=>fits(x,s)).length:0,big=['main','off','chest','legs'].includes(s);
+  return`<button class="slot ${it?'r'+it.r:''} ${big?'bigs':''} ${ok?'ok':''} ${pk?'picked':''}" style="grid-area:${s}" data-g="${s}" aria-label="${SLOT_LABEL[s]}${it?': '+it.n:', empty'}${nfit?`, ${nfit} you own fit`:''}">${nfit?`<i class="nfit">${nfit}</i>`:''}${it?iconSVG(it):`<svg class="ph" viewBox="0 0 24 24" fill="none" stroke="#c8b898" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[SLOT_ICON[stype(s)]]}</svg><span>${SLOT_LABEL[s].replace(/ ([LR])\d$/,' $1')}</span>`}</button>`};
  let det='';const land=LAND()?' land':'',gap=c=>land?'':`<div class="spacer${c}"></div>`;
- if(multi&&!dollOnly){for(const x of [...multi])if(!ctx.list.includes(x))multi.delete(x);const n=multi.size,val=[...multi].reduce((a,x)=>a+itemValue(x),0),run_=ctx.where==='run';
+ if(multi){for(const x of [...multi])if(!ctx.list.includes(x))multi.delete(x);const n=multi.size,val=[...multi].reduce((a,x)=>a+itemValue(x),0),run_=ctx.where==='run';
   det=`<div class="detail" role="region" aria-label="Selected items"><div class="row" style="align-items:center"><b style="flex:1 1 100%">${n} selected${run_?'':` · worth ${val} g`}</b>
-  ${run_?`<button class="pri" data-act="mdrop" ${n?'':'disabled'}>Drop ${n}</button>`:`<button class="pri" data-act="msell" ${n?'':'disabled'}>${mConfirm?'Tap again to confirm':`Sell ${n} for ${val} g`}</button>`}
+  ${run_?`<button class="pri" data-act="mdrop" ${n?'':'disabled'}>Drop ${n}</button>`:`<button class="pri" data-act="msell" ${n?'':'disabled'}>${mConfirm?'Tap again to confirm':`Sell ${n} for ${val} g`}</button><button class="pri" data-act="mmove" ${n?'':'disabled'}>${ctx.to}</button>`}
   <button data-act="mall">Select all</button><button data-act="mdone">Done</button></div><p class="help" style="margin:4px 0 0">Tap items to add or remove them.</p></div><div class="spacer"></div>`}
- else if(sel&&sel.from==='slot'){const sk=sel.key,cur=g[sk],cands=ctx.list.map((it,i)=>[it,i]).filter(([it])=>classOK(it,cls)&&slotsFor(it).includes(sk)).sort((a,b)=>b[0].r-a[0].r||b[0].l-a[0].l),pick=sel.pick!=null?ctx.list[sel.pick]:null,
+ else if(sel&&sel.from==='slot'){const sk=sel.key,cur=g[sk],cands=(list,q)=>list.map((it,i)=>[it,q+i]).filter(([it])=>classOK(it,cls)&&slotsFor(it).includes(sk)).sort((a,b)=>b[0].r-a[0].r||b[0].l-a[0].l),pick=pickItem(ctx),
+   group=(name,c)=>`<h3 style="margin:12px 0 6px">In your ${name} · ${c.length} fit</h3>${c.length?`<div class="bag">${c.map(([it,k])=>`<button class="pk cellb r${it.r} ${sel.pick===k?'picked':''}" data-pick="${k}" aria-label="${it.n}">${iconSVG(it)}</button>`).join('')}</div>`:''}`,
    eqd=cur?itemCard(cur,'<small>Equipped</small>',pick?cmpPair(pick,cur):null):'<p class="help" style="margin:4px 0">Nothing equipped here.</p>',no=pick?`<p class="help" style="margin:0;color:#ff8a7a">${whyNot(pick,cls)}.</p>`:'';
   det=`<div class="detail tall${land}" role="region" aria-label="${SLOT_LABEL[sk]}"><div class="row"><h3 style="margin:6px auto 0 0">${SLOT_LABEL[sk]}</h3>${land&&pick&&canEquip(pick,cls)?'<button class="pri" data-act="eqpick">Equip</button>':''}${cur?`<button data-act="uneq">Unequip</button><button data-act="sell">Sell ${itemValue(cur)} g</button>`:''}<button data-act="desel">Close</button></div>
   ${land?`<div class="pkpair">${eqd}${pick?itemCard(pick,null,cmpPair(pick,cur)):''}</div>${pick&&!canEquip(pick,cls)?no:''}`:eqd}
-  <h3 style="margin:12px 0 6px">From your stash · ${cands.length} fit</h3>${cands.length?`<div class="bag">${cands.map(([it,i])=>`<button class="pk cellb r${it.r} ${sel.pick===i?'picked':''}" data-pick="${i}" aria-label="${it.n}">${iconSVG(it)}</button>`).join('')}</div>`:`<p class="help" style="margin:0">No items in your stash fit this slot.</p>`}
+  ${group('backpack',cands(ctx.list,'l'))}${group('stash',cands(save.stash,'s'))}
   ${pick&&!land?`${itemCard(pick,null,cmpPair(pick,cur))}<div class="row">${canEquip(pick,cls)?`<button class="pri" data-act="eqpick">Equip ${pick.n}</button>`:no}</div>`:''}</div>${gap(' tall')}`}
  else if(si){const B=BASES[si.b];let acts='';
   if(sel.from==='l'){acts+=canEquip(si,cls)?`<button class="pri" data-act="eq">Equip</button>`:`<p class="help" style="flex-basis:100%;margin:0;color:${si.b==='glyph'?'#cbb8a0':'#ff8a7a'}">${whyNot(si,cls)}.</p>`;
-   acts+=ctx.where==='run'?`<button data-act="drop">Drop</button>`:si.b==='glyph'?'':`<button data-act="sell">Sell ${itemValue(si)} g</button>`}
+   acts+=ctx.where==='run'?`<button data-act="drop">Drop</button>`:`<button data-act="move">${ctx.to}</button>${si.b==='glyph'?'':`<button data-act="sell">Sell ${itemValue(si)} g</button>`}`}
   else{acts+=`<button data-act="uneq">Unequip</button>`;if(ctx.where==='camp')acts+=`<button data-act="sell">Sell ${itemValue(si)} g</button>`}
   const sl=sel.from==='l'?slotsFor(si).filter(s=>EQUIP_SLOTS.includes(s)):[];
   if(sl.some(s=>g[s])){// full-screen side-by-side comparison over the inventory
@@ -3306,11 +3342,10 @@ function gearHTML(ctx,only,dollOnly){const cls=save.cls,g=save.gear[cls],st=hero
     ${cs==='off'&&PAIRS.has(si.b)?OFF_NOTE:''}
     <div class="row">${acts}<button data-act="desel">Close</button></div></div></div>`}
   else det=`<div class="detail one${land}" role="region" aria-label="Item details"><div class="row">${acts}<button data-act="desel">Close</button></div>${itemCard(si)}</div>${gap('')}`}
- if(dollOnly)return`<div class="inv"><div class="doll">${EQUIP_SLOTS.map(slot).join('')}</div></div>${det}`;
- if(only)return`<div class="inv"><div class="baghead"><b>${ctx.title}</b><span>${ctx.list.length} / ${ctx.cap}</span></div>${only}<div class="bag big">${cells.join('')}</div></div>${det}`;
+ if(stashBar)return`${stashBar}<div class="stashpair"><div class="stashcol" data-bag="stash">${bagHead(campCtx)}${bagHTML(campCtx,ctx)}</div><div class="stashcol" data-bag="pack">${bagHead(packCtx,`<button data-act="storeall" ${packCtx.list.length?'':'disabled'}>Store all</button>`)}${bagHTML(packCtx,ctx)}</div></div><p class="stashhint">Tap an item to see it here, or drag it across.</p>${det}`;
  return`<div class="inv"><div class="doll">${EQUIP_SLOTS.map(slot).join('')}</div>
- <div class="baghead"><b>${ctx.title}</b><span>${ctx.list.length} / ${ctx.cap}</span></div>
- <div class="bag">${cells.join('')}</div></div>${det}`}
+ <div class="bagside">${bagHead(ctx)}
+ ${bagHTML(ctx,ctx)}</div></div>${det}`}
 function commit(ctx){persist();if(run&&G.mode==='play'&&run.players[0])applyStats(run.players[0]);ctx.refresh()}
 function unequip(slot,list,cap,at){const g=save.gear[save.cls],q=slot==='main'&&looseQuiver(g);if(list.length+(q?1:0)>=cap)return false;const it=g[slot];delete g[slot];if(q){delete g.off;list.push(q);uiNote('Your quiver came off with the bow')}if(at!=null&&at<list.length)list.splice(at,0,it);else list.push(it);return true}
 function dropOn(src,tgt,ctx){const cls=save.cls,g=save.gear[cls],list=ctx.list,it=src.it;let ok=true;
@@ -3321,13 +3356,19 @@ function dropOn(src,tgt,ctx){const cls=save.cls,g=save.gear[cls],list=ctx.list,i
   else{const j=Math.min(tgt.l,list.length-1);if(j!==src.key){const x=list[src.key];list[src.key]=list[j];list[j]=x}}}
  if(!ok){uiNote(`${ctx.title} is full`);ctx.refresh();return}
  sel=null;commit(ctx)}
+// move items between the backpack and the stash; whatever does not fit stays where it is. at = the slot dropped on
+function moveItems(items,ctx,at){const to=ctx===packCtx?campCtx:packCtx;let n=0;for(const x of items){if(to.list.length>=to.cap)break;const i=ctx.list.indexOf(x);if(i<0)continue;ctx.list.splice(i,1);if(at<to.list.length)to.list.splice(at,0,x);else to.list.push(x);n++}
+ const left=items.length-n;sel=null;multi=null;mConfirm=false;commit(ctx);
+ uiNote(left?`${to.title} is full${n?`: moved ${n}, ${left} left behind`:''}`:`${n===1?items[0].n:n+' items'} moved to your ${to.title.toLowerCase()}`)}
 function toggleMulti(it,ctx){if(!multi)multi=new Set();if(multi.has(it))multi.delete(it);else multi.add(it);if(!multi.size)multi=null;sel=null;mConfirm=false;ctx.refresh()}
-function tap(cell,ctx){if(multi&&!ctx.dollOnly){if(cell.dataset.l!=null){const it=ctx.list[+cell.dataset.l];if(it)toggleMulti(it,ctx)}return}
+function tap(cell,ctx){
+ if(sel&&sel.from==='l'&&ctx!==side&&ctx.where==='camp'&&campTab==='stash'&&cell.dataset.l!=null&&!ctx.list[+cell.dataset.l]){const it=selItem(side);if(it){moveItems([it],side);return}}// an item is picked: tapping an empty slot on the other side moves it there
+ takeSide(ctx);if(multi){if(cell.dataset.l!=null){const it=ctx.list[+cell.dataset.l];if(it)toggleMulti(it,ctx)}return}
  const g=save.gear[save.cls],si=selItem(ctx);
  if(cell.dataset.g){const s=cell.dataset.g;
-  if(ctx.dollOnly){sel=sel&&sel.key===s?null:{from:'slot',key:s};ctx.refresh();return}
   if(si&&sel.from==='l'&&fits(si,s)){dropOn({it:si,from:'l',key:sel.key},{g:s},ctx);return}
   if(si&&sel.from==='g'&&canMove(si,sel.key,s)){dropOn({it:si,from:'g',key:sel.key},{g:s},ctx);return}
+  if(ctx.picker){sel=sel&&sel.key===s?null:{from:'slot',key:s};ctx.refresh();return}
   sel=g[s]&&!(sel&&sel.from==='g'&&sel.key===s)?{from:'g',key:s}:null}
  else{const i=+cell.dataset.l;
   if(si&&sel.from==='g'&&!ctx.list[i]){dropOn({it:si,from:'g',key:sel.key},{l:i},ctx);return}
@@ -3335,19 +3376,21 @@ function tap(cell,ctx){if(multi&&!ctx.dollOnly){if(cell.dataset.l!=null){const i
  ctx.refresh();
  if(sel&&sel.from==='l'&&!LAND()){const d=(ctx===invCtx?invEl:campEl).querySelector('.doll');if(d)d.scrollIntoView({block:'start'})}}
 function act(a,ctx){const cls=save.cls,g=save.gear[cls],list=ctx.list,it=selItem(ctx);
+ if(a==='storeall'){takeSide(packCtx);moveItems(packCtx.list.slice(),packCtx);return}
+ if(a==='mmove'){if(multi)moveItems(ctx.list.filter(x=>multi.has(x)),ctx);return}
  if(a==='mall'){if(!multi)multi=new Set();list.forEach(x=>multi.add(x));mConfirm=false;ctx.refresh();return}
  if(a==='mdone'){multi=null;mConfirm=false;ctx.refresh();return}
  if(a==='msell'){if(!multi)return;if(!mConfirm){mConfirm=true;ctx.refresh();return}let gold=0,n=0,kept=0;for(const x of [...multi]){if(x.b==='glyph'){kept++;continue}const i=list.indexOf(x);if(i>=0){list.splice(i,1);gold+=itemValue(x);n++}}
   save.gold+=gold;multi=null;mConfirm=false;commit(ctx);uiNote(`Sold ${n} item${n===1?'':'s'} for ${gold} gold${kept?`. Glyph pages cannot be sold`:''}`);return}
  if(a==='mdrop'){if(!multi)return;const p=run.players[0];let n=0;for(const x of [...multi]){const i=list.indexOf(x);if(i<0)continue;list.splice(i,1);const an=n*2.4,rr=.5+.15*(n%4);let dx=p.x+Math.cos(an)*rr,dy=p.y+Math.sin(an)*rr;if(wall(Math.floor(dx),Math.floor(dy))){dx=p.x;dy=p.y}run.pickups.push({kind:'item',it:x,x:dx,y:dy,delay:2.5});n++}
-  multi=null;commit(ctx);uiNote(`Dropped ${n} item${n===1?'':'s'}`);return}if(a==='desel'||(!it&&a!=='eqpick')){sel=null;ctx.refresh();return}
+  multi=null;commit(ctx);uiNote(`Dropped ${n} item${n===1?'':'s'}`);return}if(a==='move'&&it){moveItems([it],ctx);return}if(a==='desel'||(!it&&a!=='eqpick')){sel=null;ctx.refresh();return}
  let ok=true;
- if(a==='eqpick'){const s0=sel.key,p=ctx.list[sel.pick];if(p&&!canEquip(p,cls)){uiNote(whyNot(p,cls));return}if(p&&equip(cls,p,s0,list,ctx.cap)){sel={from:'slot',key:s0};commit(ctx);uiNote(`Equipped ${p.n}`)}else uiNote('No room to swap');return}
+ if(a==='eqpick'){const s0=sel.key,p=pickItem(ctx),from=sel.pick&&pickFrom(ctx,sel.pick);if(p&&!canEquip(p,cls)){uiNote(whyNot(p,cls));return}if(p&&equip(cls,p,s0,from.list,from.cap)){sel={from:'slot',key:s0};commit(ctx);uiNote(`Equipped ${p.n}`)}else uiNote('No room to swap');return}
  if(a==='eq'){if(!canEquip(it,cls)){uiNote(whyNot(it,cls));return}const sl=slotsFor(it);ok=equip(cls,it,sel.cmp&&sl.includes(sel.cmp)?sel.cmp:slotPick(it,g),list,ctx.cap)}
  else if(a==='uneq')ok=unequip(sel.key,list,ctx.cap);
  else if(a==='drop'){list.splice(sel.key,1);const p=run.players[0];run.pickups.push({kind:'item',it,x:p.x,y:p.y,delay:2.5})}
  else if(a==='sell'){if(it.b==='glyph'){uiNote('Glyph pages cannot be sold');return}const q=sel.key==='main'&&looseQuiver(g);if(q&&list.length>=ctx.cap){uiNote('No room for the quiver that goes with it');return}if(sel.from==='l')list.splice(sel.key,1);else delete g[sel.key];if(q){delete g.off;list.push(q)}save.gold+=itemValue(it);uiNote(`Sold for ${itemValue(it)} gold`)}
- if(!ok){uiNote(sel.from==='slot'?'Stash is full':'No room to swap');return}
+ if(!ok){uiNote(sel.from==='slot'||a==='uneq'?`${ctx.title} is full`:'No room to swap');return}
  sel=sel.from==='slot'?{from:'slot',key:sel.key}:null;commit(ctx)}
 // two-handed weapons free the off hand, except bows and crossbows, which can still carry a quiver; a quiver goes with nothing else,
 // and a weapon in the off hand needs a one-handed one (PAIRS) in the main hand
@@ -3365,20 +3408,22 @@ function equip(cls,it,slot,list,cap){const g=save.gear[cls],B=BASES[it.b],freed=
 function handleGearClick(e,t,ctx){
  if(t.matches('.slot,.bc')){if(e.detail===0&&performance.now()-lastTap>600)tap(t,ctx);return true}// pointer taps are handled on pointerup; this catches keyboard
  if(t.dataset.cmp){if(sel)sel.cmp=t.dataset.cmp;ctx.refresh();return true}
- if(t.dataset.pick!=null){sel.pick=sel.pick===+t.dataset.pick?null:+t.dataset.pick;ctx.refresh();return true}
+ if(t.dataset.pick!=null){sel.pick=sel.pick===t.dataset.pick?null:t.dataset.pick;ctx.refresh();return true}
  if(t.dataset.act){act(t.dataset.act,ctx);return true}return false}
 // drag and drop (pointer events: works for touch and mouse)
-const ctxFor=el=>invEl.contains(el)?invCtx:campEl.contains(el)?campCtx:null;
+const ctxFor=el=>{if(invEl.contains(el))return invCtx;if(!campEl.contains(el))return null;const b=el.closest('[data-bag]');return b&&b.dataset.bag==='stash'?campCtx:packCtx};
 document.addEventListener('pointerdown',e=>{const cell=e.target.closest('.slot,.bc');if(!cell)return;const ctx=ctxFor(cell);if(!ctx)return;
  let it=cell.dataset.g?save.gear[save.cls][cell.dataset.g]:ctx.list[+cell.dataset.l];
- if(ctx.dollOnly&&cell.dataset.g)it=null;
  drag={cell,ctx,it,from:cell.dataset.g?'g':'l',key:cell.dataset.g||+cell.dataset.l,x0:e.clientX,y0:e.clientY,moved:false,id:e.pointerId,shift:e.shiftKey||e.ctrlKey||e.metaKey};
- if(drag.from==='l'&&it&&!ctx.dollOnly&&!multi){const d=drag;d.lp=setTimeout(()=>{if(drag!==d||d.moved)return;d.long=true;multi=new Set([it]);sel=null;mConfirm=false;try{navigator.vibrate&&navigator.vibrate(25)}catch(_){}ctx.refresh()},450)}});
+ if(drag.from==='l'&&it&&!multi){const d=drag;d.lp=setTimeout(()=>{if(drag!==d||d.moved)return;d.long=true;takeSide(ctx);multi=new Set([it]);sel=null;mConfirm=false;try{navigator.vibrate&&navigator.vibrate(25)}catch(_){}ctx.refresh()},450)}});
 document.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;
- if(!drag.moved){if(!drag.it||drag.long||(multi&&!drag.ctx.dollOnly)||hyp(e.clientX-drag.x0,e.clientY-drag.y0)<8)return;clearTimeout(drag.lp);drag.moved=true;sel=null;
+ if(!drag.moved){if(!drag.it||drag.long||multi||hyp(e.clientX-drag.x0,e.clientY-drag.y0)<8)return;
+  if(e.pointerType==='touch'&&drag.cell.closest('.stashpair')&&Math.abs(e.clientY-drag.y0)>Math.abs(e.clientX-drag.x0))return;// on the stash screen up and down scrolls a list, sideways lifts the item
+  clearTimeout(drag.lp);drag.moved=true;takeSide(drag.ctx);sel=null;
   drag.ghost=document.createElement('div');drag.ghost.className='ghost';drag.ghost.innerHTML=iconSVG(drag.it);document.body.appendChild(drag.ghost);drag.cell.classList.add('lift');
   const root=drag.ctx===invCtx?invEl:campEl;
   root.querySelectorAll('.slot').forEach(c=>{const s=c.dataset.g;if(drag.from==='l'?fits(drag.it,s):canMove(drag.it,drag.key,s))c.classList.add('ok')});
+  root.querySelectorAll('.stashcol').forEach(c=>{if(ctxFor(c)!==drag.ctx)c.classList.add('drop')});
   if(drag.from==='g')root.querySelectorAll('.bc').forEach(c=>{if(!drag.ctx.list[+c.dataset.l])c.classList.add('ok')})}
  drag.ghost.style.transform=`translate(${e.clientX-28}px,${e.clientY-28}px)`;
  const t=document.elementFromPoint(e.clientX,e.clientY),c=t&&t.closest('.slot,.bc');
@@ -3387,19 +3432,19 @@ document.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)retu
 document.addEventListener('pointerup',e=>{if(!drag||e.pointerId!==drag.id)return;const d=drag;drag=null;
  clearTimeout(d.lp);
  if(!d.moved){lastTap=performance.now();tapAt={t:lastTap,x:e.clientX,y:e.clientY};if(d.long)return;
-  if(d.shift&&d.from==='l'&&d.it&&!d.ctx.dollOnly){toggleMulti(d.it,d.ctx);return}
+  if(d.shift&&d.from==='l'&&d.it){takeSide(d.ctx);toggleMulti(d.it,d.ctx);return}
   tap(d.cell,d.ctx);return}
  d.ghost.remove();const t=document.elementFromPoint(e.clientX,e.clientY),c=t&&t.closest('.slot,.bc');
- if(c&&ctxFor(c)===d.ctx)dropOn({it:d.it,from:d.from,key:d.key},c.dataset.g?{g:c.dataset.g}:{l:+c.dataset.l},d.ctx);else d.ctx.refresh()});
+ const b=t&&t.closest('[data-bag]');if(c&&ctxFor(c)===d.ctx)dropOn({it:d.it,from:d.from,key:d.key},c.dataset.g?{g:c.dataset.g}:{l:+c.dataset.l},d.ctx);else if(b&&d.from==='l'&&d.ctx.where==='camp'&&ctxFor(b)!==d.ctx)moveItems([d.it],d.ctx,c?+c.dataset.l:undefined);else d.ctx.refresh()});
 // swallow the click the browser sends after a handled tap: the page re-rendered under the finger
 document.addEventListener('click',e=>{if(e.detail>0&&tapAt&&performance.now()-tapAt.t<500&&hyp(e.clientX-tapAt.x,e.clientY-tapAt.y)<12){tapAt=null;e.stopPropagation();e.preventDefault()}},true);
 document.addEventListener('dragstart',e=>{if(e.target.closest&&e.target.closest('.slot,.bc,.cellb'))e.preventDefault()});
 document.addEventListener('contextmenu',e=>{if(e.target.closest('.bc,.slot'))e.preventDefault()});
-document.addEventListener('pointercancel',()=>{if(!drag)return;clearTimeout(drag.lp);if(drag.ghost)drag.ghost.remove();const c=drag.ctx;drag=null;c.refresh()});
+document.addEventListener('pointercancel',()=>{if(!drag)return;clearTimeout(drag.lp);if(drag.ghost)drag.ghost.remove();const c=drag;drag=null;if(c.moved)c.ctx.refresh()});// not lifted: the browser took the touch to scroll, leave the list alone
 
 /* ----- in-run character screen (pauses this single-player prototype) ----- */
 function openInv(){if(G.mode!=='play')return;G.inv=true;G.paused=true;input.joy=null;input.atk=null;sel=null;multi=null;
- invCtx={where:'run',list:run.pack,cap:PACK_MAX,title:'Backpack',refresh:renderInv};renderInv();invEl.classList.remove('hidden')}
+ invCtx={id:'pack',where:'run',list:run.pack,cap:PACK_MAX,title:'Backpack',refresh:renderInv};renderInv();invEl.classList.remove('hidden')}
 let invTab='inv';
 function statsHTML(cls){const st=heroStats(cls),L=save.lv[cls];
  return`<div class="inv statsview"><div class="herohead hbig"><img class="pix heroprev" draggable="false" src="${heroURL(cls)}" alt="${CLASSES[cls].name} in current gear">
@@ -3409,8 +3454,8 @@ function statsHTML(cls){const st=heroStats(cls),L=save.lv[cls];
  ${boonsHTML(cls)}
  <h3>Skills</h3>${kitHTML(cls)}</div>`}
 const SK_REFUND=[0,100000,500000,1000000],skPrice=n=>SK_REFUND[Math.min(n,SK_REFUND.length-1)];
-const skSpent=cls=>Object.values(skOf(cls)).reduce((a,b)=>a+b,0),skPoints=cls=>Math.max(0,save.lv[cls].l-1+(save.test.skills?TEST_SP:0)-skSpent(cls));
-const skRefundCost=cls=>save.test.skills?0:skPrice(save.skRef[cls]||0);
+const skSpent=cls=>Object.values(skOf(cls)).reduce((a,b)=>a+b,0),skPoints=cls=>Math.max(0,save.lv[cls].l-1+(testOn('skills')?TEST_SP:0)-skSpent(cls));
+const skRefundCost=cls=>testOn('skills')?0:skPrice(save.skRef[cls]||0);
 /* The skill screen (Diablo II style): a tab per tree, tap a skill to read it. + and - only stage points (skPend); Confirm spends them.
    A learned cast or ultimate is put on a button from the same panel. Refund prices (KRA) are in SK_REFUND. */
 let skPath=0,skConfirm=false,skPend={},skFor=null,skSel={};
@@ -3423,8 +3468,8 @@ const skAbove=(s,P)=>s.tree.s.reduce((a,x)=>a+(x.r<s.r?P[x.id]||0:0),0);
 // why a skill can't take its first point yet; '' when it can
 function skLock(s,P,lv){if(s.tree.gate){const a=skAbove(s,P),g=s.tree.gate[s.r];if(a<g)return`Opens with ${g} points in the rows above. You have ${a}.`}else if(lv<SK_TIER_LV[s.r])return`Opens at level ${SK_TIER_LV[s.r]}.`;
  return!s.q.length||s.q.some(q=>P[q]>0)?'':`Needs a point in ${s.q.map(q=>NODE[q].n).join(' or ')}.`}
-const skCanDrop=(id,cls)=>{const P=skRanks(cls);if(!((save.test.skills?P:skPend)[id]>0))return false;P[id]--;return SKTREES[cls].every(t=>t.s.every(x=>!(P[x.id]>0)||!skLock(x,P,save.lv[cls].l)))};
-function skRefund(cls){const n=skSpent(cls),c=skRefundCost(cls);if(!n||save.gold<c)return;if(save.test.skills)save.tsk[cls]={sk:{},eq:{}};else{save.gold-=c;save.sk[cls]={};save.eq[cls]={};save.skRef[cls]=(save.skRef[cls]||0)+1}skReset();skApply();uiNote(`Refunded ${n} skill point${n===1?'':'s'}`)}
+const skCanDrop=(id,cls)=>{const P=skRanks(cls);if(!((testOn('skills')?P:skPend)[id]>0))return false;P[id]--;return SKTREES[cls].every(t=>t.s.every(x=>!(P[x.id]>0)||!skLock(x,P,save.lv[cls].l)))};
+function skRefund(cls){const n=skSpent(cls),c=skRefundCost(cls);if(!n||save.gold<c)return;if(testOn('skills'))save.tsk[cls]={sk:{},eq:{}};else{save.gold-=c;save.sk[cls]={};save.eq[cls]={};save.skRef[cls]=(save.skRef[cls]||0)+1}skReset();skApply();uiNote(`Refunded ${n} skill point${n===1?'':'s'}`)}
 // after any change to points or buttons: save, and update the hero if they are in the labyrinth
 function skApply(){persist();if(run&&!run.ended&&G.mode==='play'&&run.players[0])applyStats(run.players[0])}
 const SK_BTN=['Bottom left','Second','Third','Ultimate'];
@@ -3439,7 +3484,7 @@ function skillsHTML(cls,view){if(skFor!==save.char){skFor=save.char;skReset()}if
  const slots=s.t==='act'?[0,1,2]:s.t==='ult'?[3]:[];
  const at=slots.find(i=>K[i]===s.id);
  const eq=!view&&slots.length?`<div class="skeq">${real?`<button data-skwheel="1" class="${at==null?'':'on'}">${at==null?'Equip':`Equipped: ${SK_BTN[at]} button<small>Tap to move or remove it</small>`}</button>`:`<small>${r?'Confirm the point, then you can equip this.':'Learn it to equip it.'}</small>`}</div>`:'';
- return`<div class="inv skillsview" style="${css}"><div class="skhead"><div><b class="sname">${CLASSES[cls].name} skill trees</b><div class="help" style="margin:2px 0 0">Level ${lv} · 1 point per level-up${save.test.skills?`<br><b style="color:#8fd36a">Testing: ${TEST_SP} extra points</b>`:''}</div></div><div class="skpts"><b>${pts}</b><small>point${pts===1?'':'s'} to spend</small></div></div>
+ return`<div class="inv skillsview" style="${css}"><div class="skhead"><div><b class="sname">${CLASSES[cls].name} skill trees</b><div class="help" style="margin:2px 0 0">Level ${lv} · 1 point per level-up${testOn('skills')?`<br><b style="color:#8fd36a">Testing: ${TEST_SP} extra points</b>`:''}</div></div><div class="skpts"><b>${pts}</b><small>point${pts===1?'':'s'} to spend</small></div></div>
  <div class="tabs inv-tabs skpaths" role="tablist">${trees.map((q,i)=>`<button role="tab" aria-selected="${i===skPath}" class="${i===skPath?'on':''}" data-skpath="${i}">${q.n}<small>${q.s.reduce((a,n)=>a+(P[n.id]||0),0)} pts</small></button>`).join('')}</div>
  ${on?'':`<p class="skoff">Switched off: needs ${SK_NEED[t.need][0]} in hand. You keep the points.</p>`}
  <div class="skmain"><div class="skboard ${on?'':'off'}">${t.paths?`<div class="skcols" style="--n:${cols}">${t.paths.map(p=>`<b>${p}</b>`).join('')}</div>`:''}<div class="sklv">${(t.gate||SK_TIER_LV).map(l=>`<span>${t.gate?l?l+' pts':'':'Lv '+l}</span>`).join('')}</div>
@@ -3450,13 +3495,15 @@ function skillsHTML(cls,view){if(skFor!==save.char){skFor=save.char;skReset()}if
   ${staged?`<div class="skok"><button data-skok="0">Undo</button><button data-skok="1" class="go">Confirm ${staged} point${staged===1?'':'s'}</button></div>`:''}</div></div>
  <p class="help"><b>${t.rt}.</b> ${t.rule} Elites resist slows, stuns, freezes, burns and the like by 25%, champions by 35% and bosses by 50%. Bosses cannot be stunned, frozen or pinned, and no boss or sub boss loses more than 3% of its health per second.</p>
  ${view?'':`<div class="skfoot"><button data-skrefund="1" ${!sp||save.gold<cost?'disabled':''}>${skConfirm?'Tap again to confirm':`Refund all points · ${cost?cost.toLocaleString()+' g':'free'}`}</button></div>
- <p class="help">${save.test.skills?`These are test points: taking them back is always free. Your real points and buttons return when you turn the switch off.`:`${cost?`This hero's next skill refund costs ${cost.toLocaleString()} gold.`:'The first skill refund for this hero is free.'} ${(n=>n>cost?`The one after that costs ${n.toLocaleString()} gold.`:'Every one after that costs the same.')(skPrice((save.skRef[cls]||0)+1))}`}</p>`}</div>`}
+ <p class="help">${testOn('skills')?`These are test points: taking them back is always free. Your real points and buttons return when you turn the switch off.`:`${cost?`This hero's next skill refund costs ${cost.toLocaleString()} gold.`:'The first skill refund for this hero is free.'} ${(n=>n>cost?`The one after that costs ${n.toLocaleString()} gold.`:'Every one after that costs the same.')(skPrice((save.skRef[cls]||0)+1))}`}</p>`}</div>`}
 let testCampArm=false;// TESTING ONLY: in-run button that exits to camp like an escape. Remove before release.
-function renderInv(){const land=LAND();invEl.classList.toggle('land',land);invEl.innerHTML=`<button id="invClose" class="invx" aria-label="Close inventory"></button><div class="panel"><div class="invhead"><div class="tabs inv-tabs" role="tablist"><button role="tab" aria-selected="${invTab==='inv'}" class="${invTab==='inv'?'on':''}" data-itab="inv">Inventory</button><button role="tab" aria-selected="${invTab==='stats'}" class="${invTab==='stats'?'on':''}" data-itab="stats">Stats${atPoints(run.players[0].cls)?` <i class="ptdot" aria-label="attribute points to spend"></i>`:''}</button><button role="tab" aria-selected="${invTab==='skills'}" class="${invTab==='skills'?'on':''}" data-itab="skills">Skills${skPoints(run.players[0].cls)?` <i class="ptdot" aria-label="skill points to spend"></i>`:''}</button></div></div>
- <button id="testCamp" class="testcamp">${testCampArm?'Tap again to return to camp':'Testing: return to camp (keeps loot)'}</button>
- ${invTab==='inv'?gearHTML(invCtx):invTab==='skills'?skillsHTML(run.players[0].cls):statsHTML(run.players[0].cls)}</div>`}
+let charTab='stats';// the Hero tab reopens on the one last looked at
+const itab=(k,n,on,dot)=>`<button role="tab" aria-selected="${on}" class="${on?'on':''}" data-itab="${k}">${n}${dot?` <i class="ptdot" aria-label="${dot}"></i>`:''}</button>`;
+function renderInv(){const k=run.players[0].cls,inInv=invTab==='inv',land=LAND(),testBtn=!save.opt.testing?'':`<button id="testCamp" class="testcamp">${testCampArm?'Tap again to return to camp':'Testing: return to camp (keeps loot)'}</button>`;invEl.classList.toggle('land',land);invEl.innerHTML=`<button id="invClose" class="invx" aria-label="Close inventory"></button><div class="${land&&invTab==='inv'?'widescr run':'panel gearscr'}"><div class="invhead"><div class="tabs inv-tabs" role="tablist">${itab(charTab,'Hero',!inInv,(atPoints(k)||skPoints(k))&&'points to spend')}${itab('inv','Inventory',inInv)}</div>${land&&invTab==='inv'?testBtn:''}</div>
+ ${land&&invTab==='inv'?'':testBtn}
+ ${inInv?gearHTML(invCtx):`<div class="tabs inv-tabs subtabs" role="tablist">${itab('stats','Stats',invTab==='stats',atPoints(k)&&'attribute points to spend')}${itab('skills','Skills',invTab==='skills',skPoints(k)&&'skill points to spend')}</div>${invTab==='skills'?skillsHTML(k):statsHTML(k)}`}</div>`}
 function closeInv(){testCampArm=false;skReset();atPend={};atRefArm=false;G.inv=false;G.paused=false;sel=null;multi=null;invEl.classList.add('hidden')}
-invEl.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;if(t.id==='testCamp'){if(testCampArm){testCampArm=false;endRun('test')}else{testCampArm=true;renderInv()}return}testCampArm=false;if(skClick(t,run.players[0].cls)||attrClick(t,run.players[0].cls)){const y=invEl.scrollTop;renderInv();invEl.scrollTop=y;return}if(t.id==='invClose'){closeInv();return}if(t.dataset.itab){invTab=t.dataset.itab;sel=null;multi=null;renderInv();return}handleGearClick(e,t,invCtx)});
+invEl.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;if(t.id==='testCamp'){if(testCampArm){testCampArm=false;endRun('test')}else{testCampArm=true;renderInv()}return}testCampArm=false;if(skClick(t,run.players[0].cls)||attrClick(t,run.players[0].cls)){const y=invEl.scrollTop;renderInv();invEl.scrollTop=y;return}if(t.id==='invClose'){closeInv();return}if(t.dataset.itab){invTab=t.dataset.itab;if(invTab!=='inv')charTab=invTab;sel=null;multi=null;renderInv();return}handleGearClick(e,t,invCtx)});
 
 /* ================= Camp (HTML) ================= */
 const campEl=document.getElementById('camp');let testFloor=1,testMeet='',newCls=null,campTab='hero',campMsg='',campCls='',confirmJunk=null;
@@ -3509,7 +3556,7 @@ function selectClick(t){const d=t.dataset,c=save.chars.find(q=>q.id===selId);
 function openSelect(){G.mode='camp';heroTab='live';selId=save.char;selTab='stats';skPath=0;showSelect()}
 function showCamp(summary,cls){if(summary!==undefined){campMsg=summary;campCls=cls||''}campEl.classList.remove('hidden');newCls=null;syncChar();
  if(!activeChar()){showSelect();return}// no living heroes
- const sel=CLASSES[save.cls],tabs=[['hero','Hero'],['gear','Gear'],['skills','Skills'],['stash','Stash'],['vendor','Vendor'],['upgrades','Upgrades']];
+ const sel=CLASSES[save.cls],tabs=[['hero','Hero'],['gear','Inventory'],['skills','Skills'],['stash','Stash'],['vendor','Vendor'],['upgrades','Upgrades']];
  let body='';
  if(campTab==='hero'){
   body=`${campMsg?`<div class="summary ${campCls}">${campMsg}</div>`:''}
@@ -3519,31 +3566,40 @@ function showCamp(summary,cls){if(summary!==undefined){campMsg=summary;campCls=c
   ${attrHTML(save.cls)}
   <h3>${sel.name} stats</h3><div class="herohead"><img class="pix heroprev" draggable="false" src="${heroURL(save.cls)}" alt="${sel.name} in current gear"><div class="statgrid" style="flex:1">${statRows(heroStats(save.cls))}</div></div>
   ${(save.boons[save.cls]||[]).length?boonsHTML(save.cls):''}
-  <div class="help">${isHC()?'<b>Hardcore hero.</b> Death is permanent: this hero is gone, with their levels, gear, stash, gold and upgrades. Their stash, gold, supplies and upgrades are not shared with your other heroes. They earn 20% more experience and have +20% magic find.':'<b>When you die.</b> Dying loses everything you carried: gold found, looted items, your equipped gear and supplies. Only the stash, banked gold and class levels are safe.'} Escape with a scroll (channelled; moving or getting hit interrupts it) or a portal. Bosses seal the stairs every 5 to 10 floors and drop a boss chest. Deeper floors have rarer exits, less healing and better loot. Cursed floors are harder and pay more.</div>`}
- else if(campTab==='gear'){body=gearHTML(campCtx,null,true)}
+  <div class="help">${isHC()?'<b>Hardcore hero.</b> Death is permanent: this hero is gone, with their levels, gear, stash, gold and upgrades. Their stash, gold, supplies and upgrades are not shared with your other heroes. They earn 20% more experience and have +20% magic find.':'<b>When you die.</b> Dying loses everything you carried: gold found, everything in your backpack, your equipped gear and supplies. Only the stash, banked gold and class levels are safe.'} Escape with a scroll (channelled; moving or getting hit interrupts it) or a portal. Bosses seal the stairs every 5 to 10 floors and drop a boss chest. Deeper floors have rarer exits, less healing and better loot. Cursed floors are harder and pay more.</div>`}
+ else if(campTab==='gear'){body=gearHTML(packCtx)}
  else if(campTab==='skills'){body=skillsHTML(save.cls)}
  else if(campTab==='stash'){const cnt=RN.map((n,i)=>[n,save.stash.filter(it=>it.r===i).length]).filter(x=>x[1]);
   const junk=r=>save.stash.filter(it=>it.r===r&&it.b!=='glyph').reduce((a,it)=>a+itemValue(it),0);
-  body=gearHTML(campCtx,`<div class="stashcount">${cnt.map(([n,c],i)=>`<span class="rc${RN.indexOf(n)}">${c} ${n}</span>`).join('')||'<span>Nothing stored yet.</span>'}</div>
+  body=gearHTML(actCtx(),`<div class="stashcount">${cnt.map(([n,c],i)=>`<span class="rc${RN.indexOf(n)}">${c} ${n}</span>`).join('')||'<span>Nothing stored yet.</span>'}</div>
   <div class="stashbar"><button data-expand="1" ${save.stashCap>=STASH_TOP||save.gold<expandCost()?'disabled':''}>${save.stashCap>=STASH_TOP?'Stash at maximum size':`Add 10 slots · ${expandCost()} g`}</button><button data-sort="1">Sort</button><button data-junk="0" ${junk(0)?'':'disabled'}>${confirmJunk===0?'Tap again to confirm':`Sell Common · ${junk(0)} g`}</button><button data-junk="1" ${junk(1)?'':'disabled'}>${confirmJunk===1?'Tap again to confirm':`Sell Magic · ${junk(1)} g`}</button></div>`)}
  else if(campTab==='vendor'){
   body=`<div class="stats"><span>Gold <b>${save.gold}</b></span><span>Stash <b>${save.stash.length}/${save.stashCap}</b></span></div>
   <h3>Supplies</h3>${Object.entries(SUPPLY).map(([k,s])=>`<div class="up"><div class="n"><b>${s.name}</b><small>${s.d} Have ${save.bag[k]} of ${s.max}.</small></div><button data-buy="${k}" ${save.gold<s.cost||save.bag[k]>=s.max?'disabled':''}>${s.cost.toLocaleString('en-US')} g</button></div>`).join('')}
   <h3>Gear for sale · restocks after every run</h3>${save.shop.map((s,i)=>`<div class="shopitem"><button class="cell r${s.it.r}" data-peek="${i}" aria-label="Inspect ${s.it.n}">${iconSVG(s.it)}</button><div class="n"><b class="rc${s.it.r}">${s.it.n}</b><small>${RN[s.it.r]} ${BASES[s.it.b].name} · ${s.it.aff.length+Object.keys(s.it.imp).length} stats</small></div><button data-shop="${i}" ${save.gold<s.price||save.stash.length>=save.stashCap?'disabled':''}>${s.price} g</button></div>`).join('')||'<p class="help">Sold out.</p>'}
-  <p class="help">Sell items from the Gear tab. Bought gear goes to your stash.</p>`}
+  <p class="help">Sell items from the Inventory and Stash tabs. Bought gear goes to your stash.</p>`}
  else{body=`<div class="stats"><span>Gold <b>${save.gold}</b></span></div>`+UPS.map(u=>{const l=save.up[u.k]||0,M=u.max||MAX_UP,cost=(u.cost||upCost)(l),max=l>=M;
   return`<div class="up"><div class="n"><b>${u.name}</b><small>${u.d}${u.k==='mag'?` Radius ${l?magR(l).toFixed(1)+' tiles':'none yet'}${max?'':` → ${magR(l+1).toFixed(1)}`}.`:''}</small></div><div class="pips">${Array.from({length:M},(_,i)=>`<i class="${i<l?'on':''}"></i>`).join('')}</div><button data-up="${u.k}" ${max||save.gold<cost?'disabled':''}>${max?'Max':cost+' g'}</button></div>`}).join('')}
+ const tabBar=`<div class="tabs" role="tablist">${tabs.map(([k,n])=>`<button role="tab" aria-selected="${campTab===k}" class="${campTab===k?'on':''}" data-tab="${k}">${n}</button>`).join('')}</div>`;
+ // KRA: the stash on the left, the backpack on the right. This tab fills the screen and each list scrolls on its own
+ const top=`<div class="stashtop${LAND()?' land':''}">${tabBar}<button id="tocamp" class="invx" aria-label="Back to camp"></button></div>`;
+ if(campTab==='gear'){campEl.innerHTML=`<div class="${LAND()?'widescr':'panel gearscr'}">${top}${body}</div>`;return}
+ if(campTab==='stash'){const at=[...campEl.querySelectorAll('.stashpair .bag')].map(b=>b.scrollTop);campEl.innerHTML=`<div class="stashscr${LAND()?' land':''}">${top}${body}</div>`;campEl.scrollTop=0;campEl.querySelectorAll('.stashpair .bag').forEach((b,i)=>{b.scrollTop=at[i]||0});return}
  campEl.innerHTML=`<div class="panel">
  <svg class="fire" viewBox="0 0 90 90" aria-hidden="true"><ellipse cx="45" cy="80" rx="30" ry="6" fill="#2a1a10"/><rect x="18" y="70" width="54" height="8" rx="4" fill="#5a3a22" transform="rotate(-12 45 74)"/><rect x="18" y="70" width="54" height="8" rx="4" fill="#6a4428" transform="rotate(12 45 74)"/><path d="M45 14C56 32 64 42 60 58C57 70 33 70 30 58C27 46 36 40 38 30C42 40 46 38 45 14Z" fill="#e8542a"/><path d="M45 36C52 46 54 52 52 60C50 66 40 66 38 60C36 54 42 50 45 36Z" fill="#ffc44a"/></svg>
- <button id="testBtn" class="setbtn testbtn" aria-label="Testing">Testing</button><button id="setBtn" class="setbtn" aria-label="Settings"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M7 1h2l.4 2 1.3.6 1.7-1.2 1.4 1.4-1.2 1.7.6 1.3 2 .4v2l-2 .4-.6 1.3 1.2 1.7-1.4 1.4-1.7-1.2-1.3.6L9 15H7l-.4-2-1.3-.6-1.7 1.2-1.4-1.4 1.2-1.7L2.8 9.4 1 9V7l2-.4.6-1.3-1.2-1.7 1.4-1.4 1.7 1.2L6.6 3zM8 5.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5z"/></svg>Settings</button>
+ ${save.opt.testing?'<button id="testBtn" class="setbtn testbtn" aria-label="Testing">Testing</button>':''}<button id="setBtn" class="setbtn" aria-label="Settings"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M7 1h2l.4 2 1.3.6 1.7-1.2 1.4 1.4-1.2 1.7.6 1.3 2 .4v2l-2 .4-.6 1.3 1.2 1.7-1.4 1.4-1.7-1.2-1.3.6L9 15H7l-.4-2-1.3-.6-1.7 1.2-1.4-1.4 1.2-1.7L2.8 9.4 1 9V7l2-.4.6-1.3-1.2-1.7 1.4-1.4 1.7 1.2L6.6 3zM8 5.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5z"/></svg>Settings</button>
  <h1>DESCENT</h1><div class="sub">Camp · ${esc(heroName(activeChar()))}, level ${save.lv[save.cls].l}${isHC()?' · Hardcore':''}</div>
- <div class="tabs" role="tablist">${tabs.map(([k,n])=>`<button role="tab" aria-selected="${campTab===k}" class="${campTab===k?'on':''}" data-tab="${k}">${n}</button>`).join('')}</div>
+ ${tabBar}
  ${body}
  <button id="tocamp" class="big">Go to camp</button><p class="help" style="text-align:center">Walk to the labyrinth entrance in camp to descend${(save.deep[save.cls]||0)>1?` ${isHC()?`or return to floor ${save.deep[save.cls]}`:`to floor ${save.deep[save.cls]}, or any floor you have cleared`}`:''}.</p>
- <details class="more testfloor"><summary>Testing: start on any floor</summary><div class="row" style="display:flex;gap:8px;margin-top:8px"><label for="tf" class="help" style="margin:0;align-self:center">Floor</label><input id="tf" type="number" min="1" max="300" value="${testFloor}" inputmode="numeric" style="flex:1;font:16px Inter,sans-serif;padding:10px;border-radius:10px;border:1px solid #4a3828;background:#120d09;color:var(--ink);min-height:44px"><button id="gotest">Start there</button></div><div class="row" style="display:flex;gap:8px;margin-top:8px"><label for="tm" class="help" style="margin:0;align-self:center">Meet</label><select id="tm" style="flex:1;min-width:0;font:16px Inter,sans-serif;padding:10px;border-radius:10px;border:1px solid #4a3828;background:#120d09;color:var(--ink);min-height:44px"><option value="">Whatever comes</option><option value="flenser">The Flenser</option>${Object.values(XF.K).filter(o=>o.sub).map(o=>`<option value="${o.k}">${o.name}</option>`).join('')}${Object.keys(BOSSES).map(k=>`<option value="${k}">${BOSSES[k].name} (boss)</option>`).join('')}</select></div><p class="help" style="margin:6px 0 0">For testing only. The one you pick to meet is on the first floor you enter, at any depth. Otherwise bosses appear 5 to 10 floors after where you start.</p></details>
+ ${save.opt.testing?`<details class="more testfloor"><summary>Testing: start on any floor</summary><div class="row" style="display:flex;gap:8px;margin-top:8px"><label for="tf" class="help" style="margin:0;align-self:center">Floor</label><input id="tf" type="number" min="1" max="300" value="${testFloor}" inputmode="numeric" style="flex:1;font:16px Inter,sans-serif;padding:10px;border-radius:10px;border:1px solid #4a3828;background:#120d09;color:var(--ink);min-height:44px"><button id="gotest">Start there</button></div><div class="row" style="display:flex;gap:8px;margin-top:8px"><label for="tm" class="help" style="margin:0;align-self:center">Meet</label><select id="tm" style="flex:1;min-width:0;font:16px Inter,sans-serif;padding:10px;border-radius:10px;border:1px solid #4a3828;background:#120d09;color:var(--ink);min-height:44px"><option value="">Whatever comes</option><option value="flenser">The Flenser</option>${Object.values(XF.K).filter(o=>o.sub).map(o=>`<option value="${o.k}">${o.name}</option>`).join('')}${Object.keys(BOSSES).map(k=>`<option value="${k}">${BOSSES[k].name} (boss)</option>`).join('')}</select></div><p class="help" style="margin:6px 0 0">For testing only. The one you pick to meet is on the first floor you enter, at any depth. Otherwise bosses appear 5 to 10 floors after where you start.</p></details>`:''}
  <button id="tomenu" style="width:100%;margin-top:10px">Main menu</button>
  <div class="proto">Prototype build · placeholder art · progress saved in this browser</div></div>`}
-const campCtx={where:'camp',get list(){return save.stash},get cap(){return save.stashCap},title:'Stash',refresh:()=>showCamp()};
+const campCtx={id:'stash',where:'camp',get list(){return save.stash},get cap(){return save.stashCap},title:'Stash',to:'To backpack',refresh:()=>showCamp()};
+const packCtx={id:'pack',where:'camp',get list(){return carried()},cap:PACK_MAX,title:'Backpack',to:'To stash',picker:true,refresh:()=>showCamp()};
+// the Stash tab shows both lists; a selection lives in one of them, and touching the other one moves it there
+let side=campCtx;const actCtx=()=>campTab==='stash'?side:packCtx;
+function takeSide(ctx){if(ctx===side||ctx.where!=='camp')return;side=ctx;sel=null;if(multi)multi=new Set();mConfirm=false}
 function showTesting(){const o=save.test;sheetEl.innerHTML=`<div class="backdrop" data-close="1"></div><div class="sheet"><h2>Testing</h2><p class="help">Testing-only toggles. They will be removed before release.</p>
  <div class="optrow"><div><b>Pathfinder</b><small>${o.pathfinder?'On every new floor that hides a secret room, your hero glows purple for 5 seconds. A secret door glows while you are within 4 tiles of it.':'Off. Secret rooms stay hidden as normal.'}</small></div><button class="tgl" data-topt="pathfinder" aria-pressed="${o.pathfinder}">${o.pathfinder?'On':'Off'}</button></div>
  <div class="optrow"><div><b>Add glyph pages</b><small>${o.glyphs?'On. Unknown Glyph 1 to 7 are in your camp stash. Turning this off removes them and resets the stones and the portal.':'Off. Turn on to put Unknown Glyph 1 to 7 in your camp stash.'}</small></div><button class="tgl" data-topt="glyphs" aria-pressed="${o.glyphs}">${o.glyphs?'On':'Off'}</button></div>
@@ -3557,7 +3613,8 @@ function showSettings(){const o=save.opt;const ST=[['gen','General'],['disp','Di
  const clk=`<div class="optrow"><div><b>Clock</b><small>The small clock above the map shows your phone's own time. Tap to switch between 12 and 24 hour.</small></div><button class="tgl" data-opt="clock24">${o.clock24?'24h':'12h'}</button></div>`;
  const body=setTab==='disp'?land+clk:setTab==='aud'?`<p class="help" style="padding:14px 0;border-bottom:1px solid #3a2c20">No sound yet. Music and sound options will go here.</p>`:`<div class="optrow"><div><b>Auto-pickup items</b><small>${o.autoPick?'Walking over gear picks it up.':'Gear stays on the floor until you tap it, then tap again to pick it up.'} Gold and potions are always picked up. A potion is used on the spot if you need it.</small></div><button class="tgl" data-opt="autoPick" aria-pressed="${o.autoPick}">${o.autoPick?'On':'Off'}</button></div>
  <div class="optrow"><div><b>Blood and gore</b><small>${o.gore?'Kills spray blood and gibs and leave pools on the floor.':'Kills leave no blood or gibs.'}</small></div><button class="tgl" data-opt="gore" aria-pressed="${o.gore}">${o.gore?'On':'Off'}</button></div>
- <div class="optrow"><div><b>Move save</b><small>Copy a save code here and paste it on another device (or in the app) to carry on there.</small></div><button class="tgl" data-xfer="1">Open</button></div>`;
+ <div class="optrow"><div><b>Move save</b><small>Copy a save code here and paste it on another device (or in the app) to carry on there.</small></div><button class="tgl" data-xfer="1">Open</button></div>
+ <div class="optrow"><div><b>Testing mode</b><small>${o.testing?'On. Shows the testing tools: return to camp in the dungeon inventory, and the Testing button and start on any floor in the camp menu.':'Off. The testing tools are hidden and switched off.'}</small></div><button class="tgl" data-opt="testing" aria-pressed="${o.testing}">${o.testing?'On':'Off'}</button></div>`;
  sheetEl.innerHTML=`<div class="backdrop" data-close="1"></div><div class="sheet"><h2>Settings</h2>${stabs}${body}
  <div class="row"><button data-close="1">Close</button></div></div>`;sheetEl.classList.remove('hidden')}
 /* v59 save transfer: the code holds both localStorage keys (profile + run checkpoint) as base64 JSON. */
@@ -3602,14 +3659,14 @@ function wheelClick(e){const t=e.target.closest('[data-wslot]');if(!t)return fal
 function skClick(t,cls){const d=t.dataset;if(d.skpath){skPath=+d.skpath;skConfirm=false;return true}
  const tr=SKTREES[cls][skPath],s=NODE[skSel[tr.k+cls]]||tr.s[0];
  if(d.skn){skSel[tr.k+cls]=d.skn;skConfirm=false;return true}
- if(d.skadd){const P=skRanks(cls);/* test points apply at once, no Confirm */if(save.test.skills){const T=skOf(cls);if(+d.skadd>0){if(skPoints(cls)>0&&(P[s.id]||0)<s.max&&!skLock(s,P,save.lv[cls].l))T[s.id]=(T[s.id]||0)+1}else if(skCanDrop(s.id,cls)&&!--T[s.id]){delete T[s.id];const e=eqOf(cls);for(const k in e)if(e[k]===s.id)delete e[k]}skApply();return true}if(+d.skadd>0){if(skPoints(cls)-skStaged()>0&&(P[s.id]||0)<s.max&&!skLock(s,P,save.lv[cls].l))skPend[s.id]=(skPend[s.id]||0)+1}else if(skCanDrop(s.id,cls)&&!--skPend[s.id])delete skPend[s.id];return true}
+ if(d.skadd){const P=skRanks(cls);/* test points apply at once, no Confirm */if(testOn('skills')){const T=skOf(cls);if(+d.skadd>0){if(skPoints(cls)>0&&(P[s.id]||0)<s.max&&!skLock(s,P,save.lv[cls].l))T[s.id]=(T[s.id]||0)+1}else if(skCanDrop(s.id,cls)&&!--T[s.id]){delete T[s.id];const e=eqOf(cls);for(const k in e)if(e[k]===s.id)delete e[k]}skApply();return true}if(+d.skadd>0){if(skPoints(cls)-skStaged()>0&&(P[s.id]||0)<s.max&&!skLock(s,P,save.lv[cls].l))skPend[s.id]=(skPend[s.id]||0)+1}else if(skCanDrop(s.id,cls)&&!--skPend[s.id])delete skPend[s.id];return true}
  if(d.skok){if(d.skok==='1'){{const T=skOf(cls);for(const k in skPend)T[k]=(T[k]||0)+skPend[k]}skReset();skApply()}else skReset();return true}
  if(d.skwheel){showWheel(cls,s.id);return true}
  if(d.skrefund){if(skConfirm)skRefund(cls);else skConfirm=true;return true}return false}
 /* New Game: pick a class; adds a level 1 character and walks into camp. Existing characters, stash and gold are untouched. */
 /* Delete a hero (KRA): the hero previewed on Character Select, after a confirm sheet. Worn gear goes with them; stash, gold and other heroes stay (a hardcore hero's own stash and gold go too). */
-function askDelete(c){syncChar();const n=Object.keys(c.d.gear).length,nm=esc(heroName(c));
- sheetEl.innerHTML=`<div class="backdrop" data-close="1"></div><div class="sheet"><h2>Delete this hero?</h2><p class="help"><b>${nm}, level ${c.d.lv.l}${c.n?` ${CLASSES[c.cls].name}`:''}</b>, will be gone for good, with their levels, skills${n?` and the ${n===1?'item':n+' items'} they are wearing`:''}. This cannot be undone.</p><p class="help">${c.hc?'This hardcore hero\'s own stash, gold, supplies and upgrades are deleted too. Your other heroes and the stash they share are kept.':'Your stash, gold and other heroes are kept.'}</p><div class="row"><button data-close="1">Keep hero</button><button data-delchar="${c.id}" style="background:#6a1a12;border-color:#d65a3a;color:#fff">Delete forever</button></div></div>`;sheetEl.classList.remove('hidden')}
+function askDelete(c){syncChar();const n=Object.keys(c.d.gear).length+(c.d.pack||[]).length,nm=esc(heroName(c));
+ sheetEl.innerHTML=`<div class="backdrop" data-close="1"></div><div class="sheet"><h2>Delete this hero?</h2><p class="help"><b>${nm}, level ${c.d.lv.l}${c.n?` ${CLASSES[c.cls].name}`:''}</b>, will be gone for good, with their levels, skills${n?` and the ${n===1?'item':n+' items'} they are wearing or carrying`:''}. This cannot be undone.</p><p class="help">${c.hc?'This hardcore hero\'s own stash, gold, supplies and upgrades are deleted too. Your other heroes and the stash they share are kept.':'Your stash, gold and other heroes are kept.'}</p><div class="row"><button data-close="1">Keep hero</button><button data-delchar="${c.id}" style="background:#6a1a12;border-color:#d65a3a;color:#fff">Delete forever</button></div></div>`;sheetEl.classList.remove('hidden')}
 function deleteChar(id){const c=save.chars.find(q=>q.id===id);if(c)dropChar(c);persist();sel=null;closeSheet();if(save.chars.length)showSelect();else{campEl.classList.add('hidden');showMenu()}}
 function showFull(){sheetEl.innerHTML=`<div class="backdrop" data-close="1"></div><div class="sheet"><h2>All ${CHAR_SLOTS} character slots are full</h2><p class="help">Delete a hero on Character Select to free a slot. Nobody is overwritten.</p><div class="row"><button data-close="1">OK</button></div></div>`;sheetEl.classList.remove('hidden')}
 let newName='',newHC=false,newHCok=false;// kept while the class is being picked
@@ -3647,14 +3704,14 @@ campEl.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)ret
  if(t.dataset.sort){const order=Object.keys(BASES);save.stash.sort((a,b)=>b.r-a.r||order.indexOf(a.b)-order.indexOf(b.b)||b.l-a.l);sel=null;persist();showCamp();return}
  if(t.dataset.junk!=null){const r=+t.dataset.junk;if(confirmJunk!==r){confirmJunk=r;showCamp();return}
   let g=0,n=0;save.stash=save.stash.filter(it=>{if(it.r===r&&it.b!=='glyph'){g+=itemValue(it);n++;return false}return true});save.gold+=g;confirmJunk=null;sel=null;persist();showCamp();uiNote(`Sold ${n} items for ${g} gold`);return}
- if(handleGearClick(e,t,campCtx))return;
+ if(handleGearClick(e,t,actCtx()))return;
  if(t.dataset.up){const u=UPS.find(x=>x.k===t.dataset.up),l=save.up[u.k]||0,c=(u.cost||upCost)(l);if(l<(u.max||MAX_UP)&&save.gold>=c){save.gold-=c;save.up[t.dataset.up]++;persist();showCamp()}}
  else if(t.dataset.buy){const k=t.dataset.buy,s=SUPPLY[k];if(save.gold>=s.cost&&save.bag[k]<s.max){save.gold-=s.cost;save.bag[k]++;persist();showCamp()}}
  else if(t.dataset.peek!=null){const s=save.shop[+t.dataset.peek];sheetEl.innerHTML=`<div class="backdrop" data-close="1"></div><div class="sheet">${itemCard(s.it)}<div class="row"><button data-close="1">Close</button></div></div>`;sheetEl.classList.remove('hidden')}
  else if(t.dataset.shop!=null){const i=+t.dataset.shop,s=save.shop[i];if(save.gold>=s.price&&save.stash.length<save.stashCap){save.gold-=s.price;save.stash.push(s.it);save.shop.splice(i,1);persist();showCamp()}}
  else if(t.id==='gotest'){const v=Math.max(1,Math.min(300,Math.floor(+document.getElementById('tf').value||1)));testFloor=v;testMeet=document.getElementById('tm').value;campEl.classList.add('hidden');closeSheet();G.mode='play';input.joy=null;input.atk=null;input.acts=[];campMsg='';newRun(v)}
  else if(t.id==='tocamp'){campMsg='';TOWN.enter('menu')}});
-sheetEl.addEventListener('click',e=>{const dc=e.target.closest('[data-delchar]');if(dc){deleteChar(+dc.dataset.delchar);return}if(wheelClick(e))return;if(TOWN.click(e))return;if(fountainClick(e))return;if(xferClick(e))return;const stb=e.target.closest('[data-stab]');if(stb){setTab=stb.dataset.stab;showSettings();return}const to=e.target.closest('[data-topt]');if(to){const k=to.dataset.topt;save.test[k]=!save.test[k];if(k==='skills'){skReset();skApply();if(G.mode==='camp')showCamp()}if(k==='glyphs'){TOWN.testGlyphs(save.test[k]);if(G.mode==='camp')showCamp()}persist();showTesting();return}const o=e.target.closest('[data-opt]');if(o){save.opt[o.dataset.opt]=!save.opt[o.dataset.opt];persist();if(o.dataset.opt==='landscape'){if(save.opt.landscape)tryLandscape();else leaveLandscape()}showSettings();return}if(e.target.closest('[data-close]'))closeSheet()});
+sheetEl.addEventListener('click',e=>{const dc=e.target.closest('[data-delchar]');if(dc){deleteChar(+dc.dataset.delchar);return}if(wheelClick(e))return;if(TOWN.click(e))return;if(fountainClick(e))return;if(xferClick(e))return;const stb=e.target.closest('[data-stab]');if(stb){setTab=stb.dataset.stab;showSettings();return}const to=e.target.closest('[data-topt]');if(to){const k=to.dataset.topt;save.test[k]=!save.test[k];if(k==='skills'){skReset();skApply();if(G.mode==='camp')showCamp()}if(k==='glyphs'){TOWN.testGlyphs(save.test[k]);if(G.mode==='camp')showCamp()}persist();showTesting();return}const o=e.target.closest('[data-opt]');if(o){save.opt[o.dataset.opt]=!save.opt[o.dataset.opt];persist();if(o.dataset.opt==='testing'){skReset();testMeet='';testCampArm=false;skApply();if(campEl.querySelector('#setBtn')&&G.mode==='camp'){const y=campEl.scrollTop;showCamp();campEl.scrollTop=y}}if(o.dataset.opt==='landscape'){if(save.opt.landscape)tryLandscape();else leaveLandscape()}showSettings();return}if(e.target.closest('[data-close]'))closeSheet()});
 const portalEl=document.getElementById('portalAsk');
 function askPortal(){G.paused=true;input.joy=null;input.atk=null;const r=run;document.getElementById('portalInfo').innerHTML=`You keep everything you carry: <b>${r.gold}</b> gold and <b>${r.pack.length}</b> items. The portal stays open for one trip back to this exact spot.`;portalEl.classList.remove('hidden')}
 document.getElementById('portalGo').addEventListener('click',()=>{portalEl.classList.add('hidden');G.paused=false;endRun('escape',floorPt(run.fl.portal))});
@@ -3873,7 +3930,7 @@ sheetEl.addEventListener('input',e=>{if(e.target.id==='fpr')setPick(+e.target.va
 function askBack(){const h=heldRun();if(!h)return;sheet(`<h2>Return to floor ${h.run.depth}?</h2><p class="help">The portal leads back to the exact spot you left, with the floor as it was. It closes behind you.</p><button class="big" data-town="back" style="margin-top:8px;background:#2a4a8a;border-color:#7fb0ff">Step through</button><button data-close="1" style="width:100%;margin-top:8px">Not yet</button>`)}
 const backSheet=(msg,cls)=>sheet(`<h2>${cls==='dead'?'You have fallen':'Back in camp'}</h2><div class="summary ${cls||''}">${msg}</div><div class="row"><button data-close="1">Continue</button></div>`);
 function askEnter(){const cls=save.cls,w=save.deep[cls]||0,F=floorsOpen(),pick=!isHC()&&F.max>1;
- sheet(`<h2>Enter the Labyrinth?</h2><p class="help">${esc(heroName(activeChar()))}, level ${save.lv[cls].l}. ${isHC()?'<b style="color:#ff7a66">Hardcore: if you die below, this hero is gone for good.</b>':'Dying below loses everything you carry.'}${heldRun()?` <b style="color:#9ac0ff">Your portal back to floor ${heldRun().run.depth} closes if you enter here.</b>`:''}</p>
+ sheet(`<h2>Enter the Labyrinth?</h2><p class="help">${esc(heroName(activeChar()))}, level ${save.lv[cls].l}. ${isHC()?'<b style="color:#ff7a66">Hardcore: if you die below, this hero is gone for good.</b>':'Dying below loses everything you carry'+(carried().length?`, including the <b>${carried().length} item${carried().length===1?'':'s'} in your backpack</b>`:'')+'.'}${heldRun()?` <b style="color:#9ac0ff">Your portal back to floor ${heldRun().run.depth} closes if you enter here.</b>`:''}</p>
  ${pick?`<button class="big" data-town="pick" style="margin-top:8px"></button><div class="fpick"><button data-fstep="-1" aria-label="One floor up">−</button><input id="fpr" type="range" min="1" max="${F.max}" aria-label="Floor"><button data-fstep="1" aria-label="One floor deeper">+</button><p id="fpn" class="help"></p></div>`:w>1?`<button class="big" data-town="deep" style="margin-top:8px">Return to floor ${w}</button><button data-town="d1" style="width:100%;margin-top:8px">Start again from floor 1</button><p class="help" style="text-align:center">Floor ${w} is the deepest ${esc(heroName(activeChar()))} has escaped from.</p>`:`<button class="big" data-town="d1" style="margin-top:8px">Descend</button>`}
  <button data-close="1" style="width:100%;margin-top:8px">Not yet</button>`);
  if(pick)setPick(F.max)}
@@ -3883,7 +3940,7 @@ const ELDER=[['who','Who are you?','“Someone who stayed. I keep the fire and t
  ['graves','Whose graves are those?','“Every soul who falls below gets a stone out there. I tend them. Try not to give me more work.”'],
  ['help','Remind me how things work','TUT']];
 const TUT=()=>`<p class="help">Drag on the left of the screen to walk. Tap anything to walk over and use it, or press the round button when you are close.</p>
-<p class="help">The smith trades gear and supplies. Your stash chest keeps what you bring back. The stairs in the old mound lead down into the Labyrinth.</p>
+<p class="help">The smith trades gear and supplies. What you bring back stays in your backpack until you put it in the stash chest. The stairs in the old mound lead down into the Labyrinth.</p>
 <p class="help">${isHC()?'You have one life. Die below and it is over: levels, gear, stash and gold all go with you.':"Die below and you lose everything you carried. Only the stash, banked gold and your hero's levels are safe."} Escape with a scroll or through a blue portal. Either one lets you go back once, to the very spot you left.</p>`;
 function talk(q){const first=!save.camp.met;
  if(first){save.camp.met=true;persist();sheet(`<h2>The Elder</h2><p class="help" style="font-style:italic">“Another one walks out of the dark. Sit, warm your hands. Listen.”</p>${TUT()}<div class="row"><button class="pri" data-close="1">I will remember</button></div>`);return}
@@ -3895,9 +3952,9 @@ function touchStone(k){const g=save.camp.glyphs;
  if(st.rit)return;
  if(g.every(Boolean)){sheet(`<h2>Begin the ritual?</h2><p class="help">All seven glyphs burn on the stones.</p><div class="row"><button class="pri" data-town="ritual">Yes</button><button data-close="1">No</button></div>`);return}
  if(g[k]){uiNote('The glyph burns with a cold light');return}
- const i=save.stash.findIndex(it=>it.b==='glyph'&&it.g===k+1);
- if(i<0){uiNote('A worn, dull mark. A page bearing it might wake the stone.');return}
- save.stash.splice(i,1);g[k]=1;st.flash[k]=1.4;persist();
+ const from=[carried(),save.stash].find(a=>a.some(it=>it.b==='glyph'&&it.g===k+1));
+ if(!from){uiNote('A worn, dull mark. A page bearing it might wake the stone.');return}
+ from.splice(from.findIndex(it=>it.b==='glyph'&&it.g===k+1),1);g[k]=1;st.flash[k]=1.4;persist();
  uiNote(g.every(Boolean)?'The last glyph wakes. All seven burn.':`Unknown Glyph ${k+1} crumbles to dust. The mark wakes.`)}
 function click(e){const fs=e.target.closest('[data-fstep]');if(fs){setPick(pickN+ +fs.dataset.fstep);return true}
  const b=e.target.closest('[data-town]');if(!b)return false;const a=b.dataset.town;
@@ -3912,8 +3969,8 @@ function enter(from,msg,cls){build();buildGraves();if(st.x==null)save.camp.porta
  st.portalT=save.camp.portal?1:0;st.rit=null;
  if(msg)backSheet(msg,cls)}
 function testGlyphs(on){const g=save.camp.glyphs;
- if(on){for(let n=1;n<=7;n++)if(!g[n-1]&&!save.stash.some(it=>it.b==='glyph'&&it.g===n))save.stash.push(makePage(n))}
- else{save.stash=save.stash.filter(it=>it.b!=='glyph');for(let k=0;k<7;k++)g[k]=0;save.camp.portal=false;st.rit=null;st.portalT=0}
+ if(on){for(let n=1;n<=7;n++)if(!g[n-1]&&![save.stash,...packsHere()].some(a=>a.some(it=>it.b==='glyph'&&it.g===n)))save.stash.push(makePage(n))}
+ else{for(const a of[save.stash,...packsHere()])for(let i=a.length;i--;)if(a[i].b==='glyph')a.splice(i,1);for(let k=0;k<7;k++)g[k]=0;save.camp.portal=false;st.rit=null;st.portalT=0}
  persist()}
 const makePage=n=>({id:save.nid++,b:'glyph',r:0,l:1,imp:{},aff:[],n:`Unknown Glyph ${n}`,v:n-1,g:n});
 function pointer(e){const L=layout(),x=e.clientX,y=e.clientY;
@@ -3989,7 +4046,7 @@ function hud(){const L=layout(),cls=save.cls,lv=save.lv[cls],c=CLASSES[cls],w=sa
  roundBtn(L.pause,(x,y)=>{for(let i=0;i<3;i++)X.fillRect(x-9,y-8+i*7,18,3)});
  X.font='600 10px Inter,sans-serif';X.textAlign='center';X.fillStyle='#efe2cc';X.fillText('Menu',L.pause.x,L.pause.y+L.pause.r+11);
  roundBtn(L.bag,(x,y)=>{X.fillStyle='#8a6a40';X.fillRect(x-8,y-5,16,13);X.strokeStyle='#efe2cc';X.lineWidth=2;X.beginPath();X.arc(x,y-5,5,Math.PI,0);X.stroke()});
- X.fillStyle='#efe2cc';X.fillText('Gear',L.bag.x,L.bag.y+L.bag.r+11);
+ X.fillStyle='#efe2cc';X.fillStyle='rgba(0,0,0,.6)';X.fillRect(L.bag.x-19,L.bag.y+L.bag.r+1,38,14);X.fillStyle=carried().length>=PACK_MAX?'#ff6b5b':'#f0c070';X.fillText(`${carried().length}/${PACK_MAX}`,L.bag.x,L.bag.y+L.bag.r+11);
  // move stick
  if(input.joy){const j=input.joy;circle(j.ox,j.oy,55,'rgba(255,255,255,.08)','rgba(255,255,255,.3)',2);let dx=j.x-j.ox,dy=j.y-j.oy,m=hyp(dx,dy);if(m>55){dx*=55/m;dy*=55/m}circle(j.ox+dx,j.oy+dy,24,'rgba(255,255,255,.35)')}
  else{const jh=L.joyHint||{x:100,y:L.joyTop-80};circle(jh.x,jh.y,55,null,'rgba(255,255,255,.12)',2);X.font='12px Inter,sans-serif';X.fillStyle='rgba(255,255,255,.3)';X.fillText('MOVE',jh.x,jh.y+4)}
