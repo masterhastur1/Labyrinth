@@ -238,6 +238,8 @@ const CLASSES={
  warrior:{name:'Warrior',attr:{str:14,dex:8,int:5,vit:13},hp:120,mana:60,mreg:4,spd:4.14,col:'#d9a441',atk:'melee',dmg:12.8,cd:.36,range:1.6,desc:'Tough. Sweeping axe.',skills:['charge','spin'],ult:'berserk',starter:'sword'},
  archer:{name:'Archer',attr:{str:8,dex:15,int:8,vit:9},hp:75,mana:80,mreg:5,spd:4.945,col:'#62c462',atk:'arrow',dmg:6.95,cd:.24,range:8,desc:'Fast. Rapid arrows.',skills:['roll','volley'],ult:'rain',starter:'bow'},
  mage:{name:'Mage',attr:{str:4,dex:9,int:19,vit:8},hp:65,mana:120,mreg:7,spd:4.37,col:'#6fa0ff',atk:'fire',dmg:14.6,cd:.58,range:7,desc:'Fragile. Exploding fire.',skills:['blink','nova'],ult:'meteor',starter:'wand'}};
+// v191 (KRA): move speed shows as a flat number, 100 = a warrior with no bonuses (st.spd stays in tiles per second). It is capped at 200, or 225 with the Stag boon; speed from skills counts too
+const SPD_100=CLASSES.warrior.spd,spdCap=stag=>SPD_100*(stag?2.25:2);
 /* Attributes (KRA): class starting values are CLASSES[k].attr, then ATTR_PTS points per level to spend by hand, plus gear rolls.
    Every point is a small flat bump (ATTR_PER). Class base health and damage above are set 10 points' worth lower than before
    attributes existed, because an average hero starts with 10 of each. ATTR_DMG says which attributes raise a class's attacks and
@@ -532,7 +534,7 @@ const SUPPLY={hpot:{name:'Health potion',d:'Restores 40% health. Drinks itself a
  reveal:{name:'Scroll of Revealing',d:'For the rest of the floor, each hidden door has a 50% chance to glow while you are within 4 tiles of it. If this floor hides a secret room, there is also a 50% chance that you glow purple for 5 seconds.',cost:50000,max:5,col:'#b070ff'}};
 /* ----- Boons: granted by the fountain in large secret rooms. Up to 3, kept until the hero dies (escaping keeps them). */
 const BOONS={mountain:{n:'Blessing of the Mountain',d:'+25% max health'},panther:{n:'Blessing of the Panther',d:'+20% attack speed'},
- dragon:{n:'Blessing of the Dragon',d:'+15% damage'},stag:{n:'Blessing of the Stag',d:'+25% movement speed'},
+ dragon:{n:'Blessing of the Dragon',d:'+15% damage'},stag:{n:'Blessing of the Stag',d:'+25% movement speed (cap raised to 225)'},
  moon:{n:'Blessing of the Moon',d:'+25% cooldown reduction (cap raised to 65%) and +25% ultimate charge'},
  guardian:{n:'Blessing of the Guardian',d:'25% less physical damage and 25% less magic damage taken'},
  sun:{n:'Blessing of the Sun',d:'Dark floors are always lit'},
@@ -756,11 +758,11 @@ function heroStats(k){const c=CLASSES[k],L=save.lv[k].l,u=save.up,g=save.gear[k]
  const o={attr,maxhp:Math.round((c.hp*(1+.06*(L-1))+s.hp)*(1+UP_PER.vit*u.vit)*(1+s.hpPct)),
   dmg:(c.dmg*(1+.05*(L-1))+s.dmg)*(1+UP_PER.mig*u.mig)*(1+s.dmgPct),
   mana:Math.round(c.mana+4*(L-1)+s.mana),mreg:c.mreg*(1+.03*(L-1))+s.mreg,
-  spd:c.spd*(1+UP_PER.spd*u.spd)*(1+Math.min(.4,s.moveSpd)),atkSpd:(1+Math.max(-.5,s.atkSpd))*(twinDaggers(k,g)?TWIN_SPD:1)-1,crit:Math.min(.6,.05+s.crit),critMult:1.5+s.critDmg,
+  spd:c.spd*(1+UP_PER.spd*u.spd)*(1+s.moveSpd),atkSpd:(1+Math.max(-.5,s.atkSpd))*(twinDaggers(k,g)?TWIN_SPD:1)-1,crit:Math.min(.6,.05+s.crit),critMult:1.5+s.critDmg,
   armor:s.armor,lifeSteal:Math.min(.15,s.lifeSteal),cdr:Math.min(.4,s.cdr+UP_PER.cdr*(u.cdr||0)),ultCharge:s.ultCharge,gf:s.gf+UP_PER.gf*(u.gf||0),mf:s.mf+UP_PER.mf*(u.mf||0)+(isHC()?HC_MF:0),block:Math.min(.5,s.block),immPoison:s.immPoison>0,immBurn:s.immBurn>0,immCold:s.immCold>0,immStun:s.immStun>0,immBleed:s.immBleed>0,immPin:s.immPin>0},B=save.boons&&save.boons[k]||[];
  return boonStats(treeStats(o,k,g),B,s,u)}
 function boonStats(o,B,s,u){const h=b=>B.includes(b);
- if(h('mountain'))o.maxhp=Math.round(o.maxhp*1.25);if(h('dragon'))o.dmg*=1.15;if(h('stag'))o.spd*=1.25;if(h('panther'))o.atkSpd+=.2;
+ if(h('mountain'))o.maxhp=Math.round(o.maxhp*1.25);if(h('dragon'))o.dmg*=1.15;o.spdMax=spdCap(h('stag'));o.spd=Math.min(o.spdMax,o.spd*(h('stag')?1.25:1));if(h('panther'))o.atkSpd+=.2;
  if(h('moon')){o.cdr=Math.min(.65,s.cdr+UP_PER.cdr*(u.cdr||0)+.25);o.ultCharge+=.25}if(h('pathfinder')){o.mf+=.2;o.gf+=.2}return o}
 const armorDR=a=>a/(a+60+DIFF.armor*(run?run.depth:1));
 
@@ -1084,7 +1086,7 @@ function makeBoss(bt,x,y){const d=run.depth,B=BOSSES[bt],hm=bossHP(d);
  const e={boss:true,big:B.big||2,bt,name:B.name,x,y,r:B.r,hp:B.hp*hm,maxhp:B.hp*hm,spd:B.spd,dmg:B.dmg*monDMG(d),col:B.col,cd:1,mcd:2,active:false,count:0,flash:0,slow:0,charge:null,xp:150*(1+.15*(d-1)),gold:60+d*10};return XF.K[bt]?XF.dress(e,XF.K[bt]):e}
 
 function applyStats(p){const st=heroStats(p.cls),hr=p.maxhp?p.hp/p.maxhp:1,mr=p.maxmana?p.mana/p.maxmana:1;
- p.sprK=composeHero(p.cls,save.gear[p.cls]);Object.assign(p,{immPoison:st.immPoison,immBurn:st.immBurn,immCold:st.immCold,immStun:st.immStun,immBleed:st.immBleed,immPin:st.immPin,maxhp:st.maxhp,maxmana:st.mana,mreg:st.mreg,dmg:st.dmg,spd:st.spd,atkSpd:st.atkSpd,crit:st.crit,critMult:st.critMult,armor:st.armor,lifeSteal:st.lifeSteal,cdr:st.cdr,ultCharge:st.ultCharge,gf:st.gf,mf:st.mf,block:st.block,parry:st.parry||0});
+ p.sprK=composeHero(p.cls,save.gear[p.cls]);Object.assign(p,{immPoison:st.immPoison,immBurn:st.immBurn,immCold:st.immCold,immStun:st.immStun,immBleed:st.immBleed,immPin:st.immPin,maxhp:st.maxhp,maxmana:st.mana,mreg:st.mreg,dmg:st.dmg,spd:st.spd,spdMax:st.spdMax,atkSpd:st.atkSpd,crit:st.crit,critMult:st.critMult,armor:st.armor,lifeSteal:st.lifeSteal,cdr:st.cdr,ultCharge:st.ultCharge,gf:st.gf,mf:st.mf,block:st.block,parry:st.parry||0});
  {const K=kitOf(p.cls);p.skills=K.slice(0,3);p.ultK=K[3];p.k=liveRanks(p.cls,save.gear[p.cls])}
  p.hp=Math.min(p.maxhp,Math.max(1,hr*p.maxhp));p.mana=Math.min(p.maxmana,mr*p.maxmana);
  const mh=(save.gear[p.cls]||{}).main;p.range=CLASSES[p.cls].range*(p.atk==='melee'&&mh&&mh.b==='dagger'?.75:1)}// v70: daggers reach 25% less (the swipe blur scales with p.range)
@@ -1461,7 +1463,7 @@ function step(dt,cmds){const r=run;if(r.ended)return;r.time+=dt;r.shake=Math.max
   if(p.dash){const d=p.dash;move(p,d.vx*dt,d.vy*dt);d.t-=dt;
    if(d.dmg||d.fn)for(const e of es){if(!d.hit.has(e)&&e.hp>0&&!e.under&&hyp(e.x-p.x,e.y-p.y)<p.r+e.r+.25){d.hit.add(e);if(d.dmg)hitEnemy(e,d.dmg,p);if(d.fn)d.fn(e);else if(!d.soft)knock(e,p.x,p.y,.7)}}
    if(d.t<=0){p.dash=null;if(d.next!=null&&!fz){if(m>.12)p.face={x:mx/m,y:my/m};useSkill(p,d.next)}}}
-  else if(m>.12&&!fz){p.face={x:mx/m,y:my/m};const s=Math.min(m,1)*p.spd*TR.pace(p)*(1-.1*p.chill.length)*dt;move(p,p.face.x*s,p.face.y*s)}
+  else if(m>.12&&!fz){p.face={x:mx/m,y:my/m};const s=Math.min(m,1)*Math.min(p.spdMax,p.spd*TR.pace(p))*(1-.1*p.chill.length)*dt;move(p,p.face.x*s,p.face.y*s)}
   if(p.bleed)trailBlood(p);
   if(p.channel){if(m>.35||c.attack){p.channel=null;toast('Escape interrupted','#ff6b5b')}else{p.channel.t-=dt;if(p.channel.t<=0){p.bag.scroll--;endRun('escape',{x:p.x,y:p.y+p.r*.6});return}}}
   p.cd-=dt;if(c.attack&&p.cd<=0&&!p.dash&&!fz&&!(p.draw>0)){attack(p);p.cd=p.atkcd/(1+p.atkSpd)/TR.haste(p)*(p.berserk>0?.55:1)}
@@ -3209,8 +3211,6 @@ function itemCard(it,note,vs){const B=BASES[it.b];
  if(it.b==='glyph')return`<div class="card"><div class="ihead">${iconSVG(it)}<div><b style="color:#e8d9a8">${it.n}</b><small>Glyph page</small>${note||''}</div></div><p class="help" style="font-style:italic;margin:8px 0">A mysterious page torn from some unknown book.</p><p class="help" style="font-style:italic;margin:8px 0 0;text-align:center;color:#a8957a">Cannot be sold</p></div>`;
  return`<div class="card${vs?' cmp':''}"><div class="ihead">${iconSVG(it)}<div><b class="rc${it.r}">${it.n}</b><small>${RN[it.r]} ${B.name}${B.type==='main'?(B.hand===2?(QUIVER_OK.has(it.b)?' · two-handed, quiver allowed':' · two-handed'):' · one-handed'+(slotsFor(it).length>1?', either hand':'')):it.b==='quiver'?' · needs a bow or crossbow':''} · ${(()=>{const ok=save.lv[save.cls].l>=itemReq(it);return`<span style="color:${ok?'inherit':'#ff6b5b'}">level ${it.l}${ok?'':' required'}</span>`})()}${B.cls?' · '+B.cls.map(c=>CLASSES[c].name).join(' or '):''}</small>${note||''}</div></div>
  <ul>${Object.entries(it.imp).map(([k,v])=>`<li class="imp">${fmtStat(k,v)}${triFor(vs,'i',k)}</li>`).join('')}${it.aff.map(([k,v])=>`<li${IMMUNITY.includes(k)?' class="immu"':''}>${fmtStat(k,v)}${triFor(vs,'a',k)}</li>`).join('')}</ul>${!vs&&PAIRS.has(it.b)&&save.gear[save.cls].off===it?OFF_NOTE:''}${!vs&&it.b==='dagger'&&save.cls==='archer'?`<p class="help" style="margin:8px 0 0">Thrown up to ${KNIFE.throw} tiles for ${KNIFE.cut*100}% damage, stabs within ${KNIFE.stab} for full damage. A dagger in each hand attacks ${Math.round((TWIN_SPD-1)*100)}% faster.</p>`:''}</div>`}
-// v189 (KRA): move speed shows as a flat number; 100 is a warrior with no bonuses. Display only, st.spd stays in tiles per second.
-const SPD_100=CLASSES.warrior.spd;
 function statRows(st){const pc=v=>Math.round(v*100)+'%';
  return[['Health',st.maxhp],['Mana',st.mana],['Damage',Math.round(st.dmg)],['Armor',`${Math.round(st.armor)} (${pc(st.dr!=null?st.dr:armorDR(st.armor))})`],['Crit chance',pc(st.crit)],['Crit damage',pc(st.critMult)],['Attack speed',(st.atkSpd>=0?'+':'')+pc(st.atkSpd)],['Move speed',Math.round(st.spd/SPD_100*100)],['Block',pc(st.block)],['Life steal',pc(st.lifeSteal)],['Cooldowns',(st.cdr?'−':'')+pc(st.cdr)],['Magic find','+'+pc(st.mf)]].concat(IMMUNITY.some(k=>st[k])?[['Immune to',[st.immPoison&&'Poison',st.immBurn&&'Burning',st.immCold&&'Cold',st.immStun&&'Stun',st.immBleed&&'Bleeding',st.immPin&&'Pinned'].filter(Boolean).join(', ')]]:[])
   .map(([a,b])=>`<span>${a}<b>${b}</b></span>`).join('')}
