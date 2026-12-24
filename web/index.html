@@ -695,7 +695,7 @@ const SKEY='descent_save_v1';
 let save={v:0,upV:2,xpV:3,gold:0,best:0,cls:'warrior',up:{vit:0,mig:0,spd:0,mag:0},bag:{hpot:1,mpot:0,scroll:0,reveal:0},lv:{},nid:1,stash:[],gear:{},shop:[]};
 let hadSave=false;
 try{const s=JSON.parse(localStorage.getItem(SKEY));if(s){hadSave=true;save=Object.assign(save,s);save.up=Object.assign({vit:0,mig:0,spd:0,mag:0,cdr:0,gf:0,mf:0},s.up||{});if((s.upV||0)<2){for(const k in save.up)save.up[k]=0}save.upV=2;save.xpV=s.xpV||1;save.bag=Object.assign({hpot:0,mpot:0,scroll:0},s.bag||{});if(s.scrolls)save.bag.scroll=Math.min(SUPPLY.scroll.max,save.bag.scroll+s.scrolls);delete save.scrolls}}catch(e){}
-save.stashCap=Math.max(STASH_BASE,save.stashCap||0);save.opt=Object.assign({autoPick:true,gore:true,landscape:false},save.opt||{});save.test=Object.assign({pathfinder:false,glyphs:false,skills:false},save.test||{});save.camp=Object.assign({glyphs:[0,0,0,0,0,0,0],portal:false,met:false},save.camp||{});save.graves=save.graves||[];save.graveN=save.graveN||0;/* TESTING toggles: remove before release */save.deep=save.deep||{};
+save.stashCap=Math.max(STASH_BASE,save.stashCap||0);save.opt=Object.assign({autoPick:true,gore:true,landscape:false,clock24:false},save.opt||{});save.test=Object.assign({pathfinder:false,glyphs:false,skills:false},save.test||{});save.camp=Object.assign({glyphs:[0,0,0,0,0,0,0],portal:false,met:false},save.camp||{});save.graves=save.graves||[];save.graveN=save.graveN||0;/* TESTING toggles: remove before release */save.deep=save.deep||{};
 for(const k in CLASSES){save.lv[k]=Object.assign({l:1,x:0},save.lv[k]||{});save.gear[k]=save.gear[k]||{}}
 save.sk=save.sk||{};save.eq=save.eq||{};save.tsk=save.tsk||{};save.skRef=save.skRef||{};save.boons=save.boons||{};save.attr=save.attr||{};save.attrRef=save.attrRef||{};save.clr=save.clr||{};for(const k in CLASSES)save.attr[k]=save.attr[k]||{};save.bag.reveal=save.bag.reveal||0;for(const k in CLASSES)save.boons[k]=save.boons[k]||[];for(const k in CLASSES)save.sk[k]=save.sk[k]||{};
 if(save.v<3){save.v=3;save.stash=save.stash||[];
@@ -3044,7 +3044,12 @@ function drawMap(r,p,mx,my,ms,d){X.fillStyle='rgba(0,0,0,.55)';X.fillRect(mx-4,m
  for(const c of r.chestList)if(!c.open&&r.explored[c.y*r.fl.w+c.x])dot(c.x+.5,c.y+.5,'#c9965a',4);
  for(const w of r.fl.wells||[])if(!w.used&&r.explored[w.y*r.fl.w+w.x])dot(w.x+.5,w.y+.5,w.kind==='hp'?'#ff4a3a':'#4a8aff',4);
  dot(p.x,p.y,p.col,5)}
-function mapRect(L){return{x:W-L.ms-14,y:6,w:L.ms+8,h:L.ms+8}}
+/* KRA: a small clock sits right above the minimap, so the map starts at MAPY. It shows the phone's own local time, 12 or 24 hour (save.opt.clock24). Digits sit in equal cells so the text doesn't jitter as seconds tick. */
+const MAPY=30;
+function clockText(d=new Date()){const h=d.getHours(),z=n=>String(n).padStart(2,'0'),ms=`${z(d.getMinutes())}:${z(d.getSeconds())}`;return save.opt.clock24?`${z(h)}:${ms}`:`${h%12||12}:${ms} ${h<12?'AM':'PM'}`}
+function drawClock(L){const t=clockText(),w=L.ms+8,x=W-L.ms-14;X.fillStyle='rgba(0,0,0,.55)';X.fillRect(x,6,w,18);
+ X.font='600 13px Inter,sans-serif';X.textAlign='center';X.fillStyle='#efe2cc';const dw=X.measureText('0').width,cw=[...t].map(c=>c>='0'&&c<='9'?dw:X.measureText(c).width);let q=x+(w-cw.reduce((a,b)=>a+b,0))/2;[...t].forEach((c,i)=>{X.fillText(c,q+cw[i]/2,19.5);q+=cw[i]})}
+function mapRect(L){return{x:W-L.ms-14,y:6,w:L.ms+8,h:L.ms+MAPY-2}}
 function hud(){const r=run,p=r.players[0],L=layout(),lv=save.lv[p.cls];
  const cur=r.fl.curse,bh=(cur?76:58)+18;
  X.fillStyle='rgba(0,0,0,.5)';X.fillRect(10,10,190,bh);
@@ -3054,12 +3059,12 @@ function hud(){const r=run,p=r.players[0],L=layout(),lv=save.lv[p.cls];
  if(cur){X.fillStyle='#c890ff';X.fillText(`Cursed: ${CURSES[cur].name}`,18,78)}
  {const sl=spawnLock(),bd=r.fl.bossDoor;X.fillStyle=sl?'#ff8a6a':'#8fd36a';X.fillText(sl?`Spawners: destroy ${sl} more`:bd&&!bd.open?'Boss lair unlocked':r.fl.locked?'Defeat the guardian':'Stairs unlocked',18,cur?96:78)}
  // minimap
- const ms=L.ms;drawMap(r,p,W-ms-10,10,ms,1);
+ const ms=L.ms;drawClock(L);drawMap(r,p,W-ms-10,MAPY,ms,1);
  roundBtn(L.pause,(x,y)=>{X.fillRect(x-6,y-7,4,14);X.fillRect(x+2,y-7,4,14)});
  roundBtn(L.bag,(x,y)=>{X.fillStyle='#8a6a40';X.fillRect(x-8,y-5,16,13);X.strokeStyle='#efe2cc';X.lineWidth=2;X.beginPath();X.arc(x,y-5,5,Math.PI,0);X.stroke()});
  X.font='700 10px Inter,sans-serif';X.textAlign='center';X.fillStyle=r.pack.length>=PACK_MAX?'#ff6b5b':'#f0c070';X.fillText(`${r.pack.length}/${PACK_MAX}`,L.bag.x,L.bag.y+L.bag.r+11);
  // boss bar
- const B=r.boss||(r.sub&&r.sub.mode==='hunt'&&hyp(r.sub.x-p.x,r.sub.y-p.y)<14?r.sub:null);if(B&&(B.active||B.subboss)&&B.hp>0){/* KRA: sideways the bar sits on the top edge between pause and bag, clear of the fight; upright it stays under the minimap */const bx=L.land?L.pause.x+L.pause.r+12:Math.max(20,(W-520)/2),bw=L.land?L.bag.x-L.bag.r-12-bx:Math.min(W-40,520),by=L.land?12:Math.max(bh,ms)+26;
+ const B=r.boss||(r.sub&&r.sub.mode==='hunt'&&hyp(r.sub.x-p.x,r.sub.y-p.y)<14?r.sub:null);if(B&&(B.active||B.subboss)&&B.hp>0){/* KRA: sideways the bar sits on the top edge between pause and bag, clear of the fight; upright it stays under the minimap */const bx=L.land?L.pause.x+L.pause.r+12:Math.max(20,(W-520)/2),bw=L.land?L.bag.x-L.bag.r-12-bx:Math.min(W-40,520),by=L.land?12:Math.max(bh,ms+MAPY-10)+26;
   X.fillStyle='rgba(0,0,0,.7)';X.fillRect(bx-2,by-2,bw+4,18);X.fillStyle='#4a0a08';X.fillRect(bx,by,bw,14);X.fillStyle='#d8321e';X.fillRect(bx,by,bw*B.hp/B.maxhp,14);if(B.guarded>r.time){X.strokeStyle='#a9bdd6';X.lineWidth=2;X.strokeRect(bx-2,by-2,bw+4,18)}
   X.font='700 12px Cinzel,serif';X.fillStyle='#fff';X.fillText(B.title||B.name,bx+bw/2,by+11)}
  // bottom bar
@@ -3094,7 +3099,7 @@ function hud(){const r=run,p=r.players[0],L=layout(),lv=save.lv[p.cls];
  for(const k in input.press)input.press[k]-=1/60;
  if(G.mapBig){const bs=Math.min(W,H)*.86;X.fillStyle='rgba(0,0,0,.35)';X.fillRect(0,0,W,H);X.globalAlpha=.78;drawMap(r,p,(W-bs)/2,(H-bs)/2,bs,1.8);X.globalAlpha=1;
   X.font='600 12px Inter,sans-serif';X.textAlign='center';X.fillStyle='rgba(239,226,204,.7)';X.fillText('Tap anywhere to close',W/2,Math.max(14,(H-bs)/2-8))}
- if(r.msg){X.globalAlpha=Math.min(1,r.msg.t);X.textAlign='center';X.fillStyle=r.msg.col;X.strokeStyle='#000';X.lineWidth=4;const fs=Math.round(Math.min(24,W/17));let y=Math.max(H*.22,!L.land&&r.boss&&r.boss.active&&r.boss.hp>0?Math.max(bh,L.ms)+72:0);
+ if(r.msg){X.globalAlpha=Math.min(1,r.msg.t);X.textAlign='center';X.fillStyle=r.msg.col;X.strokeStyle='#000';X.lineWidth=4;const fs=Math.round(Math.min(24,W/17));let y=Math.max(H*.22,!L.land&&r.boss&&r.boss.active&&r.boss.hp>0?Math.max(bh,L.ms+MAPY-10)+72:0);
   r.msg.txt.split(' · ').forEach((t,i)=>{let f=i?Math.round(fs*.68):fs;X.font=`800 ${f}px Cinzel,serif`;while(X.measureText(t).width>W-24&&f>10){f--;X.font=`800 ${f}px Cinzel,serif`}X.strokeText(t,W/2,y);X.fillText(t,W/2,y);y+=f+8});X.globalAlpha=1}
  if(r.over>0){X.fillStyle=`rgba(60,0,0,${.7-r.over*.3})`;X.fillRect(0,0,W,H);X.font='800 34px Cinzel,serif';X.textAlign='center';X.fillStyle='#ff6b5b';X.fillText('You have fallen',W/2,H/2);X.font='600 15px Inter,sans-serif';X.fillStyle='#efe2cc';X.fillText('Everything you carried is lost',W/2,H/2+30)}}
 
@@ -3549,7 +3554,8 @@ let setTab='gen';
 function showSettings(){const o=save.opt;const ST=[['gen','General'],['disp','Display'],['aud','Audio']];
  const stabs=`<div class="tabs" role="tablist" style="position:static;background:none;margin:4px 0 2px">${ST.map(([k,n])=>`<button role="tab" aria-selected="${setTab===k}" class="${setTab===k?'on':''}" data-stab="${k}">${n}</button>`).join('')}</div>`;
  const land=`<div class="optrow"><div><b>Landscape mode</b><small>${o.landscape?'Play sideways, with controls laid out for a wide screen. Holding the phone upright pauses the game until you turn it.':'Play holding the phone upright.'}</small></div><button class="tgl" data-opt="landscape" aria-pressed="${o.landscape}">${o.landscape?'On':'Off'}</button></div>`;
- const body=setTab==='disp'?land:setTab==='aud'?`<p class="help" style="padding:14px 0;border-bottom:1px solid #3a2c20">No sound yet. Music and sound options will go here.</p>`:`<div class="optrow"><div><b>Auto-pickup items</b><small>${o.autoPick?'Walking over gear picks it up.':'Gear stays on the floor until you tap it, then tap again to pick it up.'} Gold and potions are always picked up. A potion is used on the spot if you need it.</small></div><button class="tgl" data-opt="autoPick" aria-pressed="${o.autoPick}">${o.autoPick?'On':'Off'}</button></div>
+ const clk=`<div class="optrow"><div><b>Clock</b><small>The small clock above the map shows your phone's own time. Tap to switch between 12 and 24 hour.</small></div><button class="tgl" data-opt="clock24">${o.clock24?'24h':'12h'}</button></div>`;
+ const body=setTab==='disp'?land+clk:setTab==='aud'?`<p class="help" style="padding:14px 0;border-bottom:1px solid #3a2c20">No sound yet. Music and sound options will go here.</p>`:`<div class="optrow"><div><b>Auto-pickup items</b><small>${o.autoPick?'Walking over gear picks it up.':'Gear stays on the floor until you tap it, then tap again to pick it up.'} Gold and potions are always picked up. A potion is used on the spot if you need it.</small></div><button class="tgl" data-opt="autoPick" aria-pressed="${o.autoPick}">${o.autoPick?'On':'Off'}</button></div>
  <div class="optrow"><div><b>Blood and gore</b><small>${o.gore?'Kills spray blood and gibs and leave pools on the floor.':'Kills leave no blood or gibs.'}</small></div><button class="tgl" data-opt="gore" aria-pressed="${o.gore}">${o.gore?'On':'Off'}</button></div>
  <div class="optrow"><div><b>Move save</b><small>Copy a save code here and paste it on another device (or in the app) to carry on there.</small></div><button class="tgl" data-xfer="1">Open</button></div>`;
  sheetEl.innerHTML=`<div class="backdrop" data-close="1"></div><div class="sheet"><h2>Settings</h2>${stabs}${body}
@@ -3977,7 +3983,7 @@ function hud(){const L=layout(),cls=save.cls,lv=save.lv[cls],c=CLASSES[cls],w=sa
  X.font='600 13px Inter,sans-serif';X.fillStyle='#efe2cc';X.fillText('The Camp',18,60);X.fillStyle='#f0c070';X.fillText(`Gold ${save.gold}`,96,60);
  X.font='600 11px Inter,sans-serif';X.fillStyle='#b8a890';X.fillText(isHC()?(w>1?`Waypoint: floor ${w}`:'No waypoint yet'):w?`Deepest floor: ${w}`:'No floors reached yet',18,78);
  // minimap
- const ms=L.ms,mh=ms*TH/TW,mx=W-ms-10,my=10;X.fillStyle='rgba(0,0,0,.55)';X.fillRect(mx-4,my-4,ms+8,mh+8);X.imageSmoothingEnabled=true;X.drawImage(MINI,mx,my,ms,mh);X.imageSmoothingEnabled=false;
+ drawClock(L);const ms=L.ms,mh=ms*TH/TW,mx=W-ms-10,my=MAPY;X.fillStyle='rgba(0,0,0,.55)';X.fillRect(mx-4,my-4,ms+8,mh+8);X.imageSmoothingEnabled=true;X.drawImage(MINI,mx,my,ms,mh);X.imageSmoothingEnabled=false;
  const sc=ms/TW,dot=(a,b,col,r)=>{X.fillStyle=col;X.beginPath();X.arc(mx+a*sc,my+b*sc,r||2.2,0,TAU);X.fill()};
  dot(FIRE.x,FIRE.y,'#ff8a2a',3);dot(FIRE.x-2.25,FIRE.y-1.35,'#a8c4e0');dot(44.45,26.75,'#e0b080');dot(21.65,24,'#d9a441');if(save.camp.portal)dot(PCX,PCY,'#e0321a',3);if(heldRun())dot(BPX,BPY,'#7fb0ff',3);dot(st.x,st.y,'#ffffff',2.6);
  roundBtn(L.pause,(x,y)=>{for(let i=0;i<3;i++)X.fillRect(x-9,y-8+i*7,18,3)});
