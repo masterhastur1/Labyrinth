@@ -2997,7 +2997,11 @@ function liquid(kind,fr,time){const o=G2[kind],key=Math.floor(time*15+(kind==='m
    d[e]=c[0]+(255-c[0])*h;d[e+1]=c[1]+(240-c[1])*h;d[e+2]=c[2]+(225-c[2])*h;d[e+3]=255}}
  o.x.putImageData(o.D,0,0);return o.c}
 return{OUT,draw(o,frac,kind,label){const t=run.time,x=Math.round(o.x),y=Math.round(H-UP),c=kind==='hp'?'255,60,30':'80,160,255';X.imageSmoothingEnabled=false;
- X.drawImage(liquid(kind,Math.max(0,Math.min(1,frac||0)),t),x-R,y-R);X.drawImage(G2[kind].im,x-60,y-80);
+ const f=Math.max(0,Math.min(1,frac||0)),glow=kind==='hp'&&f>0;X.drawImage(liquid(kind,f,t),x-R,y-R);
+ if(glow){/* KRA: the blood glows softly so missing health is easy to see; it fades out below half health */const a=.85+.15*Math.sin(t*2.2),q=X.createRadialGradient(x,y+9,2,x,y+9,R*1.05);q.addColorStop(0,`rgba(255,50,24,${.42*a})`);q.addColorStop(.6,`rgba(230,30,16,${.27*a})`);q.addColorStop(1,`rgba(200,20,10,${.1*a})`);
+  X.save();X.globalCompositeOperation='lighter';X.beginPath();X.rect(x-R,y+R-2*R*f-1,2*R,2*R*f+2);X.clip();X.beginPath();X.arc(x,y,R,0,TAU);X.clip();X.fillStyle=q;X.fillRect(x-R,y-R,2*R,2*R);X.restore()}
+ X.drawImage(G2[kind].im,x-60,y-80);
+ if(glow){const q=X.createRadialGradient(x,y+6,R*.7,x,y+6,R*1.5);q.addColorStop(0,'rgba(255,40,20,0)');q.addColorStop(.3,`rgba(255,40,20,${.2*Math.min(1,f*2)})`);q.addColorStop(1,'rgba(255,40,20,0)');X.save();X.globalCompositeOperation='lighter';X.fillStyle=q;X.fillRect(x-60,y-55,120,95);X.restore()}
  X.save();X.globalCompositeOperation='lighter';EYES[kind].forEach(([ex,ey],n)=>{const gr=X.createRadialGradient(x+ex,y+ey,0,x+ex,y+ey,11);gr.addColorStop(0,`rgba(${c},${.3+.12*Math.sin(t*2.4+n*2.1)})`);gr.addColorStop(1,`rgba(${c},0)`);X.fillStyle=gr;X.fillRect(x+ex-11,y+ey-11,22,22)});X.restore();
  X.font='800 16px Cinzel,serif';X.textAlign='center';X.fillStyle='#f4e6cc';X.strokeStyle='#0a0405';X.lineWidth=4;X.save();X.lineJoin='round';X.strokeText(label,x,y+6);X.restore();X.fillText(label,x,y+6)}}})();
 /* v123: a skill icon on a round button. The icon is always 48 px wide (1 art pixel = 1 px) so it stays sharp; the rest of the button is a dark rim.
