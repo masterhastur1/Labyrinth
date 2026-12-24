@@ -386,7 +386,7 @@ const SKTREES={
    {id:'rs14',n:'Dread',t:'pas',use:'Control',max:6,r:4,c:2,q:['rs9','rs10'],d:'Monsters you ambush, or that carry 3 or more poisons, are slowed for 3 seconds and deal {a} less damage.',v:{a:[2,2,'%','damage reduction']}},
    {id:'rs15',n:'Death Blossom',t:'ult',use:'Damage',max:10,r:5,c:0,q:['rs12','rs13'],d:'Whirl with blades for 4 seconds while you keep moving and attacking. Everything within 3 tiles is cut five times a second for {a} damage, and gains 1 poison each second.',v:{a:[80,5,'%','damage per cut']}},
    {id:'rs16',n:'Nightfall',t:'ult',use:'Control',max:10,r:5,c:2,q:['rs14'],d:'Darkness swallows the room for {a}. You stay hidden the whole time, and the first hit on each monster is an ambush.',v:{a:[5,.5,' seconds','duration']}},
-   {id:'rs17',n:'Shadow Twin',t:'ult',use:'Defence',max:5,r:5,c:3,q:['rs11'],d:'Your shadow steps out and fights beside you for {b}. It copies every attack for {a} damage, and half the monsters chase it instead of you.',v:{a:[38,3,'%','copied damage'],b:[8,1,' seconds','duration']}}]},
+   {id:'rs17',n:'Shadow Twin',t:'ult',use:'Defence',max:5,r:5,c:3,q:['rs11'],d:'Your shadow steps out and fights beside you for {b}. It attacks monsters within 5 tiles by itself and copies your attacks, for {a} damage each, and half the monsters chase it instead of you.',v:{a:[38,3,'%','damage per attack'],b:[8,1,' seconds','duration']}}]},
   {k:'hunt',n:'Huntsman',col:['#f2a65a','#8a4a1c','#261608'],w:'Any weapon',rt:'Wolf, traps and pins',rule:'Your wolf fights until it falls, then you call it again. Traps arm in half a second, spring on the first monster to step close, and you can have 3 out at once. A pinned monster cannot move, but it can still attack what is next to it.',s:[
    {id:'rh0',n:'Call Wolf',t:'act',use:'Damage',max:10,r:0,c:0,q:[],mana:30,cd:20,d:'Call a wolf with 40% of your health. It holds monsters off you and bites once a second for {a} damage.',v:{a:[50,5,'%','bite damage']}},
    {id:'rh1',n:'Snare Trap',t:'act',use:'Control',max:10,r:0,c:1,q:[],mana:12,cd:5,d:'Set a trap that deals 80% damage and pins everything within 1 tile for {a}.',v:{a:[1.5,.1,' seconds','pin time']}},
@@ -1665,7 +1665,10 @@ T.swung=(p,f)=>{if(p.ansL){p.ansL=0;burst(p,p.x,p.y,2,pdmg(p)*tp(p,'wp6'),{soft:
 T.bowShot=p=>bowHeld(save.gear[p.cls])?{basic:1,arrow:1}:{basic:1};
 // attacking or casting: ends hiding (the next hit is an ambush) and the twin copies it
 T.act=p=>{p.actT=now();if(!B(p,'night')&&B(p,'hid')){p.amb={at:null,t:1.5};unhide(p)}
- for(const a of run.allies)if(a.kind==='twin'){const e=near(a.x,a.y,5).find(q=>los(a.x,a.y,q.x,q.y));if(e){ART({k:'slash',x:a.x,y:a.y,x2:e.x,y2:e.y,col:'#b98aff',t:.15});hitEnemy(e,pdmg(p)*tp(p,'rs17'),p,'#c79bff',true,{pet:1})}}};
+ for(const a of run.allies)if(a.kind==='twin'&&twinHit(a))a.cd=atkGap(p)+.1};
+// v202 (KRA): the twin also attacks by itself, at the hero's attack speed, whenever a monster is within 5 tiles. A copied attack restarts its timer, so it does not strike twice while the hero keeps attacking
+const atkGap=p=>p.atkcd/Math.min(1+p.atkMax,(1+p.atkSpd)*T.haste(p));
+function twinHit(a){const p=a.p,e=near(a.x,a.y,5).find(q=>los(a.x,a.y,q.x,q.y));if(!e||p.sanct)return false;a.atkT=.2;a.flip=e.x<a.x;ART({k:'slash',x:a.x,y:a.y,x2:e.x,y2:e.y,col:'#b98aff',t:.15});hitEnemy(e,pdmg(p)*tp(p,'rs17'),p,'#c79bff',true,{pet:1});return true}
 function unhide(p){p.b.hid=0;p.hidT=0;if(rk(p,'rs8'))p.b.shade=3}
 const hide=(p,t)=>{if(!B(p,'hid'))p.hidT=0;p.b.hid=Math.max(p.b.hid||0,t)};
 T.hid=p=>B(p,'hid')||B(p,'night');
@@ -1736,6 +1739,7 @@ T.prey=e=>{let best=null,bd=1e9;for(const p of run.players){if(!p.alive||p.sanct
  for(const a of run.allies){if(a.ghost||a.hp<=0)continue;let d=hyp(a.x-e.x,a.y-e.y);if(d>9)continue;if(a.kind==='giant')d*=.2;else if(a.kind==='twin'){if(e.tw==null)e.tw=Math.random()<.5;d=e.tw?d*.1:1e8}else d*=.8;if(d<bd){bd=d;best=a}}return best};
 T.bodies=()=>run.players.concat(run.allies.filter(a=>!a.ghost));
 function stepAlly(a,dt){const p=a.p;a.t-=dt;a.cd-=dt;a.ifr-=dt;a.flash-=dt;a.atkT=(a.atkT||0)-dt;if(a.t<=0||a.hp<=0||!p.alive){a.dead=true;ring(a.x,a.y,.8,'#8a94a0');return}
+ if(a.kind==='twin'&&a.cd<=0)a.cd=twinHit(a)?atkGap(p):.1;
  const pd=hyp(p.x-a.x,p.y-a.y);if(pd>11){warp(a,p.x,p.y);a.path=null}
  let e=a.kind==='wolf'?run.enemies.find(q=>q.mark>0&&can(q)&&hyp(q.x-p.x,q.y-p.y)<9&&los(a.x,a.y,q.x,q.y)):null;
  if(!e&&!p.sanct){let bd=7;for(const q of run.enemies)if(can(q)){const d=hyp(q.x-a.x,q.y-a.y);if(d<bd&&hyp(q.x-p.x,q.y-p.y)<8&&los(a.x,a.y,q.x,q.y)){bd=d;e=q}}}
@@ -1743,7 +1747,7 @@ function stepAlly(a,dt){const p=a.p;a.t-=dt;a.cd-=dt;a.ifr-=dt;a.flash-=dt;a.atk
  if(e){const d=hyp(e.x-a.x,e.y-a.y)-e.r-a.r;
   if(a.kind==='wolf'&&rk(p,'rh9')&&(a.leap=(a.leap==null?1:a.leap)-dt)<=0&&d<4&&d>.4){a.leap=6;warp(a,e.x-(e.x-a.x)/(d+1)*.6,e.y-(e.y-a.y)/(d+1)*.6);hitEnemy(e,raw(p)*tp(p,'rh9'),p,'#e8d8c0',true,{pet:1});pin(e,1);ring(e.x,e.y,.7,'#e8d8c0')}
   else if(d>(a.reach||.2))go(e.x,e.y,a.spd);if(d<=(a.reach||.2)+.15&&a.cd<=0&&a.bite){a.cd=1;a.atkT=.2;a.flip=e.x<a.x;hitEnemy(e,a.bite(),p,a.col,true,{pet:1});if(a.each)a.each(e)}}
- else if(pd>1.6){if(los(a.x,a.y,p.x,p.y))go(p.x,p.y,a.spd);else{a.pt=(a.pt||0)-dt;if(a.pt<=0||!a.path){a.pt=.5;a.path=pathTo(a.x,a.y,p.x,p.y)}const w=a.path;while(w&&w.length&&hyp(w[0].x-a.x,w[0].y-a.y)<.25)w.shift();if(w&&w.length)go(w[0].x,w[0].y,a.spd)}}}
+ else if(pd>1.6){if(los(a.x,a.y,p.x,p.y))go(p.x,p.y,a.spd);else{a.pathT=(a.pathT||0)-dt;if(a.pathT<=0||!a.path){a.pathT=.5;a.path=pathTo(a.x,a.y,p.x,p.y)}const w=a.path;while(w&&w.length&&hyp(w[0].x-a.x,w[0].y-a.y)<.25)w.shift();if(w&&w.length)go(w[0].x,w[0].y,a.spd)}}}
 
 /* ---- every tick ---- */
 T.reset=r=>{r.art=[];r.shots=[];r.zones=[];r.traps=[];r.later=[];r.allies=(r.allies||[]).filter(a=>a.hp>0);for(const p of r.players){p.draw=0;p.rel=null;p.lastHit=null}};
@@ -4184,11 +4188,12 @@ function menu(){t=Math.max(t,FULL);menuT=0;G.mode='menu'}
 function start(then){t=0;skip=0;done=then;G.mode='title';campEl.classList.add('hidden')}
 return{start,step,render,tap,menu}})();
 
-/* ================= Main loop (fixed 60 Hz simulation) ================= */
+/* ================= Main loop (fixed 60 Hz simulation) =================
+   v202: the next frame is asked for first, so an error in one frame no longer freezes the game for good */
 let last=performance.now(),acc=0;const STEP=1/60;
-function frame(now){const dt=Math.min(.1,(now-last)/1000);last=now;
- if(G.mode==='play'&&!G.paused&&!needRotate()){acc+=dt;while(acc>=STEP&&G.mode==='play'){step(STEP,{0:readInput()});acc-=STEP}}else if(G.mode==='town'&&!needRotate())TOWN.step(dt);else{acc=0;if(G.mode==='title'||G.mode==='menu')TITLESCR.step(dt)}
- render();if(needRotate())rotatePrompt();requestAnimationFrame(frame)}
+function frame(now){requestAnimationFrame(frame);const dt=Math.min(.1,(now-last)/1000);last=now;
+ if(G.mode==='play'&&!G.paused&&!needRotate()){acc+=dt;while(acc>=STEP&&G.mode==='play'){acc-=STEP;step(STEP,{0:readInput()})}}else if(G.mode==='town'&&!needRotate())TOWN.step(dt);else{acc=0;if(G.mode==='title'||G.mode==='menu')TITLESCR.step(dt)}
+ try{render()}catch(err){resize();throw err}if(needRotate())rotatePrompt()}
 function rotatePrompt(){X.fillStyle='rgba(5,4,3,.92)';X.fillRect(0,0,W,H);const cx=W/2,cy=H/2-30;X.save();X.translate(cx,cy);X.rotate(-Math.PI/2*Math.min(1,(performance.now()/1000%2.4)/1.2));X.strokeStyle='#f0c070';X.lineWidth=3;X.strokeRect(-22,-38,44,76);X.fillStyle='#f0c070';X.fillRect(-6,28,12,3);X.restore();
  X.textAlign='center';X.font='800 20px Cinzel,serif';X.fillStyle='#f0c070';X.fillText('Turn your phone sideways',cx,cy+80);X.font='14px Inter,sans-serif';X.fillStyle='#cbb8a0';X.fillText('Landscape mode is on. Turn it off in camp Settings.',cx,cy+106);X.fillText('The game is paused.',cx,cy+126)}
 // title (tap skips) -> main menu -> Continue / New Game / Character Select / Settings
