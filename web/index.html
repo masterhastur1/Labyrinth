@@ -1814,13 +1814,15 @@ F.rb16=p=>{const d=D(p,'rb16');p.draw=1;later(1,()=>{if(!p.alive)return;const f=
 F.rb17=p=>{p.b.gale=tv(p,'rb17')};
 function windShield(p){if(rk(p,'rb14'))shield(p,'wind',tp(p,'rb14'),4)}T.windShield=windShield;
 // ranger: daggers
-F.rs0=p=>{let e=near(p.x,p.y,4).find(e=>los(p.x,p.y,e.x,e.y));if(!e)return false;
- const go=()=>{const dx=e.x-p.x,dy=e.y-p.y,d=hyp(dx,dy)||1,x0=p.x,y0=p.y;ring(p.x,p.y,.7,'#8a5ad8',.3);warp(p,e.x+dx/d*(e.r+.45),e.y+dy/d*(e.r+.45));p.face={x:-dx/d,y:-dy/d};p.lunge=.12;ART({k:'slash',x:x0,y:y0,x2:p.x,y2:p.y,col:'#b98aff',t:.2})};
+F.rs0=p=>{let e=near(p.x,p.y,4).find(e=>los(p.x,p.y,e.x,e.y)),cuts=0;if(!e)return false;
+ const go=()=>{const dx=e.x-p.x,dy=e.y-p.y,d=hyp(dx,dy)||1,x0=p.x,y0=p.y;ring(p.x,p.y,.7,'#8a5ad8',.3);warp(p,e.x+dx/d*(e.r+.45),e.y+dy/d*(e.r+.45));p.face={x:-dx/d,y:-dy/d};p.lunge=.12;cuts=0;ART({k:'shTrail',x:x0,y:y0,x2:p.x,y2:p.y,p,flip:(p.fx||1)<0,t:.45})};
  // KRA: 2 stabs from 3 points, 3 from 7, 4 from 10, each for full damage. They land .07 s apart, so only the first can be an ambush; the hero keeps attacking meanwhile
  // KRA: when the target is dead, the hero flashes on to the nearest monster in sight within 1.5 tiles of it (to that one's edge) and spends the stabs left there; this can chain
  const n=rk(p,'rs0'),d0=D(p,'rs0'),H=knifeHands(p),stab=i=>{if(!p.alive)return;if(i&&!can(e)){const q=near(e.x,e.y,1.5).find(q=>los(e.x,e.y,q.x,q.y));if(!q)return;e=q;go()}
-  const a=Math.atan2(e.y-p.y,e.x-p.x),c=Math.cos(a),s=Math.sin(a),o=(i%2?1:-1)*.3;
-  if(H.length)p.knife={t:.1,h:H[i%H.length],stab:true,a};if(i)ART({k:'slash',x:e.x-c*.5-s*o,y:e.y-s*.5+c*o,x2:e.x+c*.5+s*o,y2:e.y+s*.5-c*o,col:'#b98aff',t:.14});hitEnemy(e,d0,p,null,false,{dag:1})};
+  if(H.length)p.knife={t:.1,h:H[i%H.length],stab:true,a:Math.atan2(e.y-p.y,e.x-p.x)};
+  // looks only (KRA picked "Crossing cuts"): one lasting cut per stab on this monster, a short white blink so each stab reads, and damage numbers side by side
+  ART({k:'shCut',e,x:e.x,y:e.y,i:cuts++,t:.55});const old=new Set(run.fx);hitEnemy(e,d0,p,null,false,{dag:1});e.flash=Math.min(e.flash,.035);
+  const f=run.fx.find(f=>!old.has(f)&&f.kind==='txt'&&/^\d/.test(f.txt));if(f){f.x+=[-.42,.42,-.2,.55][i];f.y+=[-.05,-.3,-.62,-.85][i]}};
  go();stab(0);rep((n>=3)+(n>=7)+(n>=10),.07,i=>stab(i+1),.07)};
 // KRA: 1 poison, 2 from 4 points, 3 from 8
 F.rs4=p=>{const n=rk(p,'rs4'),psn=1+(n>=4)+(n>=8);ART({k:'knives',x:p.x,y:p.y,rad:4,t:.25});for(const e of near(p.x,p.y,4))if(los(p.x,p.y,e.x,e.y)){hitEnemy(e,D(p,'rs4'),p,null,true,{dag:1});poison(p,e,psn)}};
@@ -3168,10 +3170,24 @@ function over(r,S){const t=r.time,u=TS/16;
   else if(a.k==='shards'){for(let i=0;i<14;i++){const q=i/14*TAU,d=(1-k)*a.rad*TS;X.fillStyle=i%2?'#e8f8ff':'#86d4ff';X.fillRect(x+Math.cos(q)*d-u,y+Math.sin(q)*d-u,3*u,3*u)}}
   else if(a.k==='spikes'){const n=11;for(let i=1;i<=n;i++){const v=i/n,h=TS*(.5+.5*hash(i,2))*Math.min(1,k*2,(1-k)*12);spikes(x+(x2-x)*v+(hash(i,7)-.5)*TS*.4,y+(y2-y)*v+TS*.25,h,'#4a98c8','#e8f8ff')}}
   else if(a.k==='knives'){for(let i=0;i<14;i++){const q=i/14*TAU,d=(1-k)*a.rad*TS;drawKnife(x+Math.cos(q)*d,y+Math.sin(q)*d,q,0,u)}}
+  else if(a.k==='shTrail')shadowTrail(a,x,y,x2,y2);
+  else if(a.k==='shCut')shadowCut(a,S);
   else if(a.k==='puff'){for(let i=0;i<8;i++){const q=i/8*TAU;circle(x+Math.cos(q)*(1-k)*TS*.8,y+Math.sin(q)*(1-k)*TS*.5,TS*.32*k,'#3c3248')}}
   else if(a.k==='flash'){X.globalAlpha=k*.6;X.fillStyle='#fffbe0';X.fillRect(0,0,W,H)}
   X.globalAlpha=1}
  if(r.players[0].b.night>0){X.fillStyle='rgba(20,8,40,.35)';X.fillRect(0,0,W,H)}}
+/* Shadow Strike. Both are drawn in square art pixels (q). The teleport is dark and only the stabs are bright, so the two can be told apart. */
+const artPx=(x,y,w,h,c)=>{const q=TS/32;X.fillStyle=c;X.fillRect(Math.round(x/q)*q,Math.round(y/q)*q,w*q,h*q)},unit=v=>Math.max(0,Math.min(1,v));
+// a shadow of the hero stays at the start, another halfway, and smoke puffs at both ends
+function shadowTrail(a,x,y,x2,y2){const q=TS/32,sc=TS/16,SP=SPR[a.p.sprK],r=a.p.r*.95*TS,k=a.t/a.max,g=unit((a.max-a.t)/.3);
+ if(SP)for(let i=2;i>=0;i--){const u=i/3,al=unit(k*1.3-u*.3)*(i?.5:.95),gx=x+(x2-x)*u,gy=y+(y2-y)*u+r;if(al<=0)continue;
+  X.globalAlpha=al*.8;for(const[ox,oy]of[[-q,0],[q,0],[0,-q],[0,q]])blit(tintOf(SP,'#a45cff',0),gx+ox,gy+oy,sc,a.flip);X.globalAlpha=al;blit(SP.frames[0],gx,gy,sc,a.flip);X.globalAlpha=al*.72;blit(tintOf(SP,'#2a0f52',0),gx,gy,sc,a.flip)}
+ if(g<1)for(const[sx,sy]of[[x,y],[x2,y2]])for(let i=0;i<9;i++){const n=i/9*TAU+.4,d=(1-(1-g)*(1-g))*TS*.62,z=Math.ceil((1-g)*7);X.globalAlpha=.85*(1-g);artPx(sx+Math.cos(n)*d,sy+r*.7+Math.sin(n)*d*.45-g*TS*.15,z,z,i%2?'#4a2a78':'#241238')}}
+// one cut per stab, each at its own angle: thick in the middle, sharp at both ends. It follows the monster and stays behind when it dies
+function shadowCut(a,S){const e=a.e,age=a.max-a.t,fresh=age<.1,g=1-(1-unit(age/.06))**2,fade=unit(a.t/.22),an=[-.75,.75,.05,-1.5][a.i%4];if(e.hp>0){a.x=e.x;a.y=e.y}
+ let[cx,cy]=S(a.x,a.y);cy-=TS*.28;const q=TS/32,len=fresh?1.75:1.45,th=fresh?5:3.2*fade+.6,n=Math.round(len*32),c=Math.cos(an),s=Math.sin(an);X.globalAlpha=fade;
+ for(const[col,k]of[[fresh?'#c79bff':'#7a3fd0',1],['#fff',.45]])for(let i=0;i<n*g;i++){const u=i/n,b=th*Math.sin(Math.PI*u),w=Math.max(1,Math.round(b*k*2));if(k<1&&b<1)continue;artPx(cx+c*(u-.5)*len*TS-w*q/2,cy+s*(u-.5)*len*TS-w*q/2,w,w,col)}
+ if(age<.12)for(let k=0;k<6;k++){const w=an+(k-2.5)*.22,d=TS*(.55+age*5);artPx(cx+Math.cos(w)*d,cy+Math.sin(w)*d,3,3,k%2?'#fff':'#c79bff')}}
 // torches for the darkness pass: [x, y, radius in tiles]
 function lights(r,S){const L=[];const add=(x,y,q)=>{const[a,b]=S(x,y);L.push([a,b,q])};for(const s of r.shots)if(['fireball','ball','spark','lance'].includes(s.k))add(s.x,s.y,1.8);for(const z of r.zones)if(['holy','firewall','ruin','embers','trail'].includes(z.k))add(z.x,z.y,z.rad+1.2);for(const a of r.art)if(a.k==='pillar'||a.k==='bolt')add(a.x2!=null?a.x2:a.x,a.y2!=null?a.y2:a.y,1.6);return L}
 // status chips over the health globe
