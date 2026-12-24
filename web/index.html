@@ -3018,9 +3018,9 @@ function hud(){const r=run,p=r.players[0],L=layout(),lv=save.lv[p.cls];
  roundBtn(L.bag,(x,y)=>{X.fillStyle='#8a6a40';X.fillRect(x-8,y-5,16,13);X.strokeStyle='#efe2cc';X.lineWidth=2;X.beginPath();X.arc(x,y-5,5,Math.PI,0);X.stroke()});
  X.font='700 10px Inter,sans-serif';X.textAlign='center';X.fillStyle=r.pack.length>=PACK_MAX?'#ff6b5b':'#f0c070';X.fillText(`${r.pack.length}/${PACK_MAX}`,L.bag.x,L.bag.y+L.bag.r+11);
  // boss bar
- const B=r.boss||(r.sub&&r.sub.mode==='hunt'&&hyp(r.sub.x-p.x,r.sub.y-p.y)<14?r.sub:null);if(B&&(B.active||B.subboss)&&B.hp>0){const by=Math.max(bh,ms)+26,bw=Math.min(W-40,520),bx=(W-bw)/2;
+ const B=r.boss||(r.sub&&r.sub.mode==='hunt'&&hyp(r.sub.x-p.x,r.sub.y-p.y)<14?r.sub:null);if(B&&(B.active||B.subboss)&&B.hp>0){/* KRA: sideways the bar sits on the top edge between pause and bag, clear of the fight; upright it stays under the minimap */const bx=L.land?L.pause.x+L.pause.r+12:Math.max(20,(W-520)/2),bw=L.land?L.bag.x-L.bag.r-12-bx:Math.min(W-40,520),by=L.land?12:Math.max(bh,ms)+26;
   X.fillStyle='rgba(0,0,0,.7)';X.fillRect(bx-2,by-2,bw+4,18);X.fillStyle='#4a0a08';X.fillRect(bx,by,bw,14);X.fillStyle='#d8321e';X.fillRect(bx,by,bw*B.hp/B.maxhp,14);if(B.guarded>r.time){X.strokeStyle='#a9bdd6';X.lineWidth=2;X.strokeRect(bx-2,by-2,bw+4,18)}
-  X.font='700 12px Cinzel,serif';X.fillStyle='#fff';X.fillText(B.title||B.name,W/2,by+11)}
+  X.font='700 12px Cinzel,serif';X.fillStyle='#fff';X.fillText(B.title||B.name,bx+bw/2,by+11)}
  // bottom bar
  const bt=L.hp.y-L.g-8;const gr=X.createLinearGradient(0,bt,0,H);gr.addColorStop(0,'rgba(10,6,4,0)');gr.addColorStop(.35,'rgba(10,6,4,.85)');gr.addColorStop(1,'rgba(10,6,4,.95)');X.fillStyle=gr;X.fillRect(0,bt,W,H-bt);
  globe(L.hp,p.hp/p.maxhp,'#c22a1e','#2a0806',`${Math.ceil(p.hp)}`);
@@ -3053,7 +3053,7 @@ function hud(){const r=run,p=r.players[0],L=layout(),lv=save.lv[p.cls];
  for(const k in input.press)input.press[k]-=1/60;
  if(G.mapBig){const bs=Math.min(W,H)*.86;X.fillStyle='rgba(0,0,0,.35)';X.fillRect(0,0,W,H);X.globalAlpha=.78;drawMap(r,p,(W-bs)/2,(H-bs)/2,bs,1.8);X.globalAlpha=1;
   X.font='600 12px Inter,sans-serif';X.textAlign='center';X.fillStyle='rgba(239,226,204,.7)';X.fillText('Tap anywhere to close',W/2,Math.max(14,(H-bs)/2-8))}
- if(r.msg){X.globalAlpha=Math.min(1,r.msg.t);X.textAlign='center';X.fillStyle=r.msg.col;X.strokeStyle='#000';X.lineWidth=4;const fs=Math.round(Math.min(24,W/17));let y=Math.max(H*.22,r.boss&&r.boss.active&&r.boss.hp>0?Math.max(bh,L.ms)+72:0);
+ if(r.msg){X.globalAlpha=Math.min(1,r.msg.t);X.textAlign='center';X.fillStyle=r.msg.col;X.strokeStyle='#000';X.lineWidth=4;const fs=Math.round(Math.min(24,W/17));let y=Math.max(H*.22,!L.land&&r.boss&&r.boss.active&&r.boss.hp>0?Math.max(bh,L.ms)+72:0);
   r.msg.txt.split(' · ').forEach((t,i)=>{let f=i?Math.round(fs*.68):fs;X.font=`800 ${f}px Cinzel,serif`;while(X.measureText(t).width>W-24&&f>10){f--;X.font=`800 ${f}px Cinzel,serif`}X.strokeText(t,W/2,y);X.fillText(t,W/2,y);y+=f+8});X.globalAlpha=1}
  if(r.over>0){X.fillStyle=`rgba(60,0,0,${.7-r.over*.3})`;X.fillRect(0,0,W,H);X.font='800 34px Cinzel,serif';X.textAlign='center';X.fillStyle='#ff6b5b';X.fillText('You have fallen',W/2,H/2);X.font='600 15px Inter,sans-serif';X.fillStyle='#efe2cc';X.fillText('Everything you carried is lost',W/2,H/2+30)}}
 
