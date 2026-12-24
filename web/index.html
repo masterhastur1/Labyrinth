@@ -532,7 +532,7 @@ const SUPPLY={hpot:{name:'Health potion',d:'Restores 40% health. Drinks itself a
  reveal:{name:'Scroll of Revealing',d:'For the rest of the floor, each hidden door has a 50% chance to glow while you are within 4 tiles of it. If this floor hides a secret room, there is also a 50% chance that you glow purple for 5 seconds.',cost:50000,max:5,col:'#b070ff'}};
 /* ----- Boons: granted by the fountain in large secret rooms. Up to 3, kept until the hero dies (escaping keeps them). */
 const BOONS={mountain:{n:'Blessing of the Mountain',d:'+25% max health'},panther:{n:'Blessing of the Panther',d:'+20% attack speed'},
- dragon:{n:'Blessing of the Dragon',d:'+15% damage'},stag:{n:'Blessing of the Stag',d:'+15% movement speed'},
+ dragon:{n:'Blessing of the Dragon',d:'+15% damage'},stag:{n:'Blessing of the Stag',d:'+25% movement speed'},
  moon:{n:'Blessing of the Moon',d:'+25% cooldown reduction (cap raised to 65%) and +25% ultimate charge'},
  guardian:{n:'Blessing of the Guardian',d:'25% less physical damage and 25% less magic damage taken'},
  sun:{n:'Blessing of the Sun',d:'Dark floors are always lit'},
@@ -760,7 +760,7 @@ function heroStats(k){const c=CLASSES[k],L=save.lv[k].l,u=save.up,g=save.gear[k]
   armor:s.armor,lifeSteal:Math.min(.15,s.lifeSteal),cdr:Math.min(.4,s.cdr+UP_PER.cdr*(u.cdr||0)),ultCharge:s.ultCharge,gf:s.gf+UP_PER.gf*(u.gf||0),mf:s.mf+UP_PER.mf*(u.mf||0)+(isHC()?HC_MF:0),block:Math.min(.5,s.block),immPoison:s.immPoison>0,immBurn:s.immBurn>0,immCold:s.immCold>0,immStun:s.immStun>0,immBleed:s.immBleed>0,immPin:s.immPin>0},B=save.boons&&save.boons[k]||[];
  return boonStats(treeStats(o,k,g),B,s,u)}
 function boonStats(o,B,s,u){const h=b=>B.includes(b);
- if(h('mountain'))o.maxhp=Math.round(o.maxhp*1.25);if(h('dragon'))o.dmg*=1.15;if(h('stag'))o.spd*=1.15;if(h('panther'))o.atkSpd+=.2;
+ if(h('mountain'))o.maxhp=Math.round(o.maxhp*1.25);if(h('dragon'))o.dmg*=1.15;if(h('stag'))o.spd*=1.25;if(h('panther'))o.atkSpd+=.2;
  if(h('moon')){o.cdr=Math.min(.65,s.cdr+UP_PER.cdr*(u.cdr||0)+.25);o.ultCharge+=.25}if(h('pathfinder')){o.mf+=.2;o.gf+=.2}return o}
 const armorDR=a=>a/(a+60+DIFF.armor*(run?run.depth:1));
 
