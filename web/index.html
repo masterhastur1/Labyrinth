@@ -878,11 +878,11 @@ function genFloor(seed,depth,boss,cond){
  open.forEach(r=>{
   const ns=(R()<.55+depth*.05?1:0)+(depth>=4&&R()<.3?1:0)+(fl.curse==='nest'?1:0);
   for(let k=0;k<ns;k++)if(!putSpawner(r))spMoved++;
-  const nm0=ri(1,Math.min(7,2+Math.floor(depth/4)))*1.56,nm=Math.floor(nm0)+(R()<nm0%1?1:0);/* +30% then +20% per room (x1.56) */for(let k=0;k<nm;k++){const s=spot(r);if(s){const ty=pick(tbl);const af=aff();fl.monsters.push({type:ty,x:s.x,y:s.y,aff:af});if(isHorde(af))hordes.push([r,s]);if(ty==='hound')for(let q=0;q<2;q++){const h=spot(r);if(h)fl.monsters.push({type:'hound',x:h.x,y:h.y,aff:null})}}}
+  const nm0=ri(1,Math.min(7,2+Math.floor(depth/4)))*1.56,nm=Math.floor(nm0)+(R()<nm0%1?1:0);/* +30% then +20% per room (x1.56) */for(let k=0;k<nm;k++){const s=spot(r);if(s){const ty=pick(tbl);const af=aff();fl.monsters.push({type:ty,x:s.x,y:s.y,aff:af});if(isHorde(af))hordes.push([r,s]);if(ty==='hound')for(let q=0;q<2;q++){const h=spot(r);if(h)fl.monsters.push({type:'hound',x:h.x,y:h.y,aff:null,pack:!!af})}}}
   const ng=ri(1,3);for(let k=0;k<ng;k++){const s=spot(r);if(s)fl.pickups.push({kind:'gold',x:s.x+.5,y:s.y+.5,v:Math.round(ri(3,8)*(1+.15*depth))})}
   if(!scrollPlaced&&R()<.08*scarce(depth,20)){const s=spot(r);if(s){fl.pickups.push({kind:'scroll',x:s.x+.5,y:s.y+.5});scrollPlaced=true}}});
  while(spMoved>0&&moveSpawner())spMoved--;
- for(let pk=0;pk<3;pk++)if(open.length&&depth>=2&&R()<.35+.04*depth){const r=pick(open),s=spot(r);if(s){const af=[pick(AFFIXES)];fl.monsters.push({type:depth>=3?'brute':'grunt',x:s.x,y:s.y,aff:af});if(isHorde(af))hordes.push([r,s]);else for(let k=0;k<2;k++){const m=spot(r);if(m)fl.monsters.push({type:pick(tbl),x:m.x,y:m.y,aff:null})}}}
+ for(let pk=0;pk<3;pk++)if(open.length&&depth>=2&&R()<.35+.04*depth){const r=pick(open),s=spot(r);if(s){const af=[pick(AFFIXES)];fl.monsters.push({type:depth>=3?'brute':'grunt',x:s.x,y:s.y,aff:af});if(isHorde(af))hordes.push([r,s]);else for(let k=0;k<2;k++){const m=spot(r);if(m)fl.monsters.push({type:pick(tbl),x:m.x,y:m.y,aff:null,pack:true})}}}
  // Condemned: a named champion with 3-5 minions (9-15 with Horde) sharing its first trait other than Horde. How many a floor gets (cond: 0, 1 or 2) is decided per run (see nextFloor).
  // v150 (KRA): two packs keep at least PACK_GAP other rooms between them on every walking route. If no room is far enough, the second pack is left out.
  // roomSteps: for each room, the fewest rooms entered on the way from room a (2 rooms between = 3 steps)
@@ -900,7 +900,7 @@ function genFloor(seed,depth,boss,cond){
   for(const rr of rs){s=spot(rr);if(s){r=rr;break}}if(s){packR=r;
   /* v174 (KRA): any regular monster of this depth can lead, all types equally likely */fl.monsters.push({type:pick([...new Set(tbl)]),x:s.x,y:s.y,aff:affs,cond:`${pick(CNAMES)} ${pick(CTITLE[affs[0]])}`});
   const mins=isHorde(affs)?packSpots(r,s,nmin):Array.from({length:nmin},()=>spot(r));for(const m of mins)if(m)fl.monsters.push({type:pick(tbl),x:m.x,y:m.y,aff:[share],minion:true})}}
- for(const[r,s]of hordes)for(const m of packSpots(r,s,HORDE_N))fl.monsters.push({type:pick(tbl),x:m.x,y:m.y,aff:null});
+ for(const[r,s]of hordes)for(const m of packSpots(r,s,HORDE_N))fl.monsters.push({type:pick(tbl),x:m.x,y:m.y,aff:null,pack:true});
  const nc=3*(ri(1,2)+(depth>=4?1:0))+(R()<.3?1:0);
  for(let k=0;k<nc&&open.length;k++){const s=spot(pick(open));if(!s)continue;const roll=R();fl.chests.push({x:s.x,y:s.y,tier:roll<.06+.01*depth?2:roll<.35?1:0})}
  while(fl.spawners.length<6&&moveSpawner());
@@ -1072,6 +1072,7 @@ const lootQ=()=>(run.fl.curse?.25:0)+Math.max(0,...run.players.map(p=>p.mf||0));
 
 function makeEnemy(type,x,y,src,aff,o){o=o||{};const T=ETYPES[type],d=run.depth,xm=1+.15*(d-1),affs=aff?(Array.isArray(aff)?aff:[aff]):[];
  const e={type,beh:T.beh,split:T.split,flaming:!!T.burns,bleeds:T.bleeds||0,x,y,r:T.r,hp:T.hp*monHP(d),spd:T.spd*(1+.02*d)*(run.fl.curse==='frenzy'?1.3:1),dmg:T.dmg*monDMG(d),cd:.6+Math.random()*.6,flash:0,slow:0,src,col:T.col,ranged:!!T.ranged,gold:T.gold,xp:T.xp*xm,wob:Math.random()*6.28};
+ if(o.pack)e.pack=true;// plain follower of an elite pack: only the ultimate charge it gives differs
  if(affs.length){e.affs=affs;
   if(o.minion){e.minion=true;e.hp*=1.6;e.dmg*=1.15;e.xp*=1.5;e.gold=0}
   else{e.elite=affs.join(' · ');e.hp*=3;e.dmg*=1.3;e.r*=1.25;e.gold*=5;e.xp*=4}
@@ -1298,7 +1299,12 @@ function useSkill(p,i){const k=p.skills[i],S=SKILLS[k];if(!k)return;
  const c=skCharge(p,k);if(!c.have)return;if(!TR.usable(p,k)){noTool(k);return}
  if(S.ch&&p.dash&&p.dash.k===k){p.dash.next=i;return}/* a quick second tap waits for the first dash to finish instead of cutting it short */
  if(TR.cast(p,k,SKILL_FN[k])){p.scd[k]=Math.max(0,p.scd[k]||0)+c.one;if(S.ch&&p.dash)p.dash.k=k}}
-function useUlt(p){if(p.ult<100||p.iceb>0)return;if(!TR.usable(p,p.ultK)){noTool(p.ultK);return}if(!TR.cast(p,p.ultK,SKILL_FN[p.ultK]))return;p.ult=0;toast(ULTS[p.ultK].name+'!')}
+/* Ultimate charge (KRA, v194), in % of the gauge per kill. Every member of an elite pack counts as an elite; a champion's pack has its own values.
+   Nothing charges, kills or time, while the hero's ultimate is still going (TR.ulting). ULT_TAIL keeps that up a moment longer, for its last missiles and meteors in the air. */
+const ULT_KILL={boss:25,sub:15,champ:5,champMin:1,spawner:1,elite:.8,normal:.4},ULT_TAIL=.7;
+const ultGain=e=>e.boss?ULT_KILL.boss:e.subboss?ULT_KILL.sub:e.cond?ULT_KILL.champ:e.spawner?ULT_KILL.spawner:e.minion?ULT_KILL.champMin:e.elite||e.pack?ULT_KILL.elite:ULT_KILL.normal;
+function chargeUlt(p,n){if(!(p.ultT>0))p.ult=Math.min(100,p.ult+n*(1+p.ultCharge))}
+function useUlt(p){if(p.ult<100||p.iceb>0)return;if(!TR.usable(p,p.ultK)){noTool(p.ultK);return}if(!TR.cast(p,p.ultK,SKILL_FN[p.ultK]))return;p.ult=0;p.ultT=Math.max(p.ultT||0,ULT_TAIL);toast(ULTS[p.ultK].name+'!')}
 // Drinks a potion if it is off cooldown and would do something; says whether it did. The caller takes the potion from the belt or the floor.
 // each potion type has its own fixed 3 s cooldown; cooldown reduction does not apply
 const POT_CD=3;
@@ -1438,7 +1444,7 @@ function step(dt,cmds){const r=run;if(r.ended)return;r.time+=dt;r.shake=Math.max
  // players
  for(const p of r.players){p.ifr-=dt;p.flash-=dt;p.swing-=dt;if(p.knife&&(p.knife.t-=dt)<=0)p.knife=null;p.lunge=(p.lunge||0)-dt;p.spin=(p.spin||0)-dt;if(!p.alive)continue;
   const c=cmds[p.slot]||{};
-  p.mana=Math.min(p.maxmana,p.mana+p.mreg*dt);p.ult=Math.min(100,p.ult+dt*.2*(1+p.ultCharge));p.berserk-=dt;p.pcd.hpot-=dt;p.pcd.mpot-=dt;
+  p.mana=Math.min(p.maxmana,p.mana+p.mreg*dt);p.ultT=TR.ulting(p)?Math.max(p.ultT||0,ULT_TAIL):Math.max(0,(p.ultT||0)-dt);chargeUlt(p,dt*.2);p.berserk-=dt;p.pcd.hpot-=dt;p.pcd.mpot-=dt;
   // status effects: poison stacks and burn tick down; chill stacks decay one by one; freeze then 4 s immunity
   let dot=0;p.poison=p.poison.filter(z=>(z.t-=dt)>0);for(const z of p.poison)dot+=z.dps;
   if(p.burn){p.burn.t-=dt;if(p.burn.t<=0)p.burn=null;else dot+=p.burn.dps}
@@ -1538,7 +1544,7 @@ function step(dt,cmds){const r=run;if(r.ended)return;r.time+=dt;r.shake=Math.max
   gore(e,e.unstable?1.8:1);
   if(e.split&&!e.minion)for(let q=0;q<2;q++){const a=Math.random()*TAU,nx=e.x+Math.cos(a)*.5,ny=e.y+Math.sin(a)*.5;if(!blocked(nx,ny,.22)){const q=makeEnemy(e.split,nx,ny,null,null);if(e.xpk!=null)q.xp*=e.xpk;es.push(q)}}
   if(e.unstable)r.bombs.push({x:e.x,y:e.y,t:3,max:3,rad:2.5,dmg:e.dmg*3,by:'the exploding corpse of '+foeName(e),key:sprKey(e),r:e.r,big:e.big,flip:r.players[0].x<e.x});else fx({kind:'corpse',key:sprKey(e),x:e.x,y:e.y,r:e.spawner?e.r*1.15:e.r*.95,big:e.boss||e.subboss?e.big:0,flip:r.players[0].x<e.x,t:.5,max:.5});
-  for(const p of r.players)if(p.alive)p.ult=Math.min(100,p.ult+(e.boss?25:e.subboss?12:e.elite?4:e.spawner?2:.4)*(1+p.ultCharge));
+  for(const p of r.players)if(p.alive)chargeUlt(p,ultGain(e));
   if(e.boss){r.pickups.push({kind:'gold',x:e.x,y:e.y,v:Math.round(e.gold*gm)});bossDefeated(e)}
   else if(e.subboss)FLN.died(e);
   else if(e.risen)fx({kind:'ring',x:e.x,y:e.y,col:'#54dcf4',t:.3,max:.3,rad:.6});
@@ -1570,7 +1576,8 @@ const say=(o,txt,col)=>fx({kind:'txt',x:o.x,y:o.y-.75,txt,col});
 const ring=(x,y,rad,col,t)=>fx({kind:'ring',x,y,col,t:t||.35,max:t||.35,rad});
 const ART=(o)=>{o.max=o.t;run.art.push(o)};
 const near=(x,y,rad)=>run.enemies.filter(e=>can(e)&&hyp(e.x-x,e.y-y)<rad+e.r).sort((a,b)=>hyp(a.x-x,a.y-y)-hyp(b.x-x,b.y-y));
-const later=(t,fn)=>run.later.push({t,n:1,fn}),rep=(n,every,fn,first)=>run.later.push({t:first==null?0:first,n,every,fn,i:0});
+let ultBy=null;/* the hero whose ultimate is being cast: what it queues belongs to it */
+const later=(t,fn)=>run.later.push({t,n:1,fn,u:ultBy}),rep=(n,every,fn,first)=>run.later.push({t:first==null?0:first,n,every,fn,i:0,u:ultBy});
 // damage of p's hits without and with what the weapon trees add
 const raw=p=>p.dmg*(p.berserk>0?1.6:1)*(B(p,'ramp')?1.4:1);
 const weap=p=>1+tp(p,'wa1')+tp(p,'wp0')+tp(p,'rb6')+tp(p,'rs6')+(rk(p,'bow')?(p.foc||0)*.01:0);
@@ -1864,16 +1871,21 @@ F.ml5=p=>{const x=p.x,y=p.y;dash(p,p.face,5,22,{fn:e=>stun(e,.5)});p.b.bstep=3;l
 F.ml0=p=>{const t=findTarget(p,p.range+1);if(!t)return false;aim(p,p.range+1);const n=rk(p,'ml0'),done=new Set();let x=p.x,y=p.y,e=t,d=D(p,'ml0');for(let i=0;i<=3+(n>=4)+(n>=7)+(n>=10)&&e;i++){bolt(x,y,e.x,e.y,1.4);done.add(e);x=e.x;y=e.y;hitEnemy(e,d,p,'#ffe45c',i>0,{bolt:1});d*=.85;e=near(x,y,4.5).find(q=>!done.has(q)&&los(x,y,q.x,q.y))}};
 F.ml7=p=>{const f=aim(p,8),d=D(p,'ml7');shot(p,{k:'ball',a:ang(f),sp:1.6,life:4,r:.35,bounce:9,zap:s=>{for(const e of near(s.x,s.y,3.5).slice(0,3)){bolt(s.x,s.y,e.x,e.y);hitEnemy(e,d,p,'#ffe45c',true,{bolt:1});if(Math.random()<.05)stun(e,1)}}})};
 F.ml10=p=>{const d=D(p,'ml10');rep(20,.25,()=>{const L=near(p.x,p.y,7);if(!L.length||!p.alive)return;const e=rand(L);bolt(e.x+.4,e.y-7,e.x,e.y,2);hitEnemy(e,d,p,'#ffe45c',true,{bolt:1});if(Math.random()<.2)stun(e,1)})};
-F.ml17=p=>{const d=Dn(p,300),t=tv(p,'ml17');run.shake=.6;ART({k:'flash',x:p.x,y:p.y,t:.3});bolt(p.x,p.y-9,p.x,p.y,4);for(const e of run.enemies)if(can(e)&&Math.abs(e.x-p.x)<W/2/TS&&Math.abs(e.y-p.y)<H/2/TS&&run.explored[Math.floor(e.y)*run.fl.w+Math.floor(e.x)]&&los(p.x,p.y,e.x,e.y)){bolt(e.x+.3,e.y-6,e.x,e.y,1.6);hitEnemy(e,d,p,'#ffe45c',true,{bolt:1,soft:1});stun(e,t,true)}};
+F.ml17=p=>{const d=Dn(p,300),t=tv(p,'ml17');p.ultT=t;/* no charge while its stun lasts */run.shake=.6;ART({k:'flash',x:p.x,y:p.y,t:.3});bolt(p.x,p.y-9,p.x,p.y,4);for(const e of run.enemies)if(can(e)&&Math.abs(e.x-p.x)<W/2/TS&&Math.abs(e.y-p.y)<H/2/TS&&run.explored[Math.floor(e.y)*run.fl.w+Math.floor(e.x)]&&los(p.x,p.y,e.x,e.y)){bolt(e.x+.3,e.y-6,e.x,e.y,1.6);hitEnemy(e,d,p,'#ffe45c',true,{bolt:1,soft:1});stun(e,t,true)}};
 F.ml11=p=>{p.b.eye=tv(p,'ml11');p.eyeS=new Set();p.statA=nodeVal('ml2',Math.max(1,rk(p,'ml2')))/100};
 // may this button be used now? Skills from a tree need its weapon or shield in hand
 T.usable=(p,k)=>!NODE[k]||treeOn(NODE[k].tree,save.gear[p.cls]);
 // before and after a cast
+/* is p's ultimate still going? Its time on the hero, blows still to come, its patches, traps and companions, and monsters still held by Absolute Zero.
+   A new ultimate needs its buff, patch, trap or companion added here. Burns, bleeds and poison it leaves on monsters don't count. */
+const ULT_B=['dance','pguard','ramp','feast','uwall','oath','gale','blos','night','last','inf','eye'],ULT_Z=['ruin','embers','blizzard'],ULT_A=['twin','ghost','giant'];
+T.ulting=p=>{const r=run;return p.berserk>0||!!p.rain||!!p.meteor||ULT_B.some(k=>B(p,k))||r.later.some(l=>l.u===p)||r.zones.some(z=>z.p===p&&ULT_Z.includes(z.k))||r.traps.some(t=>t.p===p&&t.k==='kill')
+ ||r.allies.some(a=>a.p===p&&ULT_A.includes(a.kind))||r.enemies.some(e=>e.az&&e.az.p===p&&e.frz>0&&e.hp>0)};
 T.cast=(p,k,fn)=>{const N=NODE[k],tr=N?N.tree.k:'';T.mul=1;let free=false;
  if(tr==='bolt'&&N.t==='act'&&rk(p,'ml9')&&(p.surge||0)>=4){T.mul=2;free=true}
  if(k==='rb0'&&rk(p,'rb12')&&p.foc>=10)free=true;
  if(!free&&SKILLS[k]&&p.mana<SKILLS[k].cost){T.mul=1;toast('Not enough mana','#6aa8ff');return false}
- const quiet=['rs5','rs7','rh8'].includes(k)||!N&&['charge','roll','blink'].includes(k),hid=p.b.hid,amb=p.amb;if(!quiet)T.act(p);let ok;try{ok=fn(p)}finally{T.mul=1}
+ const quiet=['rs5','rs7','rh8'].includes(k)||!N&&['charge','roll','blink'].includes(k),hid=p.b.hid,amb=p.amb;if(!quiet)T.act(p);let ok;if(N&&N.t==='ult')ultBy=p;try{ok=fn(p)}finally{T.mul=1;ultBy=null}
  if(ok===false){if(!quiet){p.b.hid=hid;p.amb=amb}toast('No target in reach','#cbb8a0');return false}
  if(!free&&SKILLS[k])p.mana-=SKILLS[k].cost;
  if(tr==='bolt'){p.b.quick=2;if(N.t==='act'&&rk(p,'ml9'))p.surge=free?0:(p.surge||0)+1}if(tr==='fire'&&rk(p,'mf15'))p.b.haze=3;if(k==='roll')windShield(p);return true};
