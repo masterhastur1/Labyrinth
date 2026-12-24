@@ -891,6 +891,21 @@ function genFloor(seed,depth,boss,cond){
   // stairs in a far corner, the boss waiting in the dark at the far end, well out of sight of the door
   fl.stairs={x:bx<bossRoom.cx?bossRoom.x+bossRoom.w-2:bossRoom.x+1,y:bottom?bossRoom.y+1:bossRoom.y+bossRoom.h-2};fl.stairsList=[fl.stairs];
   fl.bossPos={x:bossRoom.cx+.5,y:(bottom?bossRoom.y+2:bossRoom.y+bossRoom.h-3)+.5}}
+ // v204 (KRA): scraps of 1-3 wall tiles left standing at the edge of a room are hard to see. They are cleared, and where the room has space
+ // a solid block (2x2, 3x2 or 2x3) stands nearby instead, always with 2 clear tiles all around it, a lit torch on its front and candles on top (fl.blocks). Scraps between hallways only are left alone.
+ fl.blocks=[];
+ {const seen=new Uint8Array(FW*FH),busy=[...fl.stairsList,fl.start,...(fl.portal?[fl.portal]:[])],had=new Set();
+  for(let i0=FW+1;i0<t.length-FW-1;i0++){if(t[i0]!==1||seen[i0])continue;const c=[i0];seen[i0]=1;let door=false;
+   for(let h=0;h<c.length;h++)for(let dy=-1;dy<2;dy++)for(let dx=-1;dx<2;dx++){const j=c[h]+dy*FW+dx;if(t[j]===2)door=true;else if(t[j]===1&&!seen[j]){seen[j]=1;c.push(j)}}
+   if(c.length>3||door)continue;
+   const px=i0%FW,py=(i0/FW)|0,r=rooms.find(q=>c.some(i=>DIRS.some(D=>{const x=i%FW+D[0],y=((i/FW)|0)+D[1];return x>=q.x&&x<q.x+q.w&&y>=q.y&&y<q.y+q.h})));if(!r)continue;
+   for(const i of c)t[i]=0;
+   if(had.has(r)||safes.includes(r)||r===bossRoom)continue;
+   const[w,h]=[[2,2],[3,2],[2,3]][ri(0,2)],at=[];
+   for(let y=r.y;y<=r.y+r.h-h;y++)for(let x=r.x;x<=r.x+r.w-w;x++){if(Math.max(Math.abs(x-px),Math.abs(y-py))>5||r.cx>=x&&r.cx<x+w&&r.cy>=y&&r.cy<y+h)continue;
+    if(busy.some(q=>q.x>x-3&&q.x<x+w+2&&q.y>y-3&&q.y<y+h+2))continue;
+    let ok=true;for(let v=y-2;v<y+h+2&&ok;v++)for(let u=x-2;u<x+w+2&&ok;u++)if(u<1||v<1||u>FW-2||v>FH-2||t[v*FW+u]!==0)ok=false;if(ok)at.push([x,y])}
+   if(at.length){const[x,y]=at[ri(0,at.length-1)];for(let v=y;v<y+h;v++)for(let u=x;u<x+w;u++){t[v*FW+u]=1;seen[v*FW+u]=1}fl.blocks.push({x,y,w,h,lit:(y+h-1)*FW+x+(w>>1)});had.add(r)}}}
  const used=new Set(fl.stairsList.map(q=>q.y*FW+q.x));if(fl.portal)used.add(fl.portal.y*FW+fl.portal.x);
  const spot=r=>{for(let k=0;k<20;k++){const x=ri(r.x+1,r.x+r.w-2),y=ri(r.y+1,r.y+r.h-2),i=y*FW+x;if(!used.has(i)&&!t[i]){used.add(i);return{x,y}}}return null};
  fl.spawners=[];fl.pickups=[];fl.monsters=[];fl.chests=[];
@@ -956,7 +971,7 @@ function genFloor(seed,depth,boss,cond){
  const cultC=others.filter(r=>r!==bossRoom&&!fl.stairsList.some(q=>inR(r,q))&&!(fl.portal&&inR(r,fl.portal)));
  const cult=bossRoom&&bossRoom!==far?[bossRoom]:[];while(cult.length<2+(depth>=8?1:0)&&cultC.length)cult.push(cultC.splice(Math.floor(R()*cultC.length),1)[0]);
  const floorAt=(x,y)=>t[y*FW+x]===0;
- for(const r of cult){const ring=r.w>=6&&r.h>=6||r===bossRoom&&r.w>=5&&r.h>=5;if(ring)fl.circles.push({x:r.cx-1,y:r.cy-1});
+ for(const r of cult){const ring=(r.w>=6&&r.h>=6||r===bossRoom&&r.w>=5&&r.h>=5)&&[-1,0,1].every(a=>[-1,0,1].every(b=>floorAt(r.cx+a,r.cy+b)));if(ring)fl.circles.push({x:r.cx-1,y:r.cy-1});
   const ng=ri(3,5);for(let k=0,tries=0;k<ng&&tries<30;tries++){const x=ri(r.x,r.x+r.w-1),y=ri(r.y,r.y+r.h-1),i=y*FW+x;if(!floorAt(x,y)||fl.deco.has(i)||ring&&Math.abs(x-r.cx)<=1&&Math.abs(y-r.cy)<=1)continue;fl.deco.set(i,{k:'gF',v:ri(0,5)});k++}
   const wf=[];for(let x=r.x;x<r.x+r.w;x++){const i=(r.y-1)*FW+x;if(isFront(i))wf.push(i)}
   const nw=Math.min(wf.length,ri(1,3));for(let k=0;k<nw;k++){const i=wf.splice(Math.floor(R()*wf.length),1)[0];fl.deco.set(i,{k:'gW',v:ri(0,5),glow:true})}}
@@ -996,6 +1011,8 @@ function genFloor(seed,depth,boss,cond){
  const tops=scand.filter(z=>z[1]!=='n'),nc3=ri(3,5);for(let k=0;k<nc3&&tops.length;k++){const[i,,ox,oy]=tops[Math.floor(R()*tops.length)],o=i+oy*FW+ox;if(t[i]===1&&t[o]===0&&!fl.smask[o]&&!fl.smask[i+FW]&&!fl.deco.has(i))fl.deco.set(i,{k:'crack',v:ri(0,1)})}
  const vin=[...fl.deco].filter(([i,v])=>v.k==='vine'&&fl.deco.get(i-1)&&fl.deco.get(i-1).k==='vine'&&fl.deco.get(i+1)&&fl.deco.get(i+1).k==='vine').map(z=>z[0]);
  const ng2=ri(2,4);for(let k=0;k<ng2&&vin.length;k++)fl.deco.delete(vin.splice(Math.floor(R()*vin.length),1)[0]);
+ for(const b of fl.blocks)for(let y=b.y;y<b.y+b.h;y++)for(let x=b.x;x<b.x+b.w;x++)fl.deco.delete(y*FW+x);// no cracks or glyphs on the blocks
+ for(const b of fl.blocks)if(R()<.5)for(let x=b.x;x<b.x+b.w;x++){const i=(b.y+b.h-1)*FW+x;if(i!==b.lit)vineAt(i)}// half of them are overgrown (KRA)
  /* small fountains: 25% a red one (full health) and 25% a blue one (full mana), one use each */
  fl.wells=[];for(const kind of ['hp','mp'])if(R()<.25&&open.length){for(let tr=0;tr<6;tr++){const r=open[Math.floor(R()*open.length)];if(r.w<3||r.h<3||fl.wells.some(w=>Math.abs(w.x-r.cx)<6&&Math.abs(w.y-r.cy)<6))continue;const s=spot(r);if(s){fl.wells.push({x:s.x,y:s.y,kind,used:false});break}}}
  return fl}
@@ -1359,6 +1376,14 @@ function lootBase(cls){const all=Object.keys(BASES).filter(k=>!BASES[k].quest),h
 const gearBase=cls=>{let b;do b=lootBase(cls);while(JEWEL.includes(b));return b};// the same, but never jewelry or a trinket
 function lootItem(depth,cls,o){const lvl=save.lv[cls].l,r=Math.max(o.minRar||0,o.rar!=null?o.rar:rollRarity((o.q||0)+depth*.04));
  const l=r>=5&&Math.random()<.5?lvl+1+Math.floor(Math.random()*5):lvl;return genItem(l,Object.assign({},o,{rar:r,base:o.base||lootBase(cls)}))}
+// v204 (KRA): loot never stays in a wall, whatever dropped it. Anything in a wall tile moves to the nearest open floor (ties go to the hero's side,
+// never into a sealed secret room), and new loot keeps a little distance from wall edges.
+function freeLoot(k,p){const fl=run.fl;let tx=Math.floor(k.x),ty=Math.floor(k.y);const inWall=wall(tx,ty);if(!inWall&&k.placed)return;k.placed=true;
+ if(inWall){const sec=fl.smask[Math.floor(p.y)*fl.w+Math.floor(p.x)];let b=null,bd=1e9;
+  for(let R=1;R<=14&&!(b&&bd<R-1);R++)for(let y=ty-R;y<=ty+R;y++)for(let x=tx-R;x<=tx+R;x++){if(Math.max(Math.abs(x-tx),Math.abs(y-ty))!==R||wall(x,y)||(fl.smask[y*fl.w+x]&&!sec))continue;
+   const d=hyp(Math.max(x-k.x,0,k.x-x-1),Math.max(y-k.y,0,k.y-y-1))+.001*hyp(x+.5-p.x,y+.5-p.y);if(d<bd){bd=d;b=[x,y]}}
+  if(!b){k.x=p.x;k.y=p.y;return}[tx,ty]=b}
+ const m=.25;k.x=Math.max(tx+(wall(tx-1,ty)?m:.01),Math.min(tx+1-(wall(tx+1,ty)?m:.01),k.x));k.y=Math.max(ty+(wall(tx,ty-1)?m:.01),Math.min(ty+1-(wall(tx,ty+1)?m:.01),k.y))}
 function dropItem(x,y,q,o){run.pickups.push({kind:'item',it:lootItem(run.depth,run.players[0].cls,Object.assign({q:q+lootQ()},o||{})),x:x+(Math.random()-.5)*.6,y:y+(Math.random()-.5)*.6,delay:.3})}
 function openChest(c){c.open=true;run.chests++;const d=run.depth,gm=(1+.15*d)*goldMul();
  const loot=[],items=[],g=n=>{for(let i=0;i<n;i++)loot.push({kind:'gold',v:Math.round((4+Math.random()*8)*gm*(1+c.tier))})};
@@ -1511,7 +1536,7 @@ function step(dt,cmds){const r=run;if(r.ended)return;r.time+=dt;r.shake=Math.max
     const tg=near.length?rand(near):{x:p.x+p.face.x*3+(Math.random()-.5)*3,y:p.y+p.face.y*3+(Math.random()-.5)*3};
     r.haz.push({x:tg.x,y:tg.y,t:.6,max:.6,dmg:pdmg(p)*1.35,rad:1.6,p})}if(p.meteor.t<=0)p.meteor=null}
   const mR=magR(save.up.mag||0);
-  for(const k of r.pickups){if(k.taken)continue;if(k.delay>0){k.delay-=dt;continue}
+  for(const k of r.pickups){if(k.taken)continue;if(!(k.pull&&mR>0&&hyp(p.x-k.x,p.y-k.y)<mR))freeLoot(k,p);if(k.delay>0){k.delay-=dt;continue}
    if(k.kind==='gold'&&mR>0){const d=hyp(p.x-k.x,p.y-k.y);if(d<mR&&d>.05){k.pull=Math.min(18,(k.pull||3)+dt*30);const st=Math.min(d,k.pull*dt);k.x+=(p.x-k.x)/d*st;k.y+=(p.y-k.y)/d*st}}
    if(hyp(k.x-p.x,k.y-p.y)>p.r+.35)continue;
    if(k.kind==='gold'){const v=Math.round(k.v*GOLD_PILE*(1+p.gf));r.gold+=v;fx({kind:'txt',x:k.x,y:k.y-.4,txt:'+'+v,col:'#f0c070'});k.taken=true}
@@ -2304,7 +2329,7 @@ XF.add('tallow',(()=>{const D={hp:1500,dmg:20,
  const swing=(e,tp,k)=>{const o=D[k];B.begin(e,k,o,tp,t=>[{k:'arc',x:e.x,y:e.y,rad:o.rad,a:dir(e,t),arc:o.arc}],s=>{run.shake=Math.max(run.shake,.2);B.strike(e,s.w,o.k)})};
  const torchAt=(f,i)=>f.t[i]===1&&f.t[i+f.w]!==1&&!(f.deco&&f.deco.get(i))&&((i%f.w)*73856093^(i/f.w|0)*19349663)>>>0;
  // the wall torches in sight of either of them go out until she is dead
- function snuffTorches(e,tp){const f=run.fl,S=f.snuffed=f.snuffed||new Set(),R=D.snuff.see;for(const p of[tp,e])for(let y=Math.max(1,Math.floor(p.y-R));y<Math.min(f.h-1,p.y+R);y++)for(let x=Math.max(1,Math.floor(p.x-R));x<Math.min(f.w-1,p.x+R);x++){const i=y*f.w+x,h=torchAt(f,i);if(h===false||h%17||S.has(i)||hyp(x+.5-p.x,y+1.3-p.y)>R||!los(p.x,p.y,x+.5,y+1.3))continue;S.add(i);fx({kind:'ring',x:x+.5,y:y+.4,col:'#8a94a0',t:.5,max:.5,rad:.5})}}
+ function snuffTorches(e,tp){const f=run.fl,S=f.snuffed=f.snuffed||new Set(),R=D.snuff.see;for(const p of[tp,e])for(let y=Math.max(1,Math.floor(p.y-R));y<Math.min(f.h-1,p.y+R);y++)for(let x=Math.max(1,Math.floor(p.x-R));x<Math.min(f.w-1,p.x+R);x++){const i=y*f.w+x,h=torchAt(f,i);if(h===false||(blockLit(f,i)??h%17===0)===false||S.has(i)||hyp(x+.5-p.x,y+1.3-p.y)>R||!los(p.x,p.y,x+.5,y+1.3))continue;S.add(i);fx({kind:'ring',x:x+.5,y:y+.4,col:'#8a94a0',t:.5,max:.5,rad:.5})}}
  const snuff=(e,tp)=>B.begin(e,'snuff',D.snuff,tp,()=>[],s=>{e.dark=D.snuff.t;e.sk=.8;snuffTorches(e,tp);run.shake=Math.max(run.shake,.2);toast('She snuffs out the light','#b8a88a')});
  function flame(x,y,z,h,seed){const n=Math.floor(run.time*10+seed*3.7),k=h+(n%3===0?1:0),j=n%4===1?z*.5:n%4===3?-z*.5:0;X.fillStyle='#e8580e';X.fillRect(x-z,y-k*z,z*2,k*z);X.fillStyle='#ffa82a';X.fillRect(x-z+j*.5,y-(k+1)*z,z*1.5,k*z);X.fillStyle='#fff2b0';X.fillRect(x-z*.5,y-(k-1)*z,z,(k-1)*z)}
  const spot=(e,S,i)=>{const[x,y]=S(e.x,e.y),z=TS/16*1.75,q=TIPS[e.fr||0][i],b=!e.mv&&Math.floor(run.time*2+(e.wob||0))%2?TS/16:0;return[x+(B.flip(e)?-1:1)*q[0]*z,y+e.r*TS*.95+b+q[1]*z]};
@@ -2848,6 +2873,13 @@ function bossAsk(r,fl,ox,oy,px1){const b=fl.bossDoor;if(b.open||!r.explored[b.y*
  X.beginPath();X.moveTo(cx-8,by+h);X.lineTo(cx+8,by+h);X.lineTo(cx,by+h+9);X.closePath();X.fill();X.stroke();X.fillStyle='rgba(22,8,6,.94)';X.fillRect(cx-7,by+h-2,14,3);
  X.textAlign='center';X.fillStyle='#ffd8c8';X.fillText(t1,cx,by+fs+4);X.font='600 11px Inter,sans-serif';X.fillStyle='#c8b89a';X.fillText('Tap the door again to enter',cx,by+h-7)}
 function blit(img,x,y,sc,flip,rot){const w=img.width*sc,h=img.height*sc;X.save();X.translate(Math.round(x),Math.round(y));if(rot)X.rotate(rot);if(flip)X.scale(-1,1);const a=img.a;if(a)X.drawImage(img,a[0]*sc,a[1]*sc,a[2]*sc,a[3]*sc);else X.drawImage(img,-w/2,-h,w,h);X.restore()}
+// v204: the standing blocks in rooms. blockLit: true for the tile with the torch, false for the rest of a block, null for any other tile
+function blockLit(fl,i){if(!fl.blocks)return null;const x=i%fl.w,y=(i/fl.w)|0,b=fl.blocks.find(b=>x>=b.x&&x<b.x+b.w&&y>=b.y&&y<b.y+b.h);return b?i===b.lit:null}
+// a pale stone rim and a shadow at the foot set a block off from the floor; candles burn along its top
+function blockArt(r,fl,ox,oy,u,candles){for(const b of fl.blocks||[]){let seen=true;for(let y=b.y;y<b.y+b.h;y++)for(let x=b.x;x<b.x+b.w;x++)if(!r.explored[y*fl.w+x])seen=false;if(!seen)continue;
+ const x=ox+b.x*TS,y=oy+b.y*TS,w=b.w*TS,h=b.h*TS,t=h-TS;X.fillStyle='rgba(0,0,0,.45)';X.fillRect(x-u,y+h,w+2*u,2*u);
+ X.fillStyle='#8a8296';X.fillRect(x,y,w,u);X.fillRect(x,y,u,t);X.fillRect(x+w-u,y,u,t);X.fillRect(x,y+t-u,w,u);X.fillStyle='#5c5664';X.fillRect(x+u,y+u,w-2*u,u);X.fillRect(x,y+t,u,TS);X.fillRect(x+w-u,y+t,u,TS);
+ if(fl.snuffed&&fl.snuffed.has(b.lit))continue;for(let k=0;k<b.w;k++)candles.push([x+(k+.5)*TS,y+t-TS*(k%2?.62:.38),k*2+b.x])}}
 function render(){
  X.fillStyle='#050403';X.fillRect(0,0,W,H);
  if(input.peek&&(G.mode!=='play'||!run||G.paused))hidePeek();
@@ -2866,7 +2898,7 @@ function render(){
   const dc=fl.deco&&fl.deco.get(i);
   if(t===2){if(!(fl.bossDoor&&y===fl.bossDoor.y&&x>=fl.bossDoor.x&&x<fl.bossDoor.x+fl.bossDoor.w))X.drawImage(TILE.door,px,py,TS,TS)}
   else if(t===1){const below=y+1<fl.h&&!hidSecret(fl,i+fl.w)?fl.t[i+fl.w]:1;
-   if(below!==1){let img=TILE.front[h%TILE.front.length];if(dc){}else if(h%17===0){img=TILE.torch;if(!(fl.snuffed&&fl.snuffed.has(i)))torches.push([px+TS*.5,py+TS*.36,x])}else if(h%23===0)img=TILE.niche;else if(h%29===0)img=TILE.web;X.drawImage(img,px,py,TS,TS);
+   if(below!==1){const bk=blockLit(fl,i);let img=TILE.front[bk==null?h%TILE.front.length:h%3];if(dc||bk===false){}else if(bk||h%17===0){img=TILE.torch;if(!(fl.snuffed&&fl.snuffed.has(i)))torches.push([px+TS*.5,py+TS*.36,x])}else if(h%23===0)img=TILE.niche;else if(h%29===0)img=TILE.web;X.drawImage(img,px,py,TS,TS);
     if(dc){if(dc.k==='vine')X.drawImage(TILE.vine[dc.v],px,py,TS,TS);else if(dc.k==='crack')X.drawImage(TILE.crackS[dc.v],px,py,TS,TS);else if(dc.glow){X.drawImage(TILE.glyphG[dc.v],px,py,TS,TS);glows.push([px+TS*.5,py+TS*.45,x+y,dc.v])}else X.drawImage(TILE.glyphW[dc.v],px,py,TS,TS)}}
    else{X.drawImage(TILE.top[h%3],px,py,TS,TS);if(dc&&dc.k==='crack')X.drawImage(TILE.crackT[dc.v],px,py,TS,TS);else if(dc&&TILE[dc.k])X.drawImage(TILE[dc.k][dc.v],px,py,TS,TS)}}
   else if(t===3)X.drawImage(TILE.doorOpen,px,py,TS,TS);
@@ -2874,6 +2906,7 @@ function render(){
   else{X.drawImage(h%19===0&&!dc?TILE.floorDecor[(h>>>5)%6]:TILE.floor[(h>>>3)%8],px,py,TS,TS);if(dc)X.drawImage(dc.k==='gF'?TILE.glyphF[dc.v]:TILE.vineF[dc.v],px,py,TS,TS)}}
  if(fl.wst&&save.opt.gore)for(const w of fl.wst.values()){if(w.x<x0||w.x>x1||w.y<y0||w.y>y1||!r.explored[w.y*fl.w+w.x])continue;const px=ox+w.x*TS,py=oy+w.y*TS;if(w.f){X.globalAlpha=stainA(w.t);X.drawImage(w.f,px,py,TS,TS);X.globalAlpha=1}if(w.p)X.drawImage(w.p,px,py,TS,TS)}
  if(fl.secrets)secretFx(r,fl,p,ox,oy,px1);
+ blockArt(r,fl,ox,oy,px1,candles);
  if(fl.bossDoor)bossDoorFx(r,fl,ox,oy,px1,torches);
  if(fl.wells)for(const w of fl.wells)if(r.explored[w.y*fl.w+w.x]){const cx=ox+(w.x+.5)*TS,cy=oy+(w.y+.6)*TS;wellArt(cx,cy,px1,w,r.time);if(!w.used)wellsL.push([cx,cy,w.kind])}
  if(fl.circles)for(const c of fl.circles)if(r.explored[(c.y+1)*fl.w+c.x+1]){const[sx,sy]=[ox+c.x*TS,oy+c.y*TS];X.drawImage(TILE.circle,sx,sy,TS*3,TS*3);TILE.circlePts.forEach(([a,b],k)=>candles.push([sx+a*TS,sy+b*TS,k+c.x]))}
