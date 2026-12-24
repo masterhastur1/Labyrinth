@@ -164,9 +164,8 @@ img.pix{-webkit-user-drag:none;user-select:none;pointer-events:none;image-render
 .stashscr{position:absolute;inset:0;display:flex;flex-direction:column;gap:6px;padding:10px;overflow:hidden}.stashscr>*{flex:none}
 .stashtop{display:flex;gap:8px;align-items:center}.stashtop .tabs{flex:1;margin:0;padding:0;background:none}.stashtop .invx{position:relative;top:auto;right:auto;flex:none}.stashscr .stashcount,.stashscr .stashbar{margin:0 2px}
 .stashscr .stashpair{flex:1 1 0;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
-.stashhint{display:none}
-/* upright: the lists keep this size, with room below for the item you tap, so nothing jumps (KRA) */
-@media (orientation:portrait){.stashscr{padding-bottom:36vh}.stashscr .spacer{display:none}.stashhint{display:flex;position:absolute;left:10px;right:10px;bottom:10px;height:calc(36vh - 18px);margin:0;align-items:center;justify-content:center;text-align:center;border:1px dashed #4a3a28;border-radius:10px;color:var(--quiet);font-size:13px}}
+/* upright: the lists use the whole height; a tapped item's details lie over the bottom, so nothing jumps (KRA) */
+.stashscr .spacer{display:none}
 /* sideways: worn gear on the left, backpack on the right, sized to the screen so nothing scrolls (KRA) */
 @media (orientation:portrait){.gearscr{margin:-14px 0 -34px}#inv .gearscr{margin-top:0}.gearscr .inv{padding:6px 8px;margin-top:6px}.gearscr .invhead{margin-bottom:0}.gearscr .doll{--h:min(26px,calc((100vw - 132px)/16),calc((100vh - 450px)/15 - 3px));margin-top:0;padding:8px 8px}.gearscr .baghead{margin:6px 2px 4px}.gearscr .bag{grid-template-columns:repeat(auto-fill,minmax(38px,1fr))}}
 .subtabs{margin:6px 0 0}.subtabs button{min-height:38px;padding:6px 2px}
@@ -3342,7 +3341,7 @@ function gearHTML(ctx,stashBar){const cls=save.cls,g=save.gear[cls],si=selItem(c
     ${cs==='off'&&PAIRS.has(si.b)?OFF_NOTE:''}
     <div class="row">${acts}<button data-act="desel">Close</button></div></div></div>`}
   else det=`<div class="detail one${land}" role="region" aria-label="Item details"><div class="row">${acts}<button data-act="desel">Close</button></div>${itemCard(si)}</div>${gap('')}`}
- if(stashBar)return`${stashBar}<div class="stashpair"><div class="stashcol" data-bag="stash">${bagHead(campCtx)}${bagHTML(campCtx,ctx)}</div><div class="stashcol" data-bag="pack">${bagHead(packCtx,`<button data-act="storeall" ${packCtx.list.length?'':'disabled'}>Store all</button>`)}${bagHTML(packCtx,ctx)}</div></div><p class="stashhint">Tap an item to see it here, or drag it across.</p>${det}`;
+ if(stashBar)return`${stashBar}<div class="stashpair"><div class="stashcol" data-bag="stash">${bagHead(campCtx)}${bagHTML(campCtx,ctx)}</div><div class="stashcol" data-bag="pack">${bagHead(packCtx,`<button data-act="storeall" ${packCtx.list.length?'':'disabled'}>Store all</button>`)}${bagHTML(packCtx,ctx)}</div></div>${det}`;
  return`<div class="inv"><div class="doll">${EQUIP_SLOTS.map(slot).join('')}</div>
  <div class="bagside">${bagHead(ctx)}
  ${bagHTML(ctx,ctx)}</div></div>${det}`}
@@ -3554,6 +3553,11 @@ function selectClick(t){const d=t.dataset,c=save.chars.find(q=>q.id===selId);
  if(d.csel==='manage'){showCamp();campEl.scrollTop=0}else if(same)intoCamp();else{if(save.opt.landscape)tryLandscape();TOWN.enter('menu')}
  return true}
 function openSelect(){G.mode='camp';heroTab='live';selId=save.char;selTab='stats';skPath=0;showSelect()}
+// v200 (KRA): the squares on the stash screen are as large as they can be, up to 50 px, with the whole backpack in view, so it never scrolls
+function fitStash(){const bags=campEl.querySelectorAll('.stashscr .stashpair .bag');if(bags.length<2)return;
+ const b=bags[1],w=b.clientWidth-8,h=b.clientHeight-8;let n=1;for(;n<PACK_MAX;n++){const s=(w-3*(n-1))/n;if(s<=50&&(s+3)*Math.ceil(PACK_MAX/n)-3<=h)break}
+ bags.forEach(q=>{q.style.gridTemplateColumns=`repeat(${n},minmax(0,1fr))`})}
+addEventListener('resize',()=>{if(G.mode==='camp')fitStash()});
 function showCamp(summary,cls){if(summary!==undefined){campMsg=summary;campCls=cls||''}campEl.classList.remove('hidden');newCls=null;syncChar();
  if(!activeChar()){showSelect();return}// no living heroes
  const sel=CLASSES[save.cls],tabs=[['hero','Hero'],['gear','Inventory'],['skills','Skills'],['stash','Stash'],['vendor','Vendor'],['upgrades','Upgrades']];
@@ -3584,7 +3588,7 @@ function showCamp(summary,cls){if(summary!==undefined){campMsg=summary;campCls=c
  // KRA: the stash on the left, the backpack on the right. This tab fills the screen and each list scrolls on its own
  const top=`<div class="stashtop${LAND()?' land':''}">${tabBar}<button id="tocamp" class="invx" aria-label="Back to camp"></button></div>`;
  if(campTab==='gear'){campEl.innerHTML=`<div class="${LAND()?'widescr':'panel gearscr'}">${top}${body}</div>`;return}
- if(campTab==='stash'){const at=[...campEl.querySelectorAll('.stashpair .bag')].map(b=>b.scrollTop);campEl.innerHTML=`<div class="stashscr${LAND()?' land':''}">${top}${body}</div>`;campEl.scrollTop=0;campEl.querySelectorAll('.stashpair .bag').forEach((b,i)=>{b.scrollTop=at[i]||0});return}
+ if(campTab==='stash'){const at=[...campEl.querySelectorAll('.stashpair .bag')].map(b=>b.scrollTop);campEl.innerHTML=`<div class="stashscr${LAND()?' land':''}">${top}${body}</div>`;campEl.scrollTop=0;campEl.querySelectorAll('.stashpair .bag').forEach((b,i)=>{b.scrollTop=at[i]||0});fitStash();return}
  campEl.innerHTML=`<div class="panel">
  <svg class="fire" viewBox="0 0 90 90" aria-hidden="true"><ellipse cx="45" cy="80" rx="30" ry="6" fill="#2a1a10"/><rect x="18" y="70" width="54" height="8" rx="4" fill="#5a3a22" transform="rotate(-12 45 74)"/><rect x="18" y="70" width="54" height="8" rx="4" fill="#6a4428" transform="rotate(12 45 74)"/><path d="M45 14C56 32 64 42 60 58C57 70 33 70 30 58C27 46 36 40 38 30C42 40 46 38 45 14Z" fill="#e8542a"/><path d="M45 36C52 46 54 52 52 60C50 66 40 66 38 60C36 54 42 50 45 36Z" fill="#ffc44a"/></svg>
  ${save.opt.testing?'<button id="testBtn" class="setbtn testbtn" aria-label="Testing">Testing</button>':''}<button id="setBtn" class="setbtn" aria-label="Settings"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M7 1h2l.4 2 1.3.6 1.7-1.2 1.4 1.4-1.2 1.7.6 1.3 2 .4v2l-2 .4-.6 1.3 1.2 1.7-1.4 1.4-1.7-1.2-1.3.6L9 15H7l-.4-2-1.3-.6-1.7 1.2-1.4-1.4 1.2-1.7L2.8 9.4 1 9V7l2-.4.6-1.3-1.2-1.7 1.4-1.4 1.7 1.2L6.6 3zM8 5.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5z"/></svg>Settings</button>
