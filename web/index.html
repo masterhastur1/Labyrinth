@@ -1538,7 +1538,7 @@ function step(dt,cmds){const r=run;if(r.ended)return;r.time+=dt;r.shake=Math.max
   gore(e,e.unstable?1.8:1);
   if(e.split&&!e.minion)for(let q=0;q<2;q++){const a=Math.random()*TAU,nx=e.x+Math.cos(a)*.5,ny=e.y+Math.sin(a)*.5;if(!blocked(nx,ny,.22)){const q=makeEnemy(e.split,nx,ny,null,null);if(e.xpk!=null)q.xp*=e.xpk;es.push(q)}}
   if(e.unstable)r.bombs.push({x:e.x,y:e.y,t:3,max:3,rad:2.5,dmg:e.dmg*3,by:'the exploding corpse of '+foeName(e),key:sprKey(e),r:e.r,big:e.big,flip:r.players[0].x<e.x});else fx({kind:'corpse',key:sprKey(e),x:e.x,y:e.y,r:e.spawner?e.r*1.15:e.r*.95,big:e.boss||e.subboss?e.big:0,flip:r.players[0].x<e.x,t:.5,max:.5});
-  for(const p of r.players)if(p.alive)p.ult=Math.min(100,p.ult+(e.boss?25:e.subboss?12:e.elite?4:e.spawner?2:.6)*(1+p.ultCharge));
+  for(const p of r.players)if(p.alive)p.ult=Math.min(100,p.ult+(e.boss?25:e.subboss?12:e.elite?4:e.spawner?2:.4)*(1+p.ultCharge));
   if(e.boss){r.pickups.push({kind:'gold',x:e.x,y:e.y,v:Math.round(e.gold*gm)});bossDefeated(e)}
   else if(e.subboss)FLN.died(e);
   else if(e.risen)fx({kind:'ring',x:e.x,y:e.y,col:'#54dcf4',t:.3,max:.3,rad:.6});
