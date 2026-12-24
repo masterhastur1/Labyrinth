@@ -892,7 +892,7 @@ function genFloor(seed,depth,boss,cond){
   fl.stairs={x:bx<bossRoom.cx?bossRoom.x+bossRoom.w-2:bossRoom.x+1,y:bottom?bossRoom.y+1:bossRoom.y+bossRoom.h-2};fl.stairsList=[fl.stairs];
   fl.bossPos={x:bossRoom.cx+.5,y:(bottom?bossRoom.y+2:bossRoom.y+bossRoom.h-3)+.5}}
  // v204 (KRA): scraps of 1-3 wall tiles left standing at the edge of a room are hard to see. They are cleared, and where the room has space
- // a solid block (2x2, 3x2 or 2x3) stands nearby instead, always with 2 clear tiles all around it, a lit torch on its front and candles on top (fl.blocks). Scraps between hallways only are left alone.
+ // a thin wall (v205, KRA: 1 thick, 2-4 long, either way round) stands nearby instead, always with 2 clear tiles all around it (fl.blocks). It has a torch or is covered in vines, never both. Scraps between hallways only are left alone.
  fl.blocks=[];
  {const seen=new Uint8Array(FW*FH),busy=[...fl.stairsList,fl.start,...(fl.portal?[fl.portal]:[])],had=new Set();
   for(let i0=FW+1;i0<t.length-FW-1;i0++){if(t[i0]!==1||seen[i0])continue;const c=[i0];seen[i0]=1;let door=false;
@@ -901,11 +901,12 @@ function genFloor(seed,depth,boss,cond){
    const px=i0%FW,py=(i0/FW)|0,r=rooms.find(q=>c.some(i=>DIRS.some(D=>{const x=i%FW+D[0],y=((i/FW)|0)+D[1];return x>=q.x&&x<q.x+q.w&&y>=q.y&&y<q.y+q.h})));if(!r)continue;
    for(const i of c)t[i]=0;
    if(had.has(r)||safes.includes(r)||r===bossRoom)continue;
-   const[w,h]=[[2,2],[3,2],[2,3]][ri(0,2)],at=[];
+   const shapes=[[2,1],[3,1],[4,1],[1,2],[1,3],[1,4]];let at=[],w,h;
+   while(!at.length&&shapes.length){[w,h]=shapes.splice(ri(0,shapes.length-1),1)[0];
    for(let y=r.y;y<=r.y+r.h-h;y++)for(let x=r.x;x<=r.x+r.w-w;x++){if(Math.max(Math.abs(x-px),Math.abs(y-py))>5||r.cx>=x&&r.cx<x+w&&r.cy>=y&&r.cy<y+h)continue;
     if(busy.some(q=>q.x>x-3&&q.x<x+w+2&&q.y>y-3&&q.y<y+h+2))continue;
-    let ok=true;for(let v=y-2;v<y+h+2&&ok;v++)for(let u=x-2;u<x+w+2&&ok;u++)if(u<1||v<1||u>FW-2||v>FH-2||t[v*FW+u]!==0)ok=false;if(ok)at.push([x,y])}
-   if(at.length){const[x,y]=at[ri(0,at.length-1)];for(let v=y;v<y+h;v++)for(let u=x;u<x+w;u++){t[v*FW+u]=1;seen[v*FW+u]=1}fl.blocks.push({x,y,w,h,lit:(y+h-1)*FW+x+(w>>1)});had.add(r)}}}
+    let ok=true;for(let v=y-2;v<y+h+2&&ok;v++)for(let u=x-2;u<x+w+2&&ok;u++)if(u<1||v<1||u>FW-2||v>FH-2||t[v*FW+u]!==0)ok=false;if(ok)at.push([x,y])}}
+   if(at.length){const[x,y]=at[ri(0,at.length-1)];for(let v=y;v<y+h;v++)for(let u=x;u<x+w;u++){t[v*FW+u]=1;seen[v*FW+u]=1}const vines=R()<.5;fl.blocks.push({x,y,w,h,vines,lit:vines?-1:(y+h-1)*FW+x+(w>>1)});had.add(r)}}}
  const used=new Set(fl.stairsList.map(q=>q.y*FW+q.x));if(fl.portal)used.add(fl.portal.y*FW+fl.portal.x);
  const spot=r=>{for(let k=0;k<20;k++){const x=ri(r.x+1,r.x+r.w-2),y=ri(r.y+1,r.y+r.h-2),i=y*FW+x;if(!used.has(i)&&!t[i]){used.add(i);return{x,y}}}return null};
  fl.spawners=[];fl.pickups=[];fl.monsters=[];fl.chests=[];
@@ -1012,7 +1013,7 @@ function genFloor(seed,depth,boss,cond){
  const vin=[...fl.deco].filter(([i,v])=>v.k==='vine'&&fl.deco.get(i-1)&&fl.deco.get(i-1).k==='vine'&&fl.deco.get(i+1)&&fl.deco.get(i+1).k==='vine').map(z=>z[0]);
  const ng2=ri(2,4);for(let k=0;k<ng2&&vin.length;k++)fl.deco.delete(vin.splice(Math.floor(R()*vin.length),1)[0]);
  for(const b of fl.blocks)for(let y=b.y;y<b.y+b.h;y++)for(let x=b.x;x<b.x+b.w;x++)fl.deco.delete(y*FW+x);// no cracks or glyphs on the blocks
- for(const b of fl.blocks)if(R()<.5)for(let x=b.x;x<b.x+b.w;x++){const i=(b.y+b.h-1)*FW+x;if(i!==b.lit)vineAt(i)}// half of them are overgrown (KRA)
+ for(const b of fl.blocks)if(b.vines)for(let x=b.x;x<b.x+b.w;x++)vineAt((b.y+b.h-1)*FW+x);// every tile of a vine wall is overgrown; blockArt covers the wall tops
  /* small fountains: 25% a red one (full health) and 25% a blue one (full mana), one use each */
  fl.wells=[];for(const kind of ['hp','mp'])if(R()<.25&&open.length){for(let tr=0;tr<6;tr++){const r=open[Math.floor(R()*open.length)];if(r.w<3||r.h<3||fl.wells.some(w=>Math.abs(w.x-r.cx)<6&&Math.abs(w.y-r.cy)<6))continue;const s=spot(r);if(s){fl.wells.push({x:s.x,y:s.y,kind,used:false});break}}}
  return fl}
@@ -2875,11 +2876,11 @@ function bossAsk(r,fl,ox,oy,px1){const b=fl.bossDoor;if(b.open||!r.explored[b.y*
 function blit(img,x,y,sc,flip,rot){const w=img.width*sc,h=img.height*sc;X.save();X.translate(Math.round(x),Math.round(y));if(rot)X.rotate(rot);if(flip)X.scale(-1,1);const a=img.a;if(a)X.drawImage(img,a[0]*sc,a[1]*sc,a[2]*sc,a[3]*sc);else X.drawImage(img,-w/2,-h,w,h);X.restore()}
 // v204: the standing blocks in rooms. blockLit: true for the tile with the torch, false for the rest of a block, null for any other tile
 function blockLit(fl,i){if(!fl.blocks)return null;const x=i%fl.w,y=(i/fl.w)|0,b=fl.blocks.find(b=>x>=b.x&&x<b.x+b.w&&y>=b.y&&y<b.y+b.h);return b?i===b.lit:null}
-// a pale stone rim and a shadow at the foot set a block off from the floor; candles burn along its top
-function blockArt(r,fl,ox,oy,u,candles){for(const b of fl.blocks||[]){let seen=true;for(let y=b.y;y<b.y+b.h;y++)for(let x=b.x;x<b.x+b.w;x++)if(!r.explored[y*fl.w+x])seen=false;if(!seen)continue;
+// a shadow at the foot, and on sideways walls a pale stone edge, set the wall off from the floor (KRA: no outlines on up-and-down walls); on a vine wall the vines also cover the tops
+function blockArt(r,fl,ox,oy,u){for(const b of fl.blocks||[]){let seen=true;for(let y=b.y;y<b.y+b.h;y++)for(let x=b.x;x<b.x+b.w;x++)if(!r.explored[y*fl.w+x])seen=false;if(!seen)continue;
  const x=ox+b.x*TS,y=oy+b.y*TS,w=b.w*TS,h=b.h*TS,t=h-TS;X.fillStyle='rgba(0,0,0,.45)';X.fillRect(x-u,y+h,w+2*u,2*u);
- X.fillStyle='#8a8296';X.fillRect(x,y,w,u);X.fillRect(x,y,u,t);X.fillRect(x+w-u,y,u,t);X.fillRect(x,y+t-u,w,u);X.fillStyle='#5c5664';X.fillRect(x+u,y+u,w-2*u,u);X.fillRect(x,y+t,u,TS);X.fillRect(x+w-u,y+t,u,TS);
- if(fl.snuffed&&fl.snuffed.has(b.lit))continue;for(let k=0;k<b.w;k++)candles.push([x+(k+.5)*TS,y+t-TS*(k%2?.62:.38),k*2+b.x])}}
+ if(!t){X.fillStyle='#8a8296';X.fillRect(x,y,w,u);X.fillStyle='#5c5664';X.fillRect(x,y+u,u,TS-u);X.fillRect(x+w-u,y+u,u,TS-u)}
+ if(b.vines)for(let k=0;k<b.h-1;k++){const v=b.x+b.y+k;X.drawImage(TILE.vine[v%4],x,y+k*TS,TS,TS);X.drawImage(TILE.vineE[v%3],x,y+k*TS,TS,TS);X.drawImage(TILE.vineW[(v+1)%3],x,y+k*TS,TS,TS)}}}
 function render(){
  X.fillStyle='#050403';X.fillRect(0,0,W,H);
  if(input.peek&&(G.mode!=='play'||!run||G.paused))hidePeek();
@@ -2906,7 +2907,7 @@ function render(){
   else{X.drawImage(h%19===0&&!dc?TILE.floorDecor[(h>>>5)%6]:TILE.floor[(h>>>3)%8],px,py,TS,TS);if(dc)X.drawImage(dc.k==='gF'?TILE.glyphF[dc.v]:TILE.vineF[dc.v],px,py,TS,TS)}}
  if(fl.wst&&save.opt.gore)for(const w of fl.wst.values()){if(w.x<x0||w.x>x1||w.y<y0||w.y>y1||!r.explored[w.y*fl.w+w.x])continue;const px=ox+w.x*TS,py=oy+w.y*TS;if(w.f){X.globalAlpha=stainA(w.t);X.drawImage(w.f,px,py,TS,TS);X.globalAlpha=1}if(w.p)X.drawImage(w.p,px,py,TS,TS)}
  if(fl.secrets)secretFx(r,fl,p,ox,oy,px1);
- blockArt(r,fl,ox,oy,px1,candles);
+ blockArt(r,fl,ox,oy,px1);
  if(fl.bossDoor)bossDoorFx(r,fl,ox,oy,px1,torches);
  if(fl.wells)for(const w of fl.wells)if(r.explored[w.y*fl.w+w.x]){const cx=ox+(w.x+.5)*TS,cy=oy+(w.y+.6)*TS;wellArt(cx,cy,px1,w,r.time);if(!w.used)wellsL.push([cx,cy,w.kind])}
  if(fl.circles)for(const c of fl.circles)if(r.explored[(c.y+1)*fl.w+c.x+1]){const[sx,sy]=[ox+c.x*TS,oy+c.y*TS];X.drawImage(TILE.circle,sx,sy,TS*3,TS*3);TILE.circlePts.forEach(([a,b],k)=>candles.push([sx+a*TS,sy+b*TS,k+c.x]))}
