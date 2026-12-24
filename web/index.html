@@ -533,7 +533,7 @@ const upCost=l=>1000*Math.pow(2,l);
 const SUPPLY={hpot:{name:'Health potion',d:'Restores 40% health. Drinks itself at 30% health.',cost:25,max:10,col:'#d83a2a'},mpot:{name:'Mana potion',d:'Restores 50% mana.',cost:20,max:10,col:'#3a6ad8'},scroll:{name:'Escape scroll',d:'Channel to open a portal to camp and leave with your loot. The portal takes you back to the same spot once. Taking damage or moving interrupts it.',cost:60,max:5,col:'#e8d9a8'},
  reveal:{name:'Scroll of Revealing',d:'For the rest of the floor, each hidden door has a 50% chance to glow while you are within 4 tiles of it. If this floor hides a secret room, there is also a 50% chance that you glow purple for 5 seconds.',cost:50000,max:5,col:'#b070ff'}};
 /* ----- Boons: granted by the fountain in large secret rooms. Up to 3, kept until the hero dies (escaping keeps them). */
-const BOONS={mountain:{n:'Blessing of the Mountain',d:'+25% max health'},panther:{n:'Blessing of the Panther',d:'+20% attack speed'},
+const BOONS={mountain:{n:'Blessing of the Mountain',d:'+25% max health'},panther:{n:'Blessing of the Panther',d:'+25% attack speed (cap raised to +175%)'},
  dragon:{n:'Blessing of the Dragon',d:'+15% damage'},stag:{n:'Blessing of the Stag',d:'+25% movement speed (cap raised to 225)'},
  moon:{n:'Blessing of the Moon',d:'+25% cooldown reduction (cap raised to 65%) and +25% ultimate charge'},
  guardian:{n:'Blessing of the Guardian',d:'25% less physical damage and 25% less magic damage taken'},
@@ -685,7 +685,8 @@ const whyNot=(it,cls)=>it.b==='glyph'?'Take this page to its stone in the camp\'
 const DUAL={warrior:['sword','dagger','axe'],archer:['dagger']},PAIRS=new Set(['sword','dagger','axe']);
 // v103 (KRA: two-handed weapons should do the most damage): a weapon in the off hand gives only OFF_SHARE of its damage stats; everything else counts in full
 // v105 (KRA): a ranger with a dagger in each hand attacks this much faster. Bows hit harder per shot and from afar; daggers win on damage per second up close
-const TWIN_SPD=1.4,twinDaggers=(k,g)=>k==='archer'&&!!g.main&&!!g.off&&g.main.b==='dagger'&&g.off.b==='dagger';
+// attack speed stops at +150% from gear, Dexterity and skills; +175% with the Panther boon (KRA). Two daggers multiply on top
+const atkCap=panther=>panther?1.75:1.5,TWIN_SPD=1.4,twinDaggers=(k,g)=>k==='archer'&&!!g.main&&!!g.off&&g.main.b==='dagger'&&g.off.b==='dagger';
 const OFF_SHARE=.5,OFF_CUT=new Set(['dmg','dmgPct','atkSpd','crit','critDmg','lifeSteal']),OFF_NOTE='<p class="help" style="margin:8px 0 0">In the off hand, a weapon gives half its damage, attack speed, critical and life steal.</p>';
 function slotsFor(it,cls=save.cls){const t=BASES[it.b].type;if(DUAL[cls]&&DUAL[cls].includes(it.b))return['main','off'];return t==='ring'?['ring1','ring2','ring3','ring4','ring5','ring6']:t==='trinket'?['trinket1','trinket2']:[t]}
 
@@ -751,18 +752,18 @@ const HC_XP=1.2,HC_MF=.2;// hardcore reward (KRA): 20% more experience and +20% 
 const atSpent=k=>Object.values(save.attr[k]||{}).reduce((a,b)=>a+b,0),atPoints=k=>Math.max(0,ATTR_PTS*(save.lv[k].l-1)-atSpent(k));
 // what v points of attribute a give class k, by stat key
 function attrGives(k,a,v){const o={},d=ATTR_DMG[k][a];if(d)o.dmg=d*v;for(const s in ATTR_PER[a])o[s]=Math.min(ATTR_CAP[s]||Infinity,ATTR_PER[a][s]*v);return o}
-function heroStats(k){const c=CLASSES[k],L=save.lv[k].l,u=save.up,g=save.gear[k];
+function heroStats(k){const c=CLASSES[k],L=save.lv[k].l,u=save.up,g=save.gear[k],tw=twinDaggers(k,g)?TWIN_SPD:1;
  const s={};for(const key in STAT)s[key]=0;
  for(const sl in g){const it=g[sl];if(!it)continue;const w=a=>sl==='off'&&PAIRS.has(it.b)&&OFF_CUT.has(a)?OFF_SHARE:1;for(const a in it.imp)s[a]+=it.imp[a]*w(a);for(const[a,v]of it.aff)s[a]+=v*w(a)}
  const attr={};for(const a in ATTRS){attr[a]=c.attr[a]+((save.attr[k]||{})[a]||0)+s[a];const gv=attrGives(k,a,attr[a]);for(const q in gv)s[q]+=gv[q]}
  const o={attr,maxhp:Math.round((c.hp*(1+.06*(L-1))+s.hp)*(1+UP_PER.vit*u.vit)*(1+s.hpPct)),
   dmg:(c.dmg*(1+.05*(L-1))+s.dmg)*(1+UP_PER.mig*u.mig)*(1+s.dmgPct),
   mana:Math.round(c.mana+4*(L-1)+s.mana),mreg:c.mreg*(1+.03*(L-1))+s.mreg,
-  spd:c.spd*(1+UP_PER.spd*u.spd)*(1+s.moveSpd),atkSpd:(1+Math.max(-.5,s.atkSpd))*(twinDaggers(k,g)?TWIN_SPD:1)-1,crit:Math.min(.6,.05+s.crit),critMult:1.5+s.critDmg,
+  spd:c.spd*(1+UP_PER.spd*u.spd)*(1+s.moveSpd),atkSpd:(1+Math.max(-.5,s.atkSpd))*tw-1,tw,crit:Math.min(.6,.05+s.crit),critMult:1.5+s.critDmg,
   armor:s.armor,lifeSteal:Math.min(.15,s.lifeSteal),cdr:Math.min(.4,s.cdr+UP_PER.cdr*(u.cdr||0)),ultCharge:s.ultCharge,gf:s.gf+UP_PER.gf*(u.gf||0),mf:s.mf+UP_PER.mf*(u.mf||0)+(isHC()?HC_MF:0),block:Math.min(.5,s.block),immPoison:s.immPoison>0,immBurn:s.immBurn>0,immCold:s.immCold>0,immStun:s.immStun>0,immBleed:s.immBleed>0,immPin:s.immPin>0},B=save.boons&&save.boons[k]||[];
  return boonStats(treeStats(o,k,g),B,s,u)}
 function boonStats(o,B,s,u){const h=b=>B.includes(b);
- if(h('mountain'))o.maxhp=Math.round(o.maxhp*1.25);if(h('dragon'))o.dmg*=1.15;o.spdMax=spdCap(h('stag'));o.spd=Math.min(o.spdMax,o.spd*(h('stag')?1.25:1));if(h('panther'))o.atkSpd+=.2;
+ if(h('mountain'))o.maxhp=Math.round(o.maxhp*1.25);if(h('dragon'))o.dmg*=1.15;o.spdMax=spdCap(h('stag'));o.spd=Math.min(o.spdMax,o.spd*(h('stag')?1.25:1));o.atkMax=(1+atkCap(h('panther')))*o.tw-1;o.atkSpd=Math.min(o.atkMax,(1+o.atkSpd)*(h('panther')?1.25:1)-1);
  if(h('moon')){o.cdr=Math.min(.65,s.cdr+UP_PER.cdr*(u.cdr||0)+.25);o.ultCharge+=.25}if(h('pathfinder')){o.mf+=.2;o.gf+=.2}return o}
 const armorDR=a=>a/(a+60+DIFF.armor*(run?run.depth:1));
 
@@ -1086,7 +1087,7 @@ function makeBoss(bt,x,y){const d=run.depth,B=BOSSES[bt],hm=bossHP(d);
  const e={boss:true,big:B.big||2,bt,name:B.name,x,y,r:B.r,hp:B.hp*hm,maxhp:B.hp*hm,spd:B.spd,dmg:B.dmg*monDMG(d),col:B.col,cd:1,mcd:2,active:false,count:0,flash:0,slow:0,charge:null,xp:150*(1+.15*(d-1)),gold:60+d*10};return XF.K[bt]?XF.dress(e,XF.K[bt]):e}
 
 function applyStats(p){const st=heroStats(p.cls),hr=p.maxhp?p.hp/p.maxhp:1,mr=p.maxmana?p.mana/p.maxmana:1;
- p.sprK=composeHero(p.cls,save.gear[p.cls]);Object.assign(p,{immPoison:st.immPoison,immBurn:st.immBurn,immCold:st.immCold,immStun:st.immStun,immBleed:st.immBleed,immPin:st.immPin,maxhp:st.maxhp,maxmana:st.mana,mreg:st.mreg,dmg:st.dmg,spd:st.spd,spdMax:st.spdMax,atkSpd:st.atkSpd,crit:st.crit,critMult:st.critMult,armor:st.armor,lifeSteal:st.lifeSteal,cdr:st.cdr,ultCharge:st.ultCharge,gf:st.gf,mf:st.mf,block:st.block,parry:st.parry||0});
+ p.sprK=composeHero(p.cls,save.gear[p.cls]);Object.assign(p,{immPoison:st.immPoison,immBurn:st.immBurn,immCold:st.immCold,immStun:st.immStun,immBleed:st.immBleed,immPin:st.immPin,maxhp:st.maxhp,maxmana:st.mana,mreg:st.mreg,dmg:st.dmg,spd:st.spd,spdMax:st.spdMax,atkSpd:st.atkSpd,atkMax:st.atkMax,crit:st.crit,critMult:st.critMult,armor:st.armor,lifeSteal:st.lifeSteal,cdr:st.cdr,ultCharge:st.ultCharge,gf:st.gf,mf:st.mf,block:st.block,parry:st.parry||0});
  {const K=kitOf(p.cls);p.skills=K.slice(0,3);p.ultK=K[3];p.k=liveRanks(p.cls,save.gear[p.cls])}
  p.hp=Math.min(p.maxhp,Math.max(1,hr*p.maxhp));p.mana=Math.min(p.maxmana,mr*p.maxmana);
  const mh=(save.gear[p.cls]||{}).main;p.range=CLASSES[p.cls].range*(p.atk==='melee'&&mh&&mh.b==='dagger'?.75:1)}// v70: daggers reach 25% less (the swipe blur scales with p.range)
@@ -1466,7 +1467,7 @@ function step(dt,cmds){const r=run;if(r.ended)return;r.time+=dt;r.shake=Math.max
   else if(m>.12&&!fz){p.face={x:mx/m,y:my/m};const s=Math.min(m,1)*Math.min(p.spdMax,p.spd*TR.pace(p))*(1-.1*p.chill.length)*dt;move(p,p.face.x*s,p.face.y*s)}
   if(p.bleed)trailBlood(p);
   if(p.channel){if(m>.35||c.attack){p.channel=null;toast('Escape interrupted','#ff6b5b')}else{p.channel.t-=dt;if(p.channel.t<=0){p.bag.scroll--;endRun('escape',{x:p.x,y:p.y+p.r*.6});return}}}
-  p.cd-=dt;if(c.attack&&p.cd<=0&&!p.dash&&!fz&&!(p.draw>0)){attack(p);p.cd=p.atkcd/(1+p.atkSpd)/TR.haste(p)*(p.berserk>0?.55:1)}
+  p.cd-=dt;if(c.attack&&p.cd<=0&&!p.dash&&!fz&&!(p.draw>0)){attack(p);p.cd=p.atkcd/Math.min(1+p.atkMax,(1+p.atkSpd)*TR.haste(p))*(p.berserk>0?.55:1)}
   for(const a of c.acts||[]){if(fz&&a[0]!=='i'&&!(p.iceb>0))continue;if(p.iceb>0&&a[0]==='i')continue;if(a==='s0')useSkill(p,0);else if(a==='s1')useSkill(p,1);else if(a==='s2')useSkill(p,2);else if(a==='ult')useUlt(p);else if(a[0]==='i')useItem(p,SLOTS[+a.slice(1)])}
   if(p.rain){p.rain.t-=dt;p.rain.tick-=dt;if(p.rain.tick<=0){p.rain.tick=.25;for(const e of es)if(hyp(e.x-p.x,e.y-p.y)<5.5){hitEnemy(e,pdmg(p)*.7,p,'#c8f0a0',true);fx({kind:'ring',x:e.x,y:e.y,col:'#c8f0a0',t:.2,max:.2,rad:.4})}}if(p.rain.t<=0)p.rain=null}
   if(p.meteor){p.meteor.t-=dt;p.meteor.tick-=dt;if(p.meteor.tick<=0){p.meteor.tick=.3;const near=es.filter(e=>hyp(e.x-p.x,e.y-p.y)<8);
