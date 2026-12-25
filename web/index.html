@@ -2876,10 +2876,10 @@ function bossAsk(r,fl,ox,oy,px1){const b=fl.bossDoor;if(b.open||!r.explored[b.y*
 function blit(img,x,y,sc,flip,rot){const w=img.width*sc,h=img.height*sc;X.save();X.translate(Math.round(x),Math.round(y));if(rot)X.rotate(rot);if(flip)X.scale(-1,1);const a=img.a;if(a)X.drawImage(img,a[0]*sc,a[1]*sc,a[2]*sc,a[3]*sc);else X.drawImage(img,-w/2,-h,w,h);X.restore()}
 // v204: the standing blocks in rooms. blockLit: true for the tile with the torch, false for the rest of a block, null for any other tile
 function blockLit(fl,i){if(!fl.blocks)return null;const x=i%fl.w,y=(i/fl.w)|0,b=fl.blocks.find(b=>x>=b.x&&x<b.x+b.w&&y>=b.y&&y<b.y+b.h);return b?i===b.lit:null}
-// a shadow at the foot, and on sideways walls a pale stone edge, set the wall off from the floor (KRA: no outlines on up-and-down walls); on a vine wall the vines also cover the tops
+// a shadow at the foot, and on sideways walls a thin dark edge, set the wall off from the floor (KRA: no outlines on up-and-down walls); on a vine wall the vines also cover the tops
 function blockArt(r,fl,ox,oy,u){for(const b of fl.blocks||[]){let seen=true;for(let y=b.y;y<b.y+b.h;y++)for(let x=b.x;x<b.x+b.w;x++)if(!r.explored[y*fl.w+x])seen=false;if(!seen)continue;
  const x=ox+b.x*TS,y=oy+b.y*TS,w=b.w*TS,h=b.h*TS,t=h-TS;X.fillStyle='rgba(0,0,0,.45)';X.fillRect(x-u,y+h,w+2*u,2*u);
- if(!t){X.fillStyle='#8a8296';X.fillRect(x,y,w,u);X.fillStyle='#5c5664';X.fillRect(x,y+u,u,TS-u);X.fillRect(x+w-u,y+u,u,TS-u)}
+ if(!t){const e=u*.8;X.fillStyle='#2c2833';X.fillRect(x,y,w,e);X.fillRect(x,y+e,e,TS-e);X.fillRect(x+w-e,y+e,e,TS-e)}
  if(b.vines)for(let k=0;k<b.h-1;k++){const v=b.x+b.y+k;X.drawImage(TILE.vine[v%4],x,y+k*TS,TS,TS);X.drawImage(TILE.vineE[v%3],x,y+k*TS,TS,TS);X.drawImage(TILE.vineW[(v+1)%3],x,y+k*TS,TS,TS)}}}
 function render(){
  X.fillStyle='#050403';X.fillRect(0,0,W,H);
