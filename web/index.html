@@ -1033,7 +1033,14 @@ function pathTo(ax,ay,bx,by){const f=run.fl,w=f.w,s=Math.floor(ay)*w+Math.floor(
   if(Math.abs(cx-bx)+Math.abs(cy-by)>60)continue;
   for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const nx=cx+dx,ny=cy+dy,n=ny*w+nx;if(prev.has(n)||wall(nx,ny,1)||(dx&&dy&&(wall(cx+dx,cy,1)||wall(cx,cy+dy,1))))continue;prev.set(n,c);q.push(n)}}
  if(!prev.has(g))return null;const out=[];for(let c=g;c!==s;c=prev.get(c))out.push({x:c%w+.5,y:Math.floor(c/w)+.5});out.reverse();if(out.length>30)return null;out.pop();return out}
-function move(e,dx,dy){const pl=!!e.cls;if(!blocked(e.x+dx,e.y,e.r,pl))e.x+=dx;if(!blocked(e.x,e.y+dy,e.r,pl))e.y+=dy}
+// v210 (KRA): big monsters (elites, champions) count as at most .46 wide against walls, so they always fit past a wall's end and through two-tile hallways. Bosses keep their size.
+const wallR=e=>e.cls||e.boss?e.r:Math.min(e.r,.46);
+function move(e,dx,dy){const pl=!!e.cls,q=wallR(e);if(!blocked(e.x+dx,e.y,q,pl))e.x+=dx;if(!blocked(e.x,e.y+dy,q,pl))e.y+=dy}
+// can the monster's whole body go straight to the target without catching on a wall?
+function clearWay(e,tp){const dx=tp.x-e.x,dy=tp.y-e.y,d=hyp(dx,dy),q=wallR(e),L=d-e.r-tp.r;for(let s=.2;s<L;s+=.2)if(blocked(e.x+dx/d*s,e.y+dy/d*s,q))return false;return true}
+// a walking step towards (vx,vy). When a wall stops one direction, the whole step goes into the other, so a monster slides round a wall's end instead of creeping
+function walk(e,vx,vy,len){const m=hyp(vx,vy);if(m<=.01)return;const x=e.x,y=e.y;move(e,vx/m*len,vy/m*len);const X0=e.x===x&&Math.abs(vx)>.001,Y0=e.y===y&&Math.abs(vy)>.001;
+ if(X0!==Y0){const left=len-hyp(e.x-x,e.y-y);if(left>0)if(Y0){const k=vx-(e.x-x);move(e,Math.sign(k)*Math.min(Math.abs(k),left),0)}else{const k=vy-(e.y-y);move(e,0,Math.sign(k)*Math.min(Math.abs(k),left))}}}
 function los(ax,ay,bx,by){const d=hyp(bx-ax,by-ay),n=Math.ceil(d/.3);for(let i=1;i<n;i++){if(wall(Math.floor(ax+(bx-ax)*i/n),Math.floor(ay+(by-ay)*i/n)))return false}return true}
 function fx(o){run.fx.push(Object.assign({t:.6,max:.6},o))}
 /* ----- blood and gore (cosmetic only; toggle in camp Settings) -----
@@ -1459,7 +1466,7 @@ function enemyBeh(e,tp,td,see,dt,spd){const r=run,dx=tp.x-e.x,dy=tp.y-e.y,d=td||
   if(e.cd<=0){let L=0;while(L<9&&!wall(Math.floor(e.x+dx/d*L),Math.floor(e.y+dy/d*L)))L+=.25;e.beam={t:.8,dx:dx/d,dy:dy/d,len:L};return true}
   const want=td<4?-1:td>6?1:0;e.wob+=dt*2;const sx=-dy/d*Math.sin(e.wob)*.6,sy=dx/d*Math.sin(e.wob)*.6;move(e,(dx/d*want+sx)*spd*dt,(dy/d*want+sy)*spd*dt);return true}
  if(e.beh==='kamikaze'){// wisp: drifts in and bursts into ghostfire
-  if(td>10||!see)return false;e.wob+=dt*7;const back=e.cond&&e.cd>0&&td<3.5?-1:1,vx=dx/d*back+Math.cos(e.wob)*.6,vy=dy/d*back+Math.sin(e.wob)*.6,m=hyp(vx,vy)||1;move(e,vx/m*spd*dt,vy/m*spd*dt);
+  if(td>10||!see||td>1.2&&!clearWay(e,tp))return false;e.wob+=dt*7;const back=e.cond&&e.cd>0&&td<3.5?-1:1,vx=dx/d*back+Math.cos(e.wob)*.6,vy=dy/d*back+Math.sin(e.wob)*.6,m=hyp(vx,vy)||1;move(e,vx/m*spd*dt,vy/m*spd*dt);
   // a champion wisp survives its own burst: it drifts back and returns two seconds later (v174), and its hits carry all its traits
   if(td<e.r+tp.r+.15&&!(e.cond&&e.cd>0)){fx({kind:'ring',x:e.x,y:e.y,col:'#a8f0ff',t:.4,max:.4,rad:1.3});if(e.cond){e.flaming=true;e.cd=2}for(const p of TR.bodies())if(p.alive&&hyp(p.x-e.x,p.y-e.y)<1.3+p.r)hurtPlayer(p,e.dmg,e.cond?e:{flaming:true,electric:e.electric,hp:0},true,foeName(e));if(!e.cond)e.hp=0}return true}
  if(e.beh==='charge'){// golem: plants its feet, then barrels down a straight line until it hits a wall
@@ -1578,16 +1585,18 @@ function step(dt,cmds){const r=run;if(r.ended)return;r.time+=dt;r.shake=Math.max
   if(e.beh&&!(e.slow>0&&e.beh==='charge'&&!e.chg)&&enemyBeh(e,tp,td,see,dt,spd)){if(td<e.r+tp.r&&td>0){const k=(e.r+tp.r-td)/td;move(e,(e.x-tp.x)*k,(e.y-tp.y)*k)}continue}
   if(e.ranged&&see&&td<6){if(td<3){vx=e.x-tp.x;vy=e.y-tp.y}
    if(e.cd<=0){e.atkT=.18;e.cd=e.elite?1.1:1.7;const d=td||1;r.proj.push({owner:'e',kind:'bolt',src:e,x:e.x,y:e.y,vx:(tp.x-e.x)/d*6,vy:(tp.y-e.y)/d*6,r:.14,dmg:e.dmg,life:1.6})}}
-  else if(see&&td<4){vx=tp.x-e.x;vy=tp.y-e.y}
-  else[vx,vy]=flowDir(e);
+  else if(see&&td<4&&(td<.9||clearWay(e,tp))){vx=tp.x-e.x;vy=tp.y-e.y}
+  else{[vx,vy]=flowDir(e);if(!vx&&!vy&&see){vx=tp.x-e.x;vy=tp.y-e.y}}
   if(e.type==='bat'||e.type==='wisp'){e.wob+=dt*9;vx+=Math.cos(e.wob)*.7;vy+=Math.sin(e.wob)*.7}
-  const m=hyp(vx,vy);if(m>.01)move(e,vx/m*spd*dt,vy/m*spd*dt);
+  walk(e,vx,vy,spd*dt);
+  // two or three monsters can wedge each other at a wall's end: one that gets nowhere for a while with the hero out of sight squeezes past the others for a moment
+  e.slip=(e.slip||0)-dt;if(see||hyp(e.x-(e.jx||0),e.y-(e.jy||0))>.2){e.jx=e.x;e.jy=e.y;e.jt=0}else if((e.jt+=dt)>.7){e.jt=0;e.slip=.5}
   if(!e.ranged&&e.beh!=='guard'&&td<e.r+tp.r+.1&&e.cd<=0){hurtPlayer(tp,e.dmg,e);e.cd=.8;e.atkT=.18}
   if(td<e.r+tp.r&&td>0){const k=(e.r+tp.r-td)/td;move(e,(e.x-tp.x)*k,(e.y-tp.y)*k)}}
  // unstable corpses: 3 s of warning, then they blow
  for(const b of r.bombs){b.t-=dt;if(b.t<=0){b.dead=true;fx({kind:'ring',x:b.x,y:b.y,col:'#ff7a2a',t:.5,max:.5,rad:b.rad});r.shake=Math.max(r.shake,.35);for(const p of r.players)if(p.alive&&hyp(p.x-b.x,p.y-b.y)<b.rad+p.r)hurtPlayer(p,b.dmg,null,false,b.by)}}r.bombs=r.bombs.filter(b=>!b.dead);
  // keep monsters from stacking
- for(let i=0;i<es.length;i++){const a=es[i];if(a.spawner||a.boss||a.subboss)continue;for(let j=i+1;j<es.length;j++){const b=es[j];if(b.spawner||b.boss||b.subboss)continue;
+ for(let i=0;i<es.length;i++){const a=es[i];if(a.spawner||a.boss||a.subboss)continue;for(let j=i+1;j<es.length;j++){const b=es[j];if(b.spawner||b.boss||b.subboss||a.slip>0||b.slip>0)continue;
   const dx=b.x-a.x,dy=b.y-a.y,d=hyp(dx,dy),mm=a.r+b.r;if(d>0&&d<mm){const k=(mm-d)/2/d;move(a,-dx*k,-dy*k);move(b,dx*k,dy*k)}}}
  // projectiles
  for(const b of r.proj){if(b.t0==null)b.t0=r.time;b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;
