@@ -67,7 +67,10 @@ button:disabled{opacity:.4;cursor:default}
 .watk{background:rgba(90,24,18,.55);border:2px solid rgba(255,230,190,.3);color:#efe2cc99;font-weight:700}.wdone{min-width:140px;font-weight:700}
 @media (orientation:landscape) and (max-height:600px){.skwheel{gap:6px}.whead{padding:4px 14px;width:430px;min-height:0}.wdone{position:absolute;right:-160px;bottom:12px}}
 .skok{display:flex;gap:8px;margin-top:10px}.skok button{flex:1}.skok .go{flex:2;background:#2a4a1c;border-color:#8fd36a;color:#c8f0a0;font-weight:700}
-@media (orientation:landscape) and (max-height:600px){.panel:has(.skmain){max-width:860px}.skmain{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:10px;align-items:start}.skinfo{bottom:auto;top:6px;margin-top:0;box-shadow:none;padding:8px 10px}}
+@media (orientation:landscape) and (max-height:600px){.panel:has(.skmain){max-width:860px}.skillsview{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);column-gap:10px;align-items:start}.skillsview>*,.skmain>*{grid-column:1}.skmain{display:contents}
+/* KRA: sideways the skill box has its own column and stays whole on screen at any scroll (skFit sets top and height); only a long description scrolls inside it */
+.skmain>.skinfo{grid-column:2;grid-row:1/span 12;bottom:auto;margin-top:0;box-shadow:none;padding:8px 10px;display:flex;flex-direction:column}.skinfo>*{flex:none}.skinfo>.sktext{flex:0 1 auto;min-height:0;overflow-y:auto;touch-action:pan-y}.sktext.more{-webkit-mask-image:linear-gradient(#000 calc(100% - 22px),transparent);mask-image:linear-gradient(#000 calc(100% - 22px),transparent)}
+.skinfo .skeq,.skinfo .skok{margin-top:6px}.skinfo .skeq button,.skinfo .skok button{min-height:40px;padding:4px 8px;line-height:1.2}}
 .kit.four{grid-template-columns:1fr 1fr}
 .skfoot{margin-top:10px}.skfoot button{width:100%}
 .tabs button.on{border-color:var(--gold);color:var(--gold);background:#3a2814}
@@ -3519,6 +3522,7 @@ const skSpent=cls=>Object.values(skOf(cls)).reduce((a,b)=>a+b,0),skPoints=cls=>M
 const skRefundCost=cls=>testOn('skills')?0:skPrice(save.skRef[cls]||0);
 /* The skill screen (Diablo II style): a tab per tree, tap a skill to read it. + and - only stage points (skPend); Confirm spends them.
    A learned cast or ultimate is put on a button from the same panel. Refund prices (KRA) are in SK_REFUND. */
+const SK_SIDE=matchMedia('(orientation:landscape) and (max-height:600px)');// same condition as the CSS
 let skPath=0,skConfirm=false,skPend={},skFor=null,skSel={};
 const skStaged=()=>Object.values(skPend).reduce((a,b)=>a+b,0),skReset=()=>{skPend={};skConfirm=false};
 const skNum=x=>String(+x.toFixed(2)),skText=(s,r)=>s.d.replace(/\{(.)\}/g,(_,k)=>`<b>${skNum(nodeVal(s.id,r,k))}${s.v[k][2]}</b>`);
@@ -3545,14 +3549,14 @@ function skillsHTML(cls,view){if(skFor!==save.char){skFor=save.char;skReset()}if
  const slots=s.t==='act'?[0,1,2]:s.t==='ult'?[3]:[];
  const at=slots.find(i=>K[i]===s.id);
  const eq=!view&&slots.length?`<div class="skeq">${real?`<button data-skwheel="1" class="${at==null?'':'on'}">${at==null?'Equip':`Equipped: ${SK_BTN[at]} button<small>Tap to move or remove it</small>`}</button>`:`<small>${r?'Confirm the point, then you can equip this.':'Learn it to equip it.'}</small>`}</div>`:'';
- return`<div class="inv skillsview" style="${css}"><div class="skhead"><div><b class="sname">${CLASSES[cls].name} skill trees</b><div class="help" style="margin:2px 0 0">Level ${lv} · 1 point per level-up${testOn('skills')?`<br><b style="color:#8fd36a">Testing: ${TEST_SP} extra points</b>`:''}</div></div><div class="skpts"><b>${pts}</b><small>point${pts===1?'':'s'} to spend</small></div></div>
+ return`${view&&!SK_SIDE.matches?kitHTML(cls):''}<div class="inv skillsview" style="${css}">${view&&SK_SIDE.matches?kitHTML(cls):''}<div class="skhead"><div><b class="sname">${CLASSES[cls].name} skill trees</b><div class="help" style="margin:2px 0 0">Level ${lv} · 1 point per level-up${testOn('skills')?`<br><b style="color:#8fd36a">Testing: ${TEST_SP} extra points</b>`:''}</div></div><div class="skpts"><b>${pts}</b><small>point${pts===1?'':'s'} to spend</small></div></div>
  <div class="tabs inv-tabs skpaths" role="tablist">${trees.map((q,i)=>`<button role="tab" aria-selected="${i===skPath}" class="${i===skPath?'on':''}" data-skpath="${i}">${q.n}<small>${q.s.reduce((a,n)=>a+(P[n.id]||0),0)} pts</small></button>`).join('')}</div>
  ${on?'':`<p class="skoff">Switched off: needs ${SK_NEED[t.need][0]} in hand. You keep the points.</p>`}
  <div class="skmain"><div class="skboard ${on?'':'off'}">${t.paths?`<div class="skcols" style="--n:${cols}">${t.paths.map(p=>`<b>${p}</b>`).join('')}</div>`:''}<div class="sklv">${(t.gate||SK_TIER_LV).map(l=>`<span>${t.gate?l?l+' pts':'':'Lv '+l}</span>`).join('')}</div>
   <div class="skgrid" style="--n:${cols}"><svg class="skarrows" viewBox="0 0 ${cols} 6" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>
   ${t.s.map(n=>{const q=P[n.id]||0;return`<button class="skn ${n.t} ${q?'own':skLock(n,P,lv)?'lock':''} ${n===s?'sel':''}" style="grid-row:${n.r+1};grid-column:${n.c+1}" data-skn="${n.id}" aria-label="${n.n}, ${q} of ${n.max}"><i>${skArt(n.id)}</i><b class="${skPend[n.id]?'pend':''}">${q}/${n.max}</b><span>${n.n}</span></button>`}).join('')}</div></div>
  <div class="skinfo"><div class="skih"><div><strong>${s.n}</strong> ${r} of ${s.max}<small>${type}, ${s.use.toLowerCase()}${s.mana?`. ${s.mana} mana, ${s.cd} second cooldown`:''}</small></div>${view?'':`<div class="skpm"><button data-skadd="-1" aria-label="Take back a point from ${s.n}" ${skCanDrop(s.id,cls)?'':'disabled'}>−</button><button data-skadd="1" aria-label="Add a point to ${s.n}" ${lock||r>=s.max||pts<1?'disabled':''}>+</button></div>`}</div>
-  <p>${skText(s,Math.max(1,r))}</p><small>${lock||skPer(s)}</small>${eq}
+  <div class="sktext" data-sk="${s.id}"><p>${skText(s,Math.max(1,r))}</p><small>${lock||skPer(s)}</small></div>${eq}
   ${staged?`<div class="skok"><button data-skok="0">Undo</button><button data-skok="1" class="go">Confirm ${staged} point${staged===1?'':'s'}</button></div>`:''}</div></div>
  <p class="help"><b>${t.rt}.</b> ${t.rule} Elites resist slows, stuns, freezes, burns and the like by 25%, champions by 35% and bosses by 50%. Bosses cannot be stunned, frozen or pinned, and no boss or sub boss loses more than 3% of its health per second.</p>
  ${view?'':`<div class="skfoot"><button data-skrefund="1" ${!sp||save.gold<cost?'disabled':''}>${skConfirm?'Tap again to confirm':`Refund all points · ${cost?cost.toLocaleString()+' g':'free'}`}</button></div>
@@ -3563,6 +3567,15 @@ const itab=(k,n,on,dot)=>`<button role="tab" aria-selected="${on}" class="${on?'
 function renderInv(){const k=run.players[0].cls,inInv=invTab==='inv',land=LAND(),testBtn=!save.opt.testing?'':`<button id="testCamp" class="testcamp">${testCampArm?'Tap again to return to camp':'Testing: return to camp (keeps loot)'}</button>`;invEl.classList.toggle('land',land);invEl.innerHTML=`<button id="invClose" class="invx" aria-label="Close inventory"></button><div class="${land&&invTab==='inv'?'widescr run':'panel gearscr'}"><div class="invhead"><div class="tabs inv-tabs" role="tablist">${itab(charTab,'Hero',!inInv,(atPoints(k)||skPoints(k))&&'points to spend')}${itab('inv','Inventory',inInv)}</div>${land&&invTab==='inv'?testBtn:''}</div>
  ${land&&invTab==='inv'?'':testBtn}
  ${inInv?gearHTML(invCtx):`<div class="tabs inv-tabs subtabs" role="tablist">${itab('stats','Stats',invTab==='stats',atPoints(k)&&'attribute points to spend')}${itab('skills','Skills',invTab==='skills',skPoints(k)&&'skill points to spend')}</div>${invTab==='skills'?skillsHTML(k):statsHTML(k)}`}</div>`}
+// sideways: pin the skill box under whatever covers the top of the screen, and cap its height so its bottom edge is always on screen
+const skTxt={id:'',y:0};
+function skFit(){for(const root of [campEl,invEl]){const box=root.querySelector('.skinfo');if(!box||!box.offsetParent)continue;if(!SK_SIDE.matches){box.style.top=box.style.maxHeight='';continue}
+ const el=box.closest('.csbody')||root,view=box.closest('.skillsview'),px=(n,k)=>parseFloat(getComputedStyle(n)[k])||0,E=el.getBoundingClientRect(),V=view.getBoundingClientRect(),B=box.getBoundingClientRect(),pad=px(el,'paddingTop');
+ let top=E.top+6;if(el===root){const bar=root.querySelector('.stashtop'),x=root.querySelector('.invx');if(bar)top=E.top+pad+px(bar,'top')+bar.offsetHeight+4;else if(x&&x.getBoundingClientRect().left<B.right)top=x.getBoundingClientRect().bottom+4}
+ const from=Math.max(top,V.top+px(view,'paddingTop')+px(view,'borderTopWidth')),to=Math.min(E.bottom-6,V.bottom-px(view,'paddingBottom')-px(view,'borderBottomWidth'));
+ box.style.top=top-E.top-pad+'px';box.style.maxHeight=Math.max(120,to-from)+'px';
+ const t=box.querySelector('.sktext');if(t.dataset.sk===skTxt.id){if(!t.dataset.set)t.scrollTop=skTxt.y}else{skTxt.id=t.dataset.sk;skTxt.y=0}t.dataset.set=1;
+ t.classList.toggle('more',t.scrollTop+t.clientHeight<t.scrollHeight-2)}}
 function closeInv(){testCampArm=false;skReset();atPend={};atRefArm=false;G.inv=false;G.paused=false;sel=null;multi=null;invEl.classList.add('hidden')}
 invEl.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;if(t.id==='testCamp'){if(testCampArm){testCampArm=false;endRun('test')}else{testCampArm=true;renderInv()}return}testCampArm=false;if(skClick(t,run.players[0].cls)||attrClick(t,run.players[0].cls)){const y=invEl.scrollTop;renderInv();invEl.scrollTop=y;return}if(t.id==='invClose'){closeInv();return}if(t.dataset.itab){invTab=t.dataset.itab;if(invTab!=='inv')charTab=invTab;sel=null;multi=null;renderInv();return}handleGearClick(e,t,invCtx)});
 
@@ -3594,7 +3607,7 @@ function previewHTML(c){const k=c.cls,C=CLASSES[k],L=save.lv[k],pct=Math.round(1
   ${c.hc?'<p class="help cshc">Hardcore: +20% experience and +20% magic find. Death is permanent.</p>':''}
   <h3>Attributes${ap?` <small class="help">${ap} point${ap===1?'':'s'} to spend</small>`:''}</h3><div class="statgrid">${attrSpans(st.attr)}</div>
   <h3>Stats</h3><div class="statgrid">${statRows(st)}</div>${boonsHTML(k)}`;
- const skills=()=>`${kitHTML(k)}${skillsHTML(k,true)}`;
+ const skills=()=>skillsHTML(k,true);
  return`<div class="cshead"><img class="pix heroprev" draggable="false" src="${heroURL(k)}" alt="${C.name} in current gear"><div><b class="sname">${esc(heroName(c))}${c.hc?SKULL:''}</b><div class="help">Level ${L.l} ${C.name}</div><div class="xpb wide"><i style="width:${pct}%"></i></div></div></div>
  <div class="tabs inv-tabs cstabs" role="tablist">${[['stats','Stats'],['skills','Skills']].map(([q,n])=>`<button role="tab" aria-selected="${selTab===q}" class="${selTab===q?'on':''}" data-seltab="${q}">${n}</button>`).join('')}</div>
  <div class="csbody">${selTab==='skills'?skills():stats()}</div>
@@ -4264,6 +4277,8 @@ function intoCamp(){if(save.opt.landscape)tryLandscape();const m=backMsg;backMsg
 menuEl.addEventListener('click',e=>{const t=e.target.closest('[data-menu]');if(!t||t.disabled)return;const a=t.dataset.menu;if(a==='set'){setTab='gen';showSettings();return}if(a==='new'&&slotsFull()){showFull();return}
  menuEl.classList.add('hidden');if(a==='cont'){intoCamp();return}
  G.mode='camp';if(a==='new'){resetNew();showNew(save.cls)}else{campMsg='';openSelect()}fadeIn(campEl)});
+for(const el of [campEl,invEl]){new MutationObserver(skFit).observe(el,{childList:true});el.addEventListener('scroll',e=>{const t=e.target;if(t.classList.contains('sktext')&&t.dataset.sk===skTxt.id)skTxt.y=t.scrollTop;skFit()},{capture:true,passive:true})}
+addEventListener('resize',skFit);
 settleRun();
 TITLESCR.start(showMenu);
 requestAnimationFrame(frame);
