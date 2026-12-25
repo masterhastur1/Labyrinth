@@ -189,19 +189,21 @@ img.pix{-webkit-user-drag:none;user-select:none;pointer-events:none;image-render
 .ghost{position:fixed;left:0;top:0;width:56px;height:56px;pointer-events:none;z-index:70;background:rgba(20,14,10,.85);border:2px solid #f0c070;border-radius:4px;display:flex;align-items:center;justify-content:center}.ghost svg{width:70%;height:70%}
 .detail{position:fixed;left:0;right:0;bottom:0;margin:0 auto;max-width:560px;max-height:34vh;overflow-y:auto;background:#140d08;border-top:2px solid #6a5634;border-radius:14px 14px 0 0;padding:6px 14px 14px;z-index:40;box-shadow:0 -10px 30px #000}
 .detail .row{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 2px}.detail .row button{flex:1 1 28%}
+.dhead{display:flex;gap:8px;align-items:flex-start;position:sticky;top:-6px;z-index:2;background:#140d08;padding:6px 0 4px}.dhead .row{flex:1;margin:0}.detail.one .dhead .row button{flex:1 1 0;padding-left:6px;padding-right:6px}
 .detail .pri{background:#6a4a18;border-color:var(--gold)}
 .spacer{height:36vh}.spacer.tall{height:58vh}.detail.tall{max-height:56vh}
 /* landscape: item details hang from the top of the screen, card left and buttons right, so nothing needs scrolling */
 .detail.land{top:0;bottom:auto;max-width:min(640px,calc(100vw - 128px));max-height:100vh;border-top:0;border-bottom:2px solid #6a5634;border-radius:0 0 14px 14px;padding:8px 14px 10px;box-shadow:0 10px 30px #000}
-.detail.one.land{display:grid;grid-template-columns:minmax(0,1fr) 132px;gap:10px;align-items:start}.detail.one.land .card{margin:0;grid-area:1/1}.detail.one.land .row{margin:0;grid-area:1/2;flex-direction:column;flex-wrap:nowrap}.detail.one.land .row>*{flex:none!important;width:100%}
+.detail.one.land{display:grid;grid-template-columns:minmax(0,1fr) 132px;gap:10px;align-items:start}.detail.one.land .card{margin:0;grid-area:1/1}.detail.one.land .dhead{grid-area:1/2;flex-direction:column-reverse;align-items:stretch;padding:0;top:0}.detail.one.land .dx{align-self:flex-end}.land .invx.dx,.cmpov.land .invx.dx{width:40px;height:40px}.detail.one.land .row{flex-direction:column;flex-wrap:nowrap}.detail.one.land .row>*{flex:none!important;width:100%}
 .detail.tall.land{max-width:720px}.detail.tall.land .row{flex-wrap:nowrap}.detail.tall.land .row button{flex:1 1 0}.pkpair{display:contents}.land .pkpair{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:start}.land .pkpair .card{margin:0}
-.cmpov{position:fixed;inset:0;z-index:60;background:rgba(6,4,2,.97);display:flex;flex-direction:column;padding:10px 10px calc(10px + env(safe-area-inset-bottom));overflow-y:auto}
-.cmpov .cmpin{width:100%;max-width:820px;margin:auto;display:flex;flex-direction:column;gap:8px}
+.cmpov{position:fixed;inset:0;z-index:60;background:rgba(6,4,2,.97);display:flex;flex-direction:column;gap:6px;padding:10px 10px calc(10px + env(safe-area-inset-bottom))}
+.cmptop{flex:none;display:flex;align-items:center;gap:8px}.cmptop .cmpchips{margin:0;flex:none}.cmptop .help{margin:0!important;font-size:12px;line-height:1.25;min-width:0}.invx.dx{position:relative;top:auto;right:auto;flex:none;margin-left:auto}
+.cmpov .cmpin{width:100%;max-width:820px;margin:auto;min-height:0;display:flex;flex-direction:column;gap:8px}
 .cmpov .row{display:flex;gap:8px;flex-wrap:wrap}.cmpov .row button{flex:1 1 28%}.cmpov .pri{background:#6a4a18;border-color:var(--gold)}
-.cmpgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:start}.cmpgrid .card{margin:0;min-width:0}.cmpgrid .card b{font-size:15px;overflow-wrap:anywhere}
+.cmpin>*{flex:none}.cmpin>.cmpgrid{flex:0 1 auto;min-height:0;overflow-y:auto}.cmpgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:start}.cmpgrid .card{margin:0;min-width:0}.cmpgrid .card b{font-size:15px;overflow-wrap:anywhere}
 .cmpgrid .card .ihead svg{width:34px;height:34px}.cmpgrid .card ul{font-size:13.5px}.cmpgrid .card li{line-height:1.5;display:flex;align-items:center;justify-content:space-between;gap:4px}.card.cmp li{display:flex;align-items:center;justify-content:space-between;gap:4px}
 .cmptag{display:block;font:700 11px sans-serif;letter-spacing:.08em;text-transform:uppercase;margin:0 0 6px;color:var(--gold)}.cmptag.eq{color:#b8a888}
-.cmpgrid .card.nw{border-color:#8a6a2a}.cmpempty{color:var(--quiet);font-size:14px;margin:6px 0}.cmpwarn{color:#ffb070;font-size:13px;margin:0}
+.cmpgrid .card.nw{border-color:#8a6a2a}.cmpempty{color:var(--quiet);font-size:14px;margin:6px 0}.cmpov.land{padding-top:6px;padding-bottom:6px}.cmpov.land .cmpin{margin:0 auto auto;gap:6px}.cmpwarn{color:#ffb070;font-size:13px;margin:0}
 .cmpchips{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.cmpchips span{color:var(--quiet);font-size:13px}.cmpchips button{flex:0 0 auto;min-height:34px;padding:4px 10px;font-size:13px}.cmpchips button.on{border-color:var(--gold);background:#2a1e10;color:#ffd65a}
 .tri{flex:none;align-self:center;box-sizing:content-box;padding:0;display:inline-block;width:0;height:0;margin-left:6px;border-left:5px solid transparent;border-right:5px solid transparent}
 .tri.up{border-bottom:7px solid #3ee86a;filter:drop-shadow(0 0 2px #1a8a3a)}.tri.dn{border-top:7px solid #ff3a3a;filter:drop-shadow(0 0 2px #8a1a1a)}
@@ -3358,6 +3360,7 @@ const bagHead=(ctx,extra)=>`<div class="baghead"><b>${ctx.title}</b>${extra||''}
 function gearHTML(ctx,stashBar){const cls=save.cls,g=save.gear[cls],si=selItem(ctx);if(!si&&!(sel&&sel.from==='slot'))sel=null;
  const slot=s=>{const it=g[s],ok=si&&sel.from!=='slot'&&(sel.from==='l'?fits(si,s):canMove(si,sel.key,s)),pk=sel&&(sel.from==='g'||sel.from==='slot')&&sel.key===s,nfit=ctx.picker?ctx.list.filter(x=>fits(x,s)).length:0,big=['main','off','chest','legs'].includes(s);
   return`<button class="slot ${it?'r'+it.r:''} ${big?'bigs':''} ${ok?'ok':''} ${pk?'picked':''}" style="grid-area:${s}" data-g="${s}" aria-label="${SLOT_LABEL[s]}${it?': '+it.n:', empty'}${nfit?`, ${nfit} in your backpack fit`:''}">${nfit?`<i class="nfit">${nfit}</i>`:''}${it?iconSVG(it):`<svg class="ph" viewBox="0 0 24 24" fill="none" stroke="#c8b898" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[SLOT_ICON[stype(s)]]}</svg><span>${SLOT_LABEL[s].replace(/ ([LR])\d$/,' $1')}</span>`}</button>`};
+ const dx='<button class="invx dx" data-act="desel" aria-label="Close"></button>';// KRA: an X in the top right corner that stays in view, no Close button
  let det='';const land=LAND()?' land':'',gap=c=>land?'':`<div class="spacer${c}"></div>`;
  if(multi){for(const x of [...multi])if(!ctx.list.includes(x))multi.delete(x);const n=multi.size,val=[...multi].reduce((a,x)=>a+itemValue(x),0),run_=ctx.where==='run';
   det=`<div class="detail" role="region" aria-label="Selected items"><div class="row" style="align-items:center"><b style="flex:1 1 100%">${n} selected${run_?'':` · worth ${val} g`}</b>
@@ -3366,7 +3369,7 @@ function gearHTML(ctx,stashBar){const cls=save.cls,g=save.gear[cls],si=selItem(c
  else if(sel&&sel.from==='slot'){const sk=sel.key,cur=g[sk],cands=(list,q)=>list.map((it,i)=>[it,q+i]).filter(([it])=>classOK(it,cls)&&slotsFor(it).includes(sk)).sort((a,b)=>b[0].r-a[0].r||b[0].l-a[0].l),pick=pickItem(ctx),
    group=(name,c)=>`<h3 style="margin:12px 0 6px">In your ${name} · ${c.length} fit</h3>${c.length?`<div class="bag">${c.map(([it,k])=>`<button class="pk cellb r${it.r} ${sel.pick===k?'picked':''}" data-pick="${k}" aria-label="${it.n}">${iconSVG(it)}</button>`).join('')}</div>`:''}`,
    eqd=cur?itemCard(cur,'<small>Equipped</small>',pick?cmpPair(pick,cur):null):'<p class="help" style="margin:4px 0">Nothing equipped here.</p>',no=pick?`<p class="help" style="margin:0;color:#ff8a7a">${whyNot(pick,cls)}.</p>`:'';
-  det=`<div class="detail tall${land}" role="region" aria-label="${SLOT_LABEL[sk]}"><div class="row"><h3 style="margin:6px auto 0 0">${SLOT_LABEL[sk]}</h3>${land&&pick&&canEquip(pick,cls)?'<button class="pri" data-act="eqpick">Equip</button>':''}${cur?`<button data-act="uneq">Unequip</button><button data-act="sell">Sell ${itemValue(cur)} g</button>`:''}<button data-act="desel">Close</button></div>
+  det=`<div class="detail tall${land}" role="region" aria-label="${SLOT_LABEL[sk]}"><div class="dhead"><div class="row"><h3 style="margin:6px auto 0 0">${SLOT_LABEL[sk]}</h3>${land&&pick&&canEquip(pick,cls)?'<button class="pri" data-act="eqpick">Equip</button>':''}${cur?`<button data-act="uneq">Unequip</button><button data-act="sell">Sell ${itemValue(cur)} g</button>`:''}</div>${dx}</div>
   ${land?`<div class="pkpair">${eqd}${pick?itemCard(pick,null,cmpPair(pick,cur)):''}</div>${pick&&!canEquip(pick,cls)?no:''}`:eqd}
   ${group('backpack',cands(ctx.list,'l'))}
   ${pick&&!land?`${itemCard(pick,null,cmpPair(pick,cur))}<div class="row">${canEquip(pick,cls)?`<button class="pri" data-act="eqpick">Equip ${pick.n}</button>`:no}</div>`:''}</div>${gap(' tall')}`}
@@ -3379,13 +3382,13 @@ function gearHTML(ctx,stashBar){const cls=save.cls,g=save.gear[cls],si=selItem(c
    if(!sl.includes(sel.cmp))sel.cmp=slotPick(si,g);
    const cs=sel.cmp,cur=g[cs]||null,vs=cmpPair(si,cur),also=!canEquip(si,cls)?null:cs==='main'&&handsClash(si,g.off)?'off':cs==='off'&&handsClash(g.main,si)?'main':null;
    const chips=sl.length>1?`<div class="cmpchips"><span>Compare with</span>${sl.map(s=>`<button class="${s===cs?'on':''}" data-cmp="${s}">${SLOT_LABEL[s]}${g[s]?'':' (empty)'}</button>`).join('')}</div>`:'';
-   det=`<div class="cmpov" role="dialog" aria-label="Compare items"><div class="cmpin">${chips}<div class="cmpgrid">
+   det=`<div class="cmpov${land}" role="dialog" aria-label="Compare items"><div class="cmptop">${land?chips+(cs==='off'&&PAIRS.has(si.b)?OFF_NOTE:''):''}${dx}</div><div class="cmpin">${land?'':chips}<div class="cmpgrid">
     <div><span class="cmptag">New</span>${itemCard(si,null,vs)}</div>
     <div><span class="cmptag eq">Equipped · ${SLOT_LABEL[cs]}</span>${cur?itemCard(cur,null,vs):'<div class="card"><p class="cmpempty">Nothing equipped here.</p></div>'}</div></div>
     ${also&&g[also]?`<p class="cmpwarn">Equipping this also takes off your ${SLOT_LABEL[also]} (${g[also].n}).</p>`:''}
-    ${cs==='off'&&PAIRS.has(si.b)?OFF_NOTE:''}
-    <div class="row">${acts}<button data-act="desel">Close</button></div></div></div>`}
-  else det=`<div class="detail one${land}" role="region" aria-label="Item details"><div class="row">${acts}<button data-act="desel">Close</button></div>${itemCard(si)}</div>${gap('')}`}
+    ${!land&&cs==='off'&&PAIRS.has(si.b)?OFF_NOTE:''}
+    <div class="row">${acts}</div></div></div>`}
+  else det=`<div class="detail one${land}" role="region" aria-label="Item details"><div class="dhead"><div class="row">${acts}</div>${dx}</div>${itemCard(si)}</div>${gap('')}`}
  // KRA: on the stash screen the multi-select box never covers the items being picked: sideways it lies over the
  // other list, upright it always stands in the free space under the backpack slots
  let boxS='',boxP='';if(stashBar&&multi){const n=multi.size,val=[...multi].reduce((a,x)=>a+itemValue(x),0),off=n?'':'disabled',
@@ -3762,7 +3765,7 @@ campEl.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)ret
  if(handleGearClick(e,t,actCtx()))return;
  if(t.dataset.up){const u=UPS.find(x=>x.k===t.dataset.up),l=save.up[u.k]||0,c=(u.cost||upCost)(l);if(l<(u.max||MAX_UP)&&save.gold>=c){save.gold-=c;save.up[t.dataset.up]++;persist();showCamp()}}
  else if(t.dataset.buy){const k=t.dataset.buy,s=SUPPLY[k];if(save.gold>=s.cost&&save.bag[k]<s.max){save.gold-=s.cost;save.bag[k]++;persist();showCamp()}}
- else if(t.dataset.peek!=null){const s=save.shop[+t.dataset.peek];sheetEl.innerHTML=`<div class="backdrop" data-close="1"></div><div class="sheet">${itemCard(s.it)}<div class="row"><button data-close="1">Close</button></div></div>`;sheetEl.classList.remove('hidden')}
+ else if(t.dataset.peek!=null){const s=save.shop[+t.dataset.peek];sheetEl.innerHTML=`<div class="backdrop" data-close="1"></div><div class="sheet"><div class="cmptop"><button class="invx dx" data-close="1" aria-label="Close"></button></div>${itemCard(s.it)}</div>`;sheetEl.classList.remove('hidden')}
  else if(t.dataset.shop!=null){const i=+t.dataset.shop,s=save.shop[i];if(save.gold>=s.price&&save.stash.length<save.stashCap){save.gold-=s.price;save.stash.push(s.it);save.shop.splice(i,1);persist();showCamp()}}
  else if(t.id==='gotest'){const v=Math.max(1,Math.min(300,Math.floor(+document.getElementById('tf').value||1)));testFloor=v;testMeet=document.getElementById('tm').value;campEl.classList.add('hidden');closeSheet();G.mode='play';input.joy=null;input.atk=null;input.acts=[];campMsg='';newRun(v)}
  else if(t.id==='tocamp'){campMsg='';TOWN.enter('menu')}});
