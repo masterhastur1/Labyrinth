@@ -3827,12 +3827,15 @@ const ART_CASTLE='7P1Hd2NLki4KEts39IbWGiBICEpogj3r9966457dQa8ekAxG3VqVlbc6s25ni9
    Everything lives in this module; the rest of the game calls it through small hooks (`run.castle`, `e.cm`). Notes and art sources: previews/castle-event/. */
 const CASTLE=(()=>{
 const K={time:30*60,xp:1.25,gold:.35,goldMul:1.25,item:.015,hpot:.035,mpot:.02,maxAlive:160,waveT:45,
- cellOdds:.07,armor:.2,armorMax:2,// villagers' armor: share of maximum health for each rescued villager, and the most it can be
+ cellOdds:.07,armor:.2,armorMax:2,
+ // v214 (KRA): the regular melee monsters run 50% faster, lunge, and give 30% less experience and 80% fewer potions
+ melee:{spd:1.5,top:7,xp:.7,pot:.2},lunge:{wind:.42,rest:.55,spd:11,k:1.15,min:1.5,max:3.9,cd:5,atOnce:4},
+ // villagers' armor: share of maximum health for each rescued villager, and the most it can be
  armorKeep:true};// true: villagers count on every run (KRA). false: they are used up by a run
 const C=()=>run&&run.castle,hero=()=>run.players[0],rnd=(a,b)=>a+Math.random()*(b-a),ri=(a,b)=>Math.floor(rnd(a,b+1)),cl=(v,a,b)=>Math.max(a,Math.min(b,v)),sm=k=>k*k*(3-2*k);
 /* ---------- art ---------- */
 let IM=null;const FI={};
-const BIG={sentinel:2.7,prince:1.3,king:1.9,usurper:1.7,reaper:1.75,prP:1.4,prW:1.4,prF:1.4,warden:1.3,amalg:3,zslow:1.1,zfast:1.05};
+const BIG={sentinel:2.7,prince:1.3,king:1.9,usurper:1.7,reaper:1.75,prP:1.4,prW:1.4,prF:1.4,warden:1.3,cpriest:.6,amalg:3,zslow:1.1,zfast:1.05};
 const SIZE={sentinel:[15,24],king:[17,20],prince:[12,16],usurper:[14,18],reaper:[14,18],amalg:[22,20],prP:[12,16],prW:[12,16],prF:[12,16],warden:[14,16],zslow:[11,15],zfast:[11,15],lancer:[20,25],bkc:[24,26],bka:[14,20],bkb:[16,20],knight:[14,18],templar:[14,17],axeman:[15,18],sk:[13,15],skar:[14,17],skarm:[14,18],skgs:[16,19],necro:[16,22],gslime:[16,11],cpriest:[14,20],carcher:[14,18]};
 function art(){if(IM)return IM;IM=XF.unpack(ART_CASTLE);const by={};for(const n in IM){const i=n.indexOf('.'),k=n.slice(0,i),f=n.slice(i+1);(by[k]=by[k]||[]).push(f)}
  for(const k in by){FI[k]={};by[k].forEach((f,i)=>FI[k][f]=i);const f=by[k].map(n=>IM[k+'.'+n]),[w,h]=SIZE[k]||[14,18];
@@ -3869,11 +3872,12 @@ const HP=16,CT={
  prince:{n:'Prince Caedmon',boss:1,hp:42,dmg:16,spd:3.5,r:.42,dr:.15},
  king:{n:'The Fallen King',boss:1,hp:42,dmg:20,spd:3,r:.6,dr:.1},
  usurper:{n:'The Dark Usurper',boss:1,hp:33,dmg:18,spd:2.3,r:.5,dr:0,gk:0}};
+for(const k in CT){const T=CT[k];T.melee=!T.boss&&!T.shot&&!T.healer&&!T.priest&&k!=='warden'}
 for(const k in CT){const T=CT[k],id='c_'+k;ETYPES[id]={hp:T.hp*HP,dmg:T.dmg*(T.boss?1:.85),spd:T.spd,r:T.r||.32,col:T.col||'#888',gold:2+Math.round(T.hp*2),xp:Math.round(4+T.hp*3),swarm:true};FOE[id]=T.n}
 /* o: lv (levels above the hero), hp/dm multipliers, g group, add (summoned: no experience, gold or loot), tomb, dr */
 function mk(k,x,y,o){art();o=o||{};const r=run,T=CT[k],D=r.depth,c=C();if(c)r.depth=Math.max(1,c.L+(o.lv||0));const e=makeEnemy('c_'+k,x,y,null,o.aff||null,o);r.depth=D;e.lvl=o.lv||0;
- const lv=c?Math.min(1,c.L/40):Math.min(1,D/40);e.cm=1;e.ck=k;e.sprK='c_'+k;e.big=BIG[k]||0;e.dr=Math.min(.6,(T.dr||0)+(o.dr||0));e.spd=T.spd*(1+.15*lv)*(o.aff&&o.aff.includes('Swift')?1.3:1);e.gk=T.gk;e.poison=e.poison||!!T.poison;
- if(o.hp)e.hp=e.maxhp=e.hp*o.hp;if(o.dm)e.dmg*=o.dm;e.g=o.g;e.wake=!!o.wake;e.age=0;e.near=0;e.fa=x<hero().x?1:-1;if(o.add){e.add=1;e.xp=0;e.gold=0}else if(c)e.xp*=K.xp;
+ const lv=c?Math.min(1,c.L/40):Math.min(1,D/40);e.cm=1;e.ck=k;e.sprK='c_'+k;e.big=BIG[k]||0;e.dr=Math.min(.6,(T.dr||0)+(o.dr||0));e.spd=T.spd*(T.melee?K.melee.spd:1)*(1+.15*lv)*(o.aff&&o.aff.includes('Swift')?1.3:1);e.gk=T.gk;e.poison=e.poison||!!T.poison;
+ if(o.hp)e.hp=e.maxhp=e.hp*o.hp;if(o.dm)e.dmg*=o.dm;e.g=o.g;e.wake=!!o.wake;e.age=0;e.near=0;e.fa=x<hero().x?1:-1;if(o.add){e.add=1;e.xp=0;e.gold=0}else if(c)e.xp*=K.xp*(T.melee?K.melee.xp:1);if(T.melee)e.luCd=rnd(.4,3.5);
  if(o.rise){e.rise=o.rise;e.rmax=o.rise}if(o.tomb){e.under=true;e.tomb=o.tomb}
  if(e.ck==='usurper')e.ph=1;if(T.boss){e.boss=true;e.active=true;e.name=T.n;e.title=T.n;e.by=T.n.replace(/^The /,'the ');e.wake=true;e.xp=120*(1+.15*(r.depth-1))*K.xp;e.gold=60+10*r.depth;e.wait=.6;e.cds={};e.noExec=true}// noExec: no skill may kill a castle boss outright (KRA)
  if(T.priest){e.cond=T.n;e.elite='Champion';e.gold*=5;e.xp=60*(1+.15*(r.depth-1))*K.xp;e.cds={};e.noExec=true}
@@ -3909,19 +3913,25 @@ function strikeAt(e,T,tp,k,o){const f=Math.atan2(tp.y-e.y,tp.x-e.x),R=e.r+T.reac
 function chop(e,T,tp){const o=T.chop;e.near=0;e.cd=T.cd;e.chCd=o.cd;act(e,tp,{k:'b',wind:o.wind,rest:o.dur-o.wind,dur:o.dur,area:t=>[laneTo(e,t,o.len,o.w)],fire(s){run.shake=Math.max(run.shake,.18);const c=Math.random()<o.crit;if(areaHit(e,s.w,o.k*(c?1.6:1))&&c)fx({kind:'txt',x:tp.x,y:tp.y-1.1,txt:'Critical!',col:'#ff9a3a',big:true});const w=s.w[0];XF.dust(e.x+Math.cos(w.a)*1.5,e.y+Math.sin(w.a)*1.5,5,['#6a6470','#4a4450'])}})}
 function charge(e,T,tp){const o=T.charge;e.chCd=o.cd*rnd(.8,1.3);act(e,tp,{k:'r',wind:o.wind,rest:.95,area:t=>[laneTo(e,t,7,.5)],fire(s){s.a=s.w[0].a;s.hit=new Set()},run(dt,s){const x=e.x,y=e.y;move(e,Math.cos(s.a)*o.spd*dt,Math.sin(s.a)*o.spd*dt);e.fa=Math.cos(s.a)<0?-1:1;
   for(const p of TR.bodies())if(p.alive&&!s.hit.has(p)&&hyp(p.x-e.x,p.y-e.y)<e.r+p.r+.3){s.hit.add(p);if(hit(e,p,o.k,{shove:o.shove}))run.shake=Math.max(run.shake,.3)}return hyp(e.x-x,e.y-y)>.02}})}
+/* v214 (KRA): every regular melee monster can lunge: a short red lane, then a leap along it that stops at the first body it meets */
+function lunge(e,tp,td){const o=K.lunge;e.luCd=o.cd*rnd(.8,1.4);act(e,tp,{k:'a',lunge:1,wind:o.wind,rest:o.rest,dur:o.wind+o.rest,area:t=>[laneTo(e,t,Math.min(o.max+.4,hyp(t.x-e.x,t.y-e.y)+.5),.34)],
+ fire(s){s.a=s.w[0].a;s.L=s.w[0].len;e.fa=Math.cos(s.a)<0?-1:1;XF.dust(e.x,e.y+e.r*.6,4,['#6a6470','#4a4450'])},
+ run(dt,s){if(s.L>0){const d=Math.min(s.L,o.spd*dt);s.L-=d;move(e,Math.cos(s.a)*d,Math.sin(s.a)*d);for(const p of TR.bodies())if(p.alive&&hyp(p.x-e.x,p.y-e.y)<e.r+p.r+.25){s.L=0;hit(e,p,o.k);break}}return true}})}
+const lunging=()=>{let n=0;for(const m of run.enemies)if(m.st&&m.st.lunge)n++;return n};
 function think(e,tp,td,dt){const T=CT[e.ck],c=C(),r=run;e.age+=dt;e.blT=(e.blT||0)-dt;
  if(e.tomb&&e.under){if(td<3.4&&los(e.x,e.y+1,tp.x,tp.y)||C()&&C().last){e.under=false;e.rise=e.rmax=.9;wakeUp(e);const q=e.tomb;q.open=true;XF.dust(e.x,e.y,10,['#6a6470','#4a4450','#d8d0bc'])}return}
  if(e.rise>0){e.rise-=dt;return}
  if(e.regen){mend(e,e.regen/3*dt)}
  if(e.boss){BOSS[e.ck](e,tp,td,dt);return}
- const spd=e.spd*TR.spdMul(e)*(e.starve?1.45:1),see=td<11&&los(e.x,e.y,tp.x,tp.y);e.haste=e.starve?1.4:1;if(e.starve)mend(e,.02*dt);
+ const spd=Math.min(T.melee?K.melee.top:99,e.spd*TR.spdMul(e)*(e.starve?1.45:1)),see=td<11&&los(e.x,e.y,tp.x,tp.y);e.haste=e.starve?1.4:1;if(e.starve)mend(e,.02*dt);
  if(!e.wake){if(td<7.5&&see){wakeUp(e)}else{if(e.pat)patrol(e,dt);return}}
  if(T.priest){PRIEST(e,tp,td,see,dt,spd);return}
  if(T.healer){healer(e,tp,td,see,dt,spd);return}
- e.chCd=(e.chCd||0)-dt;
- if(e.st){if(T.mount&&e.st.k==='a')walk(e,tp.x-e.x,tp.y-e.y,spd*.6*dt);acting(e,tp,dt);apart(e,tp,td);return}
+ e.chCd=(e.chCd||0)-dt;e.luCd=(e.luCd||0)-dt;
+ if(e.st){if(T.mount&&e.st.k==='a'&&!e.st.lunge)walk(e,tp.x-e.x,tp.y-e.y,spd*.6*dt);acting(e,tp,dt);apart(e,tp,td);return}
  if(T.chop&&e.chCd<=0){e.near=td<e.r+tp.r+1?e.near+dt:0;if(e.near>=1){chop(e,T,tp);return}}
  if(T.charge&&e.chCd<=0&&see&&td>2.6&&td<8.5&&clearWay(e,tp)){charge(e,T,tp);return}
+ if(T.melee&&e.luCd<=0&&see&&td>K.lunge.min&&td<K.lunge.max&&clearWay(e,tp)){if(lunging()<K.lunge.atOnce){lunge(e,tp,td);return}e.luCd=.4}
  if(T.raise&&see&&(e.raT=(e.raT||1.5)-dt)<=0){e.raT=T.raise.cd;if(r.enemies.filter(m=>m.by1===e&&m.hp>0).length<T.raise.n){act(e,tp,{k:'b',wind:.8,rest:.3,dur:1.1,fire(){const a=Math.random()*TAU;for(let q=0;q<8;q++){const x=e.x+Math.cos(a+q)*1.3,y=e.y+Math.sin(a+q)*1.3;if(!blocked(x,y,.32)&&los(e.x,e.y,x,y)){const m=mk('sk',x,y,{add:1,wake:1,rise:.7,lv:e.lvl,hp:.8});m.by1=e;m.pr=e.pr;fx({kind:'ring',x,y,col:'#8a5ae0',t:.5,max:.5,rad:.8});break}}}});return}}
  if(T.ball&&see&&td>3&&td<T.range&&(e.baT=(e.baT||1)-dt)<=0){const o=T.ball;e.baT=o.cd;act(e,tp,{k:'b',wind:o.wind,rest:o.dur-o.wind,dur:o.dur,fire(){shootAt(e,Math.atan2(tp.y-e.y,tp.x-e.x),o.sp,{cs:'ball',r:.24,k:o.k,life:2.2});e.sh=.1}});return}
  if(T.shot){if(see&&td<T.range){if(e.cd<=0){e.cd=T.cd*rnd(.85,1.2);const n=T.multi&&e.age>T.multi&&(e.ms=!e.ms)?3:1;act(e,tp,{k:'a',wind:T.wind,rest:T.dur-T.wind,dur:T.dur,fire(){const a=Math.atan2(tp.y-e.y,tp.x-e.x);for(let i=0;i<n;i++)shootAt(e,a+(i-(n-1)/2)*.2,T.sp,T.shot==='arrow'?{kind:'arrow',r:.12}:{cs:'dark',mg:1,r:.16})}});return}
@@ -3935,9 +3945,12 @@ function patrol(e,dt){const c=C(),q=e.pat;if(q.lead!==e){if(q.lead.hp<=0)q.lead=
 /* ---------- healing (KRA): a tether of 2% a second to one ally; a circle of 15% at once and 1% each half second for 10 seconds, 20 seconds apart. Nothing stacks on one monster */
 const healable=m=>m.cm&&m.hp>0&&!m.under&&!m.boss;
 function circleAt(x,y,k,e){const c=C();c.rings.push({x,y,k,rad:1.8,t:10,t0:run.time,tick:0,e});for(const m of run.enemies)if(healable(m)&&hyp(m.x-x,m.y-y)<1.8+m.r&&!(m.hbT>run.time)){m.hbT=run.time+10;mend(m,.15)}}
-function healer(e,tp,td,see,dt,spd){const L=run.enemies;e.hc=(e.hc==null?rnd(1,5):e.hc)-dt;e.fa=tp.x<e.x?-1:1;if(e.st){acting(e,tp,dt);return}
+function healer(e,tp,td,see,dt,spd){const L=run.enemies;e.hc=(e.hc||0)-dt;e.fa=tp.x<e.x?-1:1;if(e.st){acting(e,tp,dt);return}
  if(e.tet){const m=e.tet;if(m.hp<=0||m.hp>=m.maxhp*.99||hyp(m.x-e.x,m.y-e.y)>6.5){m.teth=null;e.tet=null}else mend(m,.02*dt)}
  if(!e.tet&&(e.lk=(e.lk||0)-dt)<=0){e.lk=.5;let b=null,q=.85;for(const m of L)if(m!==e&&healable(m)&&!m.teth&&m.hp/m.maxhp<q&&hyp(m.x-e.x,m.y-e.y)<5.5){q=m.hp/m.maxhp;b=m}if(b){e.tet=b;b.teth=e}}
+ // v214 (KRA): the first circle comes as soon as the priest joins the fight, between the hero and the ally nearest to them
+ if(!e.met&&e.wake&&see&&td<9){e.met=true;e.hc=20;act(e,tp,{k:'c',wind:.6,rest:.4,dur:1,fire(){let b=e,q=7.5;for(const m of L)if(m!==e&&healable(m)&&hyp(m.x-e.x,m.y-e.y)<7){const d=hyp(m.x-tp.x,m.y-tp.y);if(d<q){q=d;b=m}}
+   const x=(b.x+tp.x)/2,y=(b.y+tp.y)/2,ok=b!==e&&!blocked(x,y,.3);circleAt(ok?x:b.x,ok?y:b.y,'heal',e)}});return}
  if(e.hc<=0&&e.wake){let b=null,bn=1;for(const m of L)if(healable(m)&&m.hp<m.maxhp*.8&&hyp(m.x-e.x,m.y-e.y)<5){let n=0;for(const q of L)if(healable(q)&&q.hp<q.maxhp*.9&&hyp(q.x-m.x,q.y-m.y)<1.9)n++;if(n>bn){bn=n;b=m}}if(b){e.hc=20;const x=b.x,y=b.y;act(e,tp,{k:'c',wind:.6,rest:.4,dur:1,fire(){circleAt(x,y,'heal',e)}});return}e.hc=1}
  if(see&&td<4)walk(e,e.x-tp.x,e.y-tp.y,spd*dt);else if(td>6.5||!see)go(e,tp,td,see,dt,spd)}
 /* ---------- deaths ---------- */
@@ -3945,7 +3958,7 @@ function died(e){if(e.gone)return true;const c=C(),r=run,p=hero();if(e.tet)e.tet
  TR.died(e);r.kills++;gore(e,e.boss?1.8:1);if(!e.crumble){gainXP(e.xp);if(p.alive)chargeUlt(p,e.add?ULT_KILL.normal*.3:ultGain(e))}
  corpse(e);if(e.boss){BDEAD[e.ck]&&BDEAD[e.ck](e);if(r.boss===e)r.boss=null;return true}
  if(e.cond){for(const m of r.enemies)if(m.pr===e&&m.hp>0){m.hp=0;m.gone=1;corpse(m);XF.dust(m.x,m.y,6,['#6a6470','#4a4450','#2a2630'])}toast(`${e.cond} has fallen`,'#ff5a5a');fx({kind:'ring',x:e.x,y:e.y,col:'#ff3a3a',t:.8,max:.8,rad:2.4});relic(CT[e.ck].priest,e.x,e.y+.3)}
- if(!e.add){const g=goldMul();if(Math.random()<(e.cond?1:K.gold))r.pickups.push({kind:'gold',x:e.x,y:e.y,v:Math.round(e.gold*(1+.1*r.depth)*g*K.goldMul)});if(Math.random()<K.item)dropItem(e.x,e.y,0);else if(Math.random()<K.hpot)r.pickups.push({kind:'hpot',x:e.x,y:e.y});else if(Math.random()<K.mpot)r.pickups.push({kind:'mpot',x:e.x,y:e.y})}
+ if(!e.add){const g=goldMul(),pot=CT[e.ck].melee?K.melee.pot:1;if(Math.random()<(e.cond?1:K.gold))r.pickups.push({kind:'gold',x:e.x,y:e.y,v:Math.round(e.gold*(1+.1*r.depth)*g*K.goldMul)});if(Math.random()<K.item)dropItem(e.x,e.y,0);else if(Math.random()<K.hpot*pot)r.pickups.push({kind:'hpot',x:e.x,y:e.y});else if(Math.random()<K.mpot*pot)r.pickups.push({kind:'mpot',x:e.x,y:e.y})}
  return true}
 function corpse(e){const F=FI[e.ck],d=['d0','d1','d2'].filter(n=>F[n]!=null);fx({kind:'ccorpse',ck:e.ck,x:e.x,y:e.y,r:e.r,big:e.big||1,flip:e.fa<0,d,t:d.length?1:.6,max:d.length?1:.6})}
 function corpseArt(f,sx,sy,a){const y=sy+f.r*TS*.95;X.globalAlpha=Math.min(1,a*2);if(f.d.length)spr(f.ck,f.d[Math.min(f.d.length-1,Math.floor((1-a)*4))],sx,y,f.big,f.flip);else spr(f.ck,'0',sx,y,f.big,f.flip,null,(f.flip?-1:1)*Math.min(1,(1-a)*1.6)*1.5);X.globalAlpha=1}
@@ -4016,11 +4029,14 @@ const ART={
  stage:()=>0};
 const draw=(k,x,y,sc,fl,al)=>{const c=make(k,ART[k]),u=TS/16*(sc||1),w=c.width*u,h=c.height*u;if(x+w/2<-9||x-w/2>W+9||y<-9||y-h>H+9)return;if(al!=null)X.globalAlpha=al;if(fl){X.save();X.translate(Math.round(x),0);X.scale(-1,1);X.drawImage(c,-w/2,Math.round(y-h),w,h);X.restore()}else X.drawImage(c,Math.round(x-w/2),Math.round(y-h),w,h);if(al!=null)X.globalAlpha=1};
 // the big doors: a frame two tiles wider than the way through. chapel: pointed wood, king: black iron and dark red with sigils, death: bone with three sockets
-function doorArt(k,open){return make('door_'+k+open,()=>inked(pic(100,66,(P,R)=>{const F={chapel:['#8a7c88','#6e6270','#4a424e'],king:['#4a4a58','#26262f','#101016'],death:['#d8cfb6','#a89e86','#6a604c']}[k];
+// v215: open is 0 (shut) to 3 (wide open); the leaves swing inwards and stay in sight at the sides (KRA)
+function doorArt(k,open){open=+open;return make('door_'+k+open,()=>inked(pic(100,66,(P,R,X2)=>{const F={chapel:['#8a7c88','#6e6270','#4a424e'],king:['#4a4a58','#26262f','#101016'],death:['#d8cfb6','#a89e86','#6a604c']}[k];
  arch(P,50,65,96,64,k==='chapel'?46:30,(P,x,y,a,b,hw)=>{const e=Math.abs(a)/hw;P(x,y,(b%8===0||(b%16<8?(x%12===0):(x%12===6)))?F[2]:e>.93?F[2]:R()<.15?F[0]:F[1])});
  if(k==='death')for(let i=0;i<14;i++){const q=Math.PI*(1-i/13),x=50+Math.cos(q)*42-3,y=(i===0||i===13?56:34-Math.sin(q)*28);GR(P,x,y,6,5,['#efe8d4','#d8cfb6','#a89e86']);P(x+1,y+1,'#120c10',1,2);P(x+4,y+1,'#120c10',1,2)}
  if(k==='king')arch(P,50,65,72,56,28,(P,x,y)=>P(x,y,'#08080c'));
- arch(P,50,65,66,k==='chapel'?56:52,k==='chapel'?42:25,(P,x,y,a,b,hw)=>{if(open){P(x,y,'#050307');return}const m=Math.abs(a+.5);let c;
+ arch(P,50,65,66,k==='chapel'?56:52,k==='chapel'?42:25,(P,x,y,a,b,hw)=>{const gap=hw*[0,.35,.58,.7][open];if(open&&Math.abs(a+.5)<gap){X2.clearRect(x,y,1,1);P(x,y,`rgba(5,3,7,${(.3+.6*Math.min(1,b/44)).toFixed(2)})`);return}
+  if(open){const e=(Math.abs(a+.5)-gap)/(hw-gap),q=Math.floor(e*6);const L={chapel:['#8a5a34','#54341c','#24130a','#4a4450'],king:['#6a6a7a','#380a10','#16060a','#1c1c24'],death:['#b8ae94','#221c28','#0c0a0e','#322a3a']}[k];P(x,y,e<.14?L[0]:b%18<2?L[3]:q%2?L[1]:L[2]);return}
+  const m=Math.abs(a+.5);let c;
   if(k==='chapel')c=m<1?'#160c08':b%18<2?'#4a4450':(((x%7)+7)%7)===0?'#24130a':(x*3+b)%11===0?'#6e4526':'#54341c';
   else if(k==='king')c=m<1?'#050308':m>hw-4?'#1c1c24':(((x%9)+9)%9)===0?'#16060a':(x+b*2)%13===0?'#4a0e14':'#380a10';
   else c=m<1?'#080408':(((x%8)+8)%8)===0?'#0c0a0e':(x*5+b*3)%17===0?'#322a3a':'#221c28';P(x,y,c)});
@@ -4164,8 +4180,25 @@ const flameAt=(x,y,z,s)=>{const f=Math.floor(run.time*11+s*3.7)%4,c=C(),V=c&&c.t
 const shadow=(x,y,k)=>{X.fillStyle='rgba(0,0,0,.4)';X.beginPath();X.ellipse(x,y-TS/16,TS*.34*(k||1),TS*.11*(k||1),0,0,TAU);X.fill()};
 // the dark purple smoke that pours off the prince, the king and the Usurper
 function smoke(x,y,k,n,back){const u=TS/16,t=run.time;for(let i=0;i<(n||9);i++){const w=(t*(.45+i%3*.12)+i*.317)%1,a=i*2.4,r=Math.round((3+w*5)*k)*u*.8;X.globalAlpha=.75*(1-w);X.fillStyle=i%3===0?'#9a3ae0':i%3===1?'#1a0a28':'#5a2090';X.fillRect(Math.round(x+Math.cos(a)*7*k*u*(1-.3*w)+Math.sin(t*2+i)*2*u-r/2),Math.round(y-(2+(i%4)*3*k+w*13*k)*u-r/2),r,r)}X.globalAlpha=1}
-function drawStatue(S,q){const[a,b]=S(q.x,q.y),j=q.shake?Math.sin(run.time*55)*q.shake*TS*.05:0;shadow(a,b,2.4);const SP=SPR.c_sentinel;art();const F=FI.sentinel['0'],im=make('stoneS',()=>{const s=SPR.c_sentinel.frames[F],c=document.createElement('canvas');c.width=s.width;c.height=s.height;c.a=s.a;const x=c.getContext('2d');x.drawImage(s,0,0);const d=x.getImageData(0,0,c.width,c.height),D=d.data;for(let i=0;i<D.length;i+=4){const l=D[i]*.35+D[i+1]*.5+D[i+2]*.15,n=((i*7919)>>>3)%11===0?-14:0;D[i]=l*.62+34+n;D[i+1]=l*.62+33+n;D[i+2]=l*.64+38+n}x.putImageData(d,0,0);return c});
- blit(im,a+j,b,TS/16*2.7);if(q.crack>0){X.strokeStyle='#ffcf8a';const u=TS/16;for(const[w,col]of[[u*2,'rgba(255,150,60,.5)'],[u*.8,'#1a1216']]){X.lineWidth=w;X.strokeStyle=col;for(let n=0;n<5;n++){const L=Math.floor(q.crack*9);X.beginPath();let x=a+j+(n-2)*7*u,y=b-(46-Math.abs(n-2)*6)*u;X.moveTo(x,y);for(let i=0;i<L;i++){x+=Math.sin(i*2.3+n*1.7)*4*u;y+=4.6*u;X.lineTo(x,y)}X.stroke()}}}}
+function drawStatue(S,q){const[a,b]=S(q.x,q.y+(q.oy||0)),j=q.shake?Math.sin(run.time*55)*q.shake*TS*.05:0;if(!q.burst)shadow(a,b,2.4);const SP=SPR.c_sentinel;art();const F=FI.sentinel['0'],im=make('stoneS',()=>{const s=SPR.c_sentinel.frames[F],c=document.createElement('canvas');c.width=s.width;c.height=s.height;c.a=s.a;const x=c.getContext('2d');x.drawImage(s,0,0);const d=x.getImageData(0,0,c.width,c.height),D=d.data;for(let i=0;i<D.length;i+=4){const l=D[i]*.35+D[i+1]*.5+D[i+2]*.15,n=((i*7919)>>>3)%11===0?-14:0;D[i]=l*.62+34+n;D[i+1]=l*.62+33+n;D[i+2]=l*.64+38+n}x.putImageData(d,0,0);return c});
+ const sc=TS/16*2.7,k=q.crack||0;if(k<=.62&&!q.burst){blit(im,a+j,b,sc);if(k>0)blit(cracksAt(k/.6),a+j,b,sc);return}
+ // the stone comes off in pieces: a few drop by themselves, the rest fly when he breaks out
+ if(!q.burst)spr('sentinel','0',a+j,b,2.7);const D=shards(),z=D.a[2]/D.w*sc,x0=a+D.a[0]*sc,y0=b+D.a[1]*sc,bt=q.burst?run.time-q.burst:0;
+ for(const h of D.S){let dx=j,dy=0,rot=0,al=1;const f=(q.crack-h.f)*2.6;if(h.f<1&&f>0){dy=230*f*f*z*.55;rot=h.r*f*2;dx+=h.vx*.12*f*z;const g=(D.h-h.y)*z;if(dy>g)dy=g;al=cl(2.2-f*2.2,0,1);if(q.burst)continue}
+  else if(q.burst){dx=h.vx*bt*z;dy=(h.vy*bt+150*bt*bt)*z;rot=h.r*bt*5;al=cl((.95-bt)*3,0,1)}if(al<=0)continue;
+  X.save();X.globalAlpha=al;X.translate(x0+h.x*z+dx,y0+h.y*z+dy);if(rot)X.rotate(rot);X.drawImage(h.c,(h.x0-h.x)*z,(h.y0-h.y)*z,h.c.width*z,h.c.height*z);X.restore()}}
+/* v215: the statue's stone as jagged shards (KRA didn't like the drawn-on lines). The cracks are the edges between the shards and spread from the helmet down */
+function shards(){if(A.shards)return A.shards;const im=A.stoneS,w=im.width,h=im.height,px=im.getContext('2d').getImageData(0,0,w,h).data,R=rng(771),solid=(x,y)=>x>=0&&y>=0&&x<w&&y<h&&px[(y*w+x)*4+3]>40,seeds=[];
+ for(let t=0;t<4000&&seeds.length<26;t++){const x=R()*w,y=R()*h;if(solid(x|0,y|0)&&!seeds.some(q=>hyp(q[0]-x,q[1]-y)<11))seeds.push([x,y])}
+ const id=new Int16Array(w*h).fill(-1),at=(x,y)=>solid(x,y)?id[y*w+x]:-1,nz=(x,y,s)=>Math.sin(x*.55+s)*1.3+Math.sin(y*.8+x*.3+s*2)*1.2+Math.sin((x-y)*1.7+s)*.7;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(solid(x,y)){const u=x+nz(x,y,1),v=y+nz(y,x,4);let b=0,q=1e9;seeds.forEach((s,i)=>{const d=hyp(s[0]-u,s[1]-v);if(d<q){q=d;b=i}});id[y*w+x]=b}
+ const top=seeds.reduce((a,b)=>b[1]<a[1]?b:a),far=h*1.02,edge=[];
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const a=at(x,y);if(a<0)continue;const r=at(x+1,y),d=at(x,y+1),b=r>=0&&r!==a?r:d>=0&&d!==a?d:-1;if(b<0)continue;const lo=Math.min(a,b),hi=Math.max(a,b);edge.push({x,y,t:cl(hyp(x-top[0],(y-top[1])*.95)/far*.78+((lo*31+hi*17)%10)/10*.22,0,1),wide:(lo*7+hi*3)%3===0})}
+ const S=seeds.map((q,i)=>{let x0=w,y0=h,x1=0,y1=0;for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(id[y*w+x]===i){x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y)}if(x1<x0)return null;const c=document.createElement('canvas');c.width=x1-x0+1;c.height=y1-y0+1;const g=c.getContext('2d');
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(id[y*w+x]===i){const o=(y*w+x)*4,lit=at(x-1,y)!==i||at(x,y-1)!==i,dk=at(x+1,y)!==i||at(x,y+1)!==i,m=dk?.13:lit?1.3:1;g.fillStyle=`rgb(${px[o]*m|0},${px[o+1]*m|0},${px[o+2]*m|0})`;g.fillRect(x-x0,y-y0,1,1)}
+  const n=R();return{c,x0,y0,x:(x0+x1)/2,y:(y0+y1)/2,f:n<.42?.66+n/.42*.3:9,vx:(q[0]-w/2)*(2.6+R()*2.4)+(R()-.5)*30,vy:-50-R()*90,r:(R()-.5)*2.4}}).filter(Boolean);
+ return A.shards={S,edge,w,h,a:im.a}}
+function cracksAt(k){const D=shards(),n=Math.min(24,Math.ceil(k*24));if(D.n!==n){D.n=n;const c=D.lay||(D.lay=document.createElement('canvas'));c.width=D.w;c.height=D.h;c.a=D.a;const g=c.getContext('2d');for(const e of D.edge)if(e.t<=n/24){g.fillStyle='rgba(206,204,216,.55)';g.fillRect(e.x+1,e.y+1,1,1)}for(const e of D.edge)if(e.t<=n/24){g.fillStyle='#0b090e';g.fillRect(e.x,e.y,1,1);if(e.wide&&e.t<n/24-.25&&(e.x*5+e.y*3)%4<2)g.fillRect(e.x-1,e.y,1,1)}}return D.lay}
 /* ---------- scenes: generators that yield a number (wait) or [seconds, fn(k)] (move something). freeze stops the game and the timer ---------- */
 function scene(g,freeze){const c=C(),co={g:null,d:0,t:0,fn:null,freeze:!!freeze};co.g=g(co);if(c.co)(c.wait=c.wait||[]).push(co);else c.co=co;return co}
 function runScene(dt){const c=C(),co=c.co;if(!co)return;if(co.fast)dt*=3;if(co.fn){co.t+=dt;const k=Math.min(1,co.t/co.d);co.fn(k,dt);if(k<1)return;co.fn=null}else if((co.d-=dt)>0)return;
@@ -4186,8 +4219,8 @@ function bridgeStep(dt){const c=C(),r=run,p=hero();if(!c.on){if(p.y<BR.gate-.7){
   if(alive&&alive<=4&&!c.q.length&&c.lastK===r.kills){if((c.idle=(c.idle||0)+dt)>20){c.idle=0;for(const e of r.enemies){const y=cl(p.y+(p.y>31?-5:5),BR.y0+2,BR.gate-2);XF.dust(e.x,e.y,10,['#6a6470','#4a4450']);e.x=15+rnd(-1.2,1.2);e.y=y;e.wake=true;XF.dust(e.x,e.y,10,['#6a6470','#4a4450'])}}}else{c.idle=0;c.lastK=r.kills}
   if(c.wave<10&&((c.wt-=dt)<=0||c.wave>0&&!alive&&!c.q.length&&(c.wt=Math.min(c.wt,1.6))<=0))nextWave();
   if(c.q.length&&(c.qt=(c.qt||0)-dt)<=0&&alive<K.maxAlive){c.qt=.17;for(let s=0;s<2&&c.q.length;s++){const[k,w]=c.q.shift(),big=CT[k].mount;const e=mk(k,BR.ports[s]+rnd(-.5,.5),6.5+rnd(0,.3),{lv:-ri(3,5),wake:1,hp:1+.05*(w-1),dr:.012*(w-1),dm:1+.02*(w-1)});if(big)e.chCd=rnd(1,4)}}return}
- if(c.phase!=='sent'){c.phase='sent';const q=c.props.find(q=>q.k==='sent');scene(function*(){yield 1.2;toast('The statue before the door is moving…','#ffcf8a');yield[1.6,k=>{q.shake=.4+k*.6;r.shake=Math.max(r.shake,.12)}];yield[1.8,k=>{q.crack=k;q.shake=1;r.shake=Math.max(r.shake,.2);if(Math.random()<.3)XF.dust(q.x+rnd(-1,1),q.y-rnd(0,1),2,['#787884','#54545e','#a0a0aa'])}];
-  c.props=c.props.filter(a=>a!==q);block(14,7,0);block(15,7,0);XF.dust(q.x,q.y-.6,60,['#787884','#54545e','#a0a0aa','#34343c']);boom(q.x,q.y,'#c8c8d0',4,.7);r.shake=.9;const e=mk('sentinel',q.x,q.y,{lv:0});e.fx=Math.PI/2;r.boss=e;toast('The Guardian Sentinel','#ff6b5b')})}}
+ if(c.phase!=='sent'){c.phase='sent';const q=c.props.find(q=>q.k==='sent');scene(function*(){yield 1.2;toast('The statue before the door is moving…','#ffcf8a');yield[1.6,k=>{q.shake=.4+k*.6;r.shake=Math.max(r.shake,.12)}];yield[2.6,k=>{q.crack=k;q.shake=.35+k*.75;r.shake=Math.max(r.shake,.2);if(Math.random()<.3)XF.dust(q.x+rnd(-1,1),q.y-rnd(0,1),2,['#787884','#54545e','#a0a0aa'])}];
+  q.burst=r.time;q.y+=.02;q.solid=0;const by=q.y;q.y=by+.6;q.oy=-.6;block(14,7,0);block(15,7,0);XF.dust(q.x,by-.6,60,['#787884','#54545e','#a0a0aa','#34343c']);boom(q.x,by,'#c8c8d0',4,.7);r.shake=.9;const e=mk('sentinel',q.x,by,{lv:0});e.fx=Math.PI/2;e.fa=1;r.boss=e;toast('The Guardian Sentinel','#ff6b5b');yield 1;c.props=c.props.filter(a=>a!==q)})}}
 function vistaScene(){const c=C(),p=hero();c.ask=false;scene(function*(){c.focus={x:p.x,y:p.y};c.vista=1;yield[2.2,k=>{const s=sm(k);c.focus={x:p.x+(15-p.x)*s,y:p.y+((W>H?-19:-16)-p.y)*s};c.vk=s}];yield 2.1;yield[1.7,k=>{const s=1-sm(k);c.focus={x:p.x+(15-p.x)*s,y:p.y+((W>H?-19:-16)-p.y)*s};c.vk=s}];c.vista=0;c.vk=0;c.focus=null;
   askCastle()},true)}
 function fadeTo(fn){scene(function*(){const c=C();yield[.6,k=>c.fade=k];fn();C().fade=1;yield[.6,k=>C().fade=1-k]},true)}
@@ -4294,12 +4327,13 @@ function PRIEST(e,tp,td,see,dt,spd){const D=e.cds,k=CT[e.ck].priest,c=C();
   if(see&&!(D.a>0)&&td<8){D.a=2.1;far('hunger',{hx:starve,k:.85},2,6.5);return}}
  if(td<3.2&&see)walk(e,e.x-tp.x,e.y-tp.y,spd*dt);else if(td>6||!see)go(e,tp,td,see,dt,spd);e.fa=tp.x<e.x?-1:1}
 /* ---------- the great doors of the three floors ---------- */
-function setDoor(o){const c=C(),q=c.door,f=run.fl;if(q.open===o)return true;if(!o&&TR.bodies().concat(run.enemies).some(e=>e.hp>0&&e.x>q.x-.6&&e.x<q.x+q.w+.6&&e.y>q.y-.5&&e.y<q.y+q.h+.5))return false;q.open=o;if(o)c.seen=true;for(let b=0;b<q.h;b++)for(let a=0;a<q.w;a++)f.t[(q.y+b)*f.w+q.x+a]=o?0:2;run.flowT=0;return true}
+function setDoor(o){const c=C(),q=c.door,f=run.fl;if(q.open===o)return true;if(!o&&TR.bodies().concat(run.enemies).some(e=>e.hp>0&&e.x>q.x-.6&&e.x<q.x+q.w+.6&&e.y>q.y-.5&&e.y<q.y+q.h+.5))return false;q.open=o;q.t0=run.time;if(o)c.seen=true;for(let b=0;b<q.h;b++)for(let a=0;a<q.w;a++)f.t[(q.y+b)*f.w+q.x+a]=o?0:2;run.flowT=0;return true}
 const atDoor=(p,d)=>{const q=C().door;return Math.abs(p.x-q.x-2)<2.6&&p.y>q.y+q.h-.5&&p.y<q.y+q.h+(d||2.6)};
 function shutBehind(p,next){const c=C(),q=c.door;if(!q.open||p.y>q.y-1.2)return;if(!setDoor(false))return;run.shake=.7;toast('The door slams shut behind you','#ff6b5b');c.phase=next;c.met=run.time;if(c.area>1){const R=c.room;for(let y=R.y-6;y<=R.y+R.h;y++)for(let x=R.x-1;x<=R.x+R.w;x++)if(y>=0)run.explored[y*run.fl.w+x]=1}}
+const peaceIn=p=>{const c=C(),q=c.door;return c.area===1&&c.phase==='hunt'&&c.peace&&Math.abs(p.x-q.x-2)<3.4&&p.y<=q.y+.6&&p.y>q.y-3.4};
 const DOORSAY={chapel:'The chapel door creaks open…',king:'The iron door grinds open…',death:'The three jewels burn. The bone door opens…'};
-function tapDoor(){const c=C(),q=c.door,p=hero();if(q.open||c.phase==='down'||c.phase==='won')return false;if(!atDoor(p,4)){toast('Get closer to the door','#c8b89a');return true}
- if(q.kind==='chapel'&&c.phase!=='crash')return c.phase==='hunt';
+function tapDoor(){const c=C(),q=c.door,p=hero();if(q.open||c.phase==='down'||c.phase==='won')return false;if(peaceIn(p)){setDoor(true);run.shake=.25;toast(DOORSAY.chapel,'#e8c89a');return true}if(!atDoor(p,4)){toast('Get closer to the door','#c8b89a');return true}
+ if(q.kind==='chapel'&&c.phase!=='crash'){if(c.phase!=='hunt'||!c.peace)return false;setDoor(true);run.shake=.25;toast(DOORSAY.chapel,'#e8c89a');return true}
  if(q.kind==='king'){const g=c.guards.filter(e=>e.hp>0).length,n=left0();if(g){toast(`Five knights guard this door · ${g} still stand`,'#ff6b5b');return true}if(n){toast(`Sealed · ${n} more dead still walk the crypt`,'#ff6b5b');return true}}
  if(q.kind==='death'){for(const k of['jP','jW','jF'])if(have(k)){take(k);c.jewels.push(k);fx({kind:'ring',x:q.x+2,y:q.y+q.h-2,col:'rgb('+GLOWC[k]+')',t:.8,max:.8,rad:2});run.shake=.3}
   if(c.jewels.length<3){toast(`${c.jewels.length} of 3 jewels set · the priests carry them`,'#ff6b5b');return true}}
@@ -4307,7 +4341,7 @@ function tapDoor(){const c=C(),q=c.door,p=hero();if(q.open||c.phase==='down'||c.
 /* ---------- what happens on each floor ---------- */
 function floorStep(p,dt){const c=C(),q=c.door;if(c.area<3&&c.phase==='hunt'&&left0()<=5)c.last=true;/* nothing stays hidden in a tomb once only five are left */
  if(c.area===1){const inside=inRoom(c.room,p.x,p.y);
-  if(c.phase==='hunt'){if(c.peace){p.sanct=p.sanct||inside&&p.y<c.room.y+c.room.h-.2;const near=Math.abs(p.x-q.x-2)<3&&p.y>q.y-2.6&&p.y<q.y+q.h+2.6;if(near!==q.open)setDoor(near)}
+  if(c.phase==='hunt'){if(c.peace){p.sanct=p.sanct||inside&&p.y<c.room.y+c.room.h-.2;if(q.open&&!(Math.abs(p.x-q.x-2)<4&&p.y>q.y-4&&p.y<q.y+q.h+4.6))setDoor(false);for(const e of run.enemies)if(inRoom(c.room,e.x,e.y)){e.x=q.x+2+rnd(-1,1);e.y=q.y+q.h+.8}}// v215 (KRA): the door opens only when it is tapped, from either side, and shuts again behind the hero
    if(!left0()&&!inside&&!(p.y<q.y+q.h+.4&&Math.abs(p.x-q.x-2)<2.6)&&!c.co)scene(function*(){yield .7;setDoor(false);yield[1.3,()=>{run.shake=Math.max(run.shake,.45)}];run.shake=1.1;c.flash={t:.2,max:.2,col:'255,240,220'};toast('A loud crash could be heard','#ffb0a0');crash();c.seen=false;for(let y=c.room.y-6;y<c.room.y+c.room.h;y++)for(let x=c.room.x-1;x<=c.room.x+c.room.w;x++)run.explored[y*run.fl.w+x]=0;yield 1.6;toast('It came from the chapel','#ffb0a0')})}
   else if(c.phase==='crash')shutBehind(p,'prince');
   else if(c.phase==='prince'&&c.prince&&!c.co){const k=c.prince,d=hyp(p.x-k.x,p.y-k.y);if(d<6&&!(c.mumT>run.time)){c.mumT=run.time+2.6;bubble(k.x,k.y-1.3,'',2.4,{scrib:1,id:'mum'})}if(d<1.7)princeScene(k)}
@@ -4401,11 +4435,12 @@ function mob(e,SP,fr,x,y,sc,fl){const c=C(),u=TS/16,s=e.st,t=run.time,ck=e.ck2||
  if(e.openT>0||e.dizzy>t)for(let i=0;i<4;i++){const a=t*6+i*TAU/4,px=x+Math.cos(a)*TS*.5,py=y-SP.h*sc-u*2+Math.sin(a)*TS*.15;X.fillStyle='#ffe45c';X.fillRect(px-1.5*u,py-u/2,3*u,u);X.fillRect(px-u/2,py-1.5*u,u,3*u)}
  X.restore();if(e.boss&&s&&s.k==='starve'&&s.on){const w=TS*1.8;X.fillStyle='#000a';X.fillRect(x-w/2,y-SP.h*sc-16,w,7);X.fillStyle='#ff8ae0';X.fillRect(x-w/2+1,y-SP.h*sc-15,(w-2)*Math.max(0,1-(s.p||0)),5)}}
 function sigil(x,y,R,col,k,pts){X.save();X.translate(x,y);X.strokeStyle=`rgba(${col},${.85*k})`;X.lineWidth=2.5;for(const q of[1,.9,.42]){X.beginPath();X.arc(0,0,R*q,0,TAU);X.stroke()}X.rotate(run.time*.25);X.beginPath();for(let i=0;i<=pts;i++){const a=-Math.PI/2+i*3*TAU/pts;X[i?'lineTo':'moveTo'](Math.cos(a)*R*.9,Math.sin(a)*R*.9)}X.stroke();for(let i=0;i<pts*2;i++){const a=i/pts/2*TAU;X.fillStyle=`rgba(${col},${.9*k})`;X.save();X.rotate(a);X.fillRect(R*.93,-2,R*.05,4);X.restore()}X.restore()}
+function ringArt(S,c,t,u){for(const q of c.rings){const[x,y]=S(q.x,q.y),k=Math.min(1,q.t*2,(t-q.t0)*3),m=q.k==='miasma',col=m?'120,40,170':'90,230,120';circle(x,y,q.rad*TS,`rgba(${col},${(m?.3:.16)*k})`,`rgba(${col},${.6*k})`,2);if(m)for(let i=0;i<16;i++){const a=i*2.4+t*.4,d=Math.sqrt((i*.37)%1)*q.rad*TS,z=(4+i%4)*u;X.fillStyle=i%2?`rgba(50,16,76,${.45*k})`:`rgba(96,30,140,${.35*k})`;X.fillRect(x+Math.cos(a)*d-z,y+Math.sin(a)*d-z-Math.sin(t*2+i)*3,z*2,z*1.5)}}}
 function under(S){const r=run,c=C(),u=TS/16,t=r.time;
  for(const e of r.enemies)if(e.cm&&e.hp>0&&!e.under&&e.st&&!e.st.on&&e.st.w&&!e.st.noPaint)for(const w of e.st.w)XF.paint(w,S,Math.min(1,e.st.t/e.st.wind));
  if(!c)return;const R=c.room;
  if(c.area===0){let[a,b]=S(15,6);if(a>-TS*12&&b>-TS*4){draw('castleDoor',a,b);for(const px of BR.ports){const[q]=S(px,6);draw('port',q,b);if(c.q&&c.q.length){X.fillStyle='rgba(255,90,40,.12)';X.fillRect(q-TS,b-TS*1.8,TS*2,TS*1.8)}}}
-  if(c.vk>0||c.vista){const v=vista(),[vx,vy]=S(0,-27);X.drawImage(v,vx,vy,30*TS,27*TS);if(vx>0){X.fillStyle='#07050f';X.fillRect(0,vy,vx,27*TS);X.fillRect(vx+30*TS-1,vy,W,27*TS)}}return}
+  if(c.vk>0||c.vista){const v=vista(),[vx,vy]=S(0,-27);X.drawImage(v,vx,vy,30*TS,27*TS);if(vx>0){X.fillStyle='#07050f';X.fillRect(0,vy,vx,27*TS);X.fillRect(vx+30*TS-1,vy,W,27*TS)}}ringArt(S,c,t,u);return}
  const see=c.seen||c.phase==='down';
  if(see&&c.area===1){const f=r.fl,ex=(x,y)=>r.explored[y*f.w+x],cx=Math.floor(c.cx);if(ex(cx,R.y-1)){const[x,y]=S(R.x,R.y);if(y>-TS&&y<H+TS*6)X.drawImage(glassArt(!!c.broken),x,y-92*u,304*u,92*u)}
   for(let y=R.y+3;y<R.y+R.h;y++)for(let a=-1;a<2;a++)if(ex(cx+a,y)){const[q,w]=S(cx+a,y);X.fillStyle='#7a1420';X.fillRect(q,w,TS+1,TS+1);X.fillStyle='#8e1c28';if(!a){X.fillRect(q+(y%2?2:7)*u,w+3*u,7*u,2*u);X.fillRect(q+(y%2?7:2)*u,w+11*u,7*u,2*u)}else{const e=a<0?0:15;X.fillStyle='#4a0c14';X.fillRect(q+e*u,w,u,TS+1);X.fillStyle='#c89a3a';X.fillRect(q+(a<0?2:13)*u,w,u,TS+1)}}
@@ -4413,8 +4448,8 @@ function under(S){const r=run,c=C(),u=TS/16,t=r.time;
   for(let i=0;i<3;i++)for(let x=R.x+1;x<R.x+R.w-1;x++){const wy=R.y+3.3+i*.62;if(!ex(x,Math.floor(wy)))continue;const[q,w]=S(x,wy),rug=Math.abs(x-cx)<2;X.fillStyle=rug?'#b02a38':['#a294a0','#8a7c88','#7a6c78'][i];X.fillRect(q,w,TS+1,1.5*u);X.fillStyle=rug?'#4a0c14':'#2a242e';X.fillRect(q,w+1.5*u,TS+1,3*u)}}
  if(see)for(const q of c.bg){const[x,y]=S(q.x,q.y);if(x<W&&y<H&&x+q.im.width*u>0&&y+q.im.height*u>0)X.drawImage(q.im,Math.round(x),Math.round(y),q.im.width*u,q.im.height*u)}
  if(c.exit&&c.exit.art){const[x,y]=S(c.exit.x,c.exit.y+.45);draw('stairs',x,y)}
- {const q=c.door,[x,y]=S(q.x+2,q.y+q.h);if(r.explored[(q.y+q.h)*r.fl.w+q.x+1]||r.explored[(q.y+q.h-1)*r.fl.w+q.x+2]){const im=doorArt(q.kind,q.open);X.drawImage(im,Math.round(x-50*u),Math.round(y-66*u),100*u,66*u);if(q.kind==='death'&&!q.open)(c.jewels||[]).forEach(k=>{const i=['jP','jW','jF'].indexOf(k),im=icon(k),[a,b]=SOCK[i];X.drawImage(im,x+(a-50-6)*u,y-66*u+(b-7)*u,12*u,13.5*u)})}}
- for(const q of c.rings){const[x,y]=S(q.x,q.y),k=Math.min(1,q.t*2,(t-q.t0)*3),m=q.k==='miasma',col=m?'120,40,170':'90,230,120';circle(x,y,q.rad*TS,`rgba(${col},${(m?.3:.16)*k})`,`rgba(${col},${.6*k})`,2);if(m)for(let i=0;i<16;i++){const a=i*2.4+t*.4,d=Math.sqrt((i*.37)%1)*q.rad*TS,z=(4+i%4)*u;X.fillStyle=i%2?`rgba(50,16,76,${.45*k})`:`rgba(96,30,140,${.35*k})`;X.fillRect(x+Math.cos(a)*d-z,y+Math.sin(a)*d-z-Math.sin(t*2+i)*3,z*2,z*1.5)}}
+ {const q=c.door,[x,y]=S(q.x+2,q.y+q.h);if(r.explored[(q.y+q.h)*r.fl.w+q.x+1]||r.explored[(q.y+q.h-1)*r.fl.w+q.x+2]){const g=Math.min(1,(r.time-(q.t0==null?-9:q.t0))/.45),im=doorArt(q.kind,Math.round((q.open?g:1-g)*3));X.drawImage(im,Math.round(x-50*u),Math.round(y-66*u),100*u,66*u);if(q.kind==='death'&&!q.open)(c.jewels||[]).forEach(k=>{const i=['jP','jW','jF'].indexOf(k),im=icon(k),[a,b]=SOCK[i];X.drawImage(im,x+(a-50-6)*u,y-66*u+(b-7)*u,12*u,13.5*u)})}}
+ ringArt(S,c,t,u);
  for(const k of c.cracks){const[x,y]=S(k.x,k.y),a=Math.min(1,k.t/k.max*2);if(k.sp){const g=1-k.t/k.max;const hit=g>.55;X.strokeStyle=`rgba(190,80,255,${a*.9})`;X.lineWidth=2*u;for(const[w,cc]of[[3*u,`rgba(150,50,230,${.35*a})`],[u,`rgba(230,160,255,${.9*a})`]]){X.lineWidth=w;X.strokeStyle=cc;X.beginPath();for(let i=0;i<5;i++){const q=i/5*TAU+k.s,R1=TS*.95*Math.min(1,g*2.2);X.moveTo(x,y);X.lineTo(x+Math.cos(q)*R1*.5+Math.sin(k.s+i*7)*5,y+Math.sin(q)*R1*.5);X.lineTo(x+Math.cos(q+.2)*R1,y+Math.sin(q+.2)*R1)}X.stroke()}continue}
   const n=10;for(const[w,cc]of[[5*u,`rgba(20,4,30,${a})`],[3*u,`rgba(150,50,230,${.8*a})`],[u,`rgba(240,190,255,${a})`]]){X.lineWidth=w;X.strokeStyle=cc;X.beginPath();X.moveTo(x,y);const g=Math.min(1,(k.max-k.t)*7);for(let i=1;i<=n*g;i++){const d=i/n*k.len*TS,j=Math.sin(k.s+i*2.7)*TS*.22;X.lineTo(x+Math.cos(k.a)*d-Math.sin(k.a)*j,y+Math.sin(k.a)*d+Math.cos(k.a)*j)}X.stroke()}}
  for(const e of r.enemies){const s=e.st;if(!s||!e.cm)continue;if(s.k==='ult'){const[x,y]=S(s.cx,s.cy),k=s.on?1:Math.min(1,s.t);const g=s.on&&s.n<0?Math.min(1,s.t/2):s.on?1:0;circle(x,y,s.R*TS*k,`rgba(255,210,90,${.1+.14*g})`);circle(x,y,s.R*TS*g,'rgba(255,170,40,.14)');sigil(x,y,s.R*TS*k,'255,214,100',.6+.4*g,7);if(s.star){X.strokeStyle='#fff6c8';X.lineWidth=3*u;X.beginPath();for(const[a,b,d,f]of s.star){const A=S(a,b),B=S(d,f);X.moveTo(...A);X.lineTo(...B)}X.stroke()}}
@@ -4463,7 +4498,7 @@ function veil(S){const r=run,c=C(),t=r.time,p=hero();
  if(!c)return;const fz=c.co&&c.co.freeze;
  if(c.blackB>0){const[x,y]=S(c.cx,c.room.y+6.5),k=c.blackB,w=TS*.95*k,g=X.createLinearGradient(x-w*1.5,0,x+w*1.5,0);g.addColorStop(0,'rgba(140,50,220,0)');g.addColorStop(.18,`rgba(150,60,230,${.75*k})`);g.addColorStop(.3,`rgba(6,2,10,${.96*k})`);g.addColorStop(.7,`rgba(6,2,10,${.96*k})`);g.addColorStop(.82,`rgba(150,60,230,${.75*k})`);g.addColorStop(1,'rgba(140,50,220,0)');X.save();X.globalAlpha=.8;X.fillStyle=g;X.fillRect(x-w*1.5,-10,w*3,y+10);X.restore();for(let i=0;i<16;i++){const q=(t*.5+i*.13)%1;X.fillStyle=i%2?'#b060ff':'#3a1060';X.fillRect(x+Math.sin(i*4.7)*w*1.2,y*q,2,5)}const q=c.props.find(q=>q.k==='dead');if(q)q.draw(S,q)}
  if(!fz){if(c.area===0&&c.phase==='door'){const[x,y]=S(15,1.9);if(hyp(p.x-15,p.y-6.5)<5)tag('Tap the door',x,y)}
-  const q=c.door;if(q&&!q.open&&atDoor(p,4)){const[x,y]=S(q.x+2,q.y-.35);let s='',col='#ffe0a0';if(q.kind==='chapel'&&c.phase==='crash')s=q.ask&&t-q.ask<5?'Tap again to open':'Tap the door';else if(q.kind==='king'&&c.phase==='hunt'){const n=left0();s=n?'Locked':q.ask&&t-q.ask<5?'Tap again to open':'Tap the door';if(n)col='#ff8a6a'}else if(q.kind==='death'&&c.phase==='hunt'){const n=['jP','jW','jF'].filter(have).length;s=n?'Tap to set the jewels':`${c.jewels.length} of 3 jewels`;if(!n)col='#ff8a6a'}if(s)tag(s,x,y,col)}
+  const q=c.door;if(q&&!q.open&&peaceIn(p)){const[x,y]=S(q.x+2,q.y-.35);tag('Tap the door',x,y)}else if(q&&!q.open&&atDoor(p,4)){const[x,y]=S(q.x+2,q.y-.35);let s='',col='#ffe0a0';if(q.kind==='chapel'&&c.phase==='hunt'&&c.peace)s='Tap the door';else if(q.kind==='chapel'&&c.phase==='crash')s=q.ask&&t-q.ask<5?'Tap again to open':'Tap the door';else if(q.kind==='king'&&c.phase==='hunt'){const n=left0();s=n?'Locked':q.ask&&t-q.ask<5?'Tap again to open':'Tap the door';if(n)col='#ff8a6a'}else if(q.kind==='death'&&c.phase==='hunt'){const n=['jP','jW','jF'].filter(have).length;s=n?'Tap to set the jewels':`${c.jewels.length} of 3 jewels`;if(!n)col='#ff8a6a'}if(s)tag(s,x,y,col)}
   if(c.phase==='book'){const[x,y]=S(c.tome.x,c.tome.y-2.4);tag('Read the book',x,y,'#e8a0ff')}if(c.exit){const[x,y]=S(c.exit.x,c.exit.y-1.2);tag('Go down',x,y)}}
  if(c.close>0){const im=(art(),IM['kface.0']),k=c.close,z=Math.min(W/im.width,H*.62/im.height)*(1+.05*Math.min(4,c.closeT||0)),w=im.width*z,h=im.height*z,x=W/2-w/2+Math.sin(t*1.3)*3,y=H*.44-h/2;X.fillStyle=`rgba(6,2,8,${.94*k})`;X.fillRect(0,0,W,H);X.globalAlpha=k;for(let i=0;i<40;i++){const q=(t*.25+i*.17)%1,z2=(20+(i%5)*12)*(1-q*.4);X.globalAlpha=k*.35*(1-q);X.fillStyle=i%2?'#3a1060':'#5a1a80';X.fillRect((i*97)%W-z2/2,H*.75-q*H*.6-z2/2,z2,z2)}X.globalAlpha=k;X.imageSmoothingEnabled=false;X.drawImage(im,x,y,w,h);{const g=X.createLinearGradient(0,y+h*.72,0,y+h);g.addColorStop(0,'rgba(6,2,8,0)');g.addColorStop(1,'rgba(6,2,8,1)');X.fillStyle=g;X.fillRect(0,y+h*.72,W,h*.28+4)}X.globalAlpha=1}
  for(const s of c.say)speech(s,S);
