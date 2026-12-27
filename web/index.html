@@ -3949,14 +3949,14 @@ function patrol(e,dt){const c=C(),q=e.pat;if(q.lead!==e){if(q.lead.hp<=0)q.lead=
 const healable=m=>m.cm&&m.hp>0&&!m.under&&!m.boss;
 function circleAt(x,y,k,e){const c=C();c.rings.push({x,y,k,rad:1.8,t:10,t0:run.time,tick:0,e});if(k==='ward')return;for(const m of run.enemies)if(healable(m)&&hyp(m.x-x,m.y-y)<1.8+m.r&&!(m.hbT>run.time)){m.hbT=run.time+10;mend(m,.15)}}
 // v217 (KRA): half of the time the white-robed priests lay down a blue circle instead: every monster inside takes 90% less damage of any kind while it lies there
-const blessing=()=>Math.random()<.5?'ward':'heal',warded=e=>{const c=C();return!!c&&healable(e)&&c.rings.some(q=>q.k==='ward'&&hyp(e.x-q.x,e.y-q.y)<q.rad+e.r)};
+const blessing=()=>Math.random()<.5&&!C().rings.some(q=>q.k==='ward')?'ward':'heal',warded=e=>{const c=C();return!!c&&healable(e)&&c.rings.some(q=>q.k==='ward'&&hyp(e.x-q.x,e.y-q.y)<q.rad+e.r)};
 function healer(e,tp,td,see,dt,spd){const L=run.enemies;e.hc=(e.hc||0)-dt;e.fa=tp.x<e.x?-1:1;if(e.st){acting(e,tp,dt);return}
  if(e.tet){const m=e.tet;if(m.hp<=0||m.hp>=m.maxhp*.99||hyp(m.x-e.x,m.y-e.y)>6.5){m.teth=null;e.tet=null}else mend(m,.02*dt)}
  if(!e.tet&&(e.lk=(e.lk||0)-dt)<=0){e.lk=.5;let b=null,q=.85;for(const m of L)if(m!==e&&healable(m)&&!m.teth&&m.hp/m.maxhp<q&&hyp(m.x-e.x,m.y-e.y)<5.5){q=m.hp/m.maxhp;b=m}if(b){e.tet=b;b.teth=e}}
  // v214 (KRA): the first circle comes as soon as the priest joins the fight, between the hero and the ally nearest to them
- if(!e.met&&e.wake&&see&&td<9){e.met=true;e.hc=20;act(e,tp,{k:'c',wind:.6,rest:.4,dur:1,fire(){let b=e,q=7.5;for(const m of L)if(m!==e&&healable(m)&&hyp(m.x-e.x,m.y-e.y)<7){const d=hyp(m.x-tp.x,m.y-tp.y);if(d<q){q=d;b=m}}
+ if(!e.met&&e.wake&&see&&td<9){e.met=true;e.hc=30;act(e,tp,{k:'c',wind:.6,rest:.4,dur:1,fire(){let b=e,q=7.5;for(const m of L)if(m!==e&&healable(m)&&hyp(m.x-e.x,m.y-e.y)<7){const d=hyp(m.x-tp.x,m.y-tp.y);if(d<q){q=d;b=m}}
    const x=(b.x+tp.x)/2,y=(b.y+tp.y)/2,ok=b!==e&&!blocked(x,y,.3);circleAt(ok?x:b.x,ok?y:b.y,blessing(),e)}});return}
- if(e.hc<=0&&e.wake){let b=null,bn=1;for(const m of L)if(healable(m)&&m.hp<m.maxhp*.8&&hyp(m.x-e.x,m.y-e.y)<5){let n=0;for(const q of L)if(healable(q)&&q.hp<q.maxhp*.9&&hyp(q.x-m.x,q.y-m.y)<1.9)n++;if(n>bn){bn=n;b=m}}if(b){e.hc=20;const x=b.x,y=b.y;act(e,tp,{k:'c',wind:.6,rest:.4,dur:1,fire(){circleAt(x,y,blessing(),e)}});return}e.hc=1}
+ if(e.hc<=0&&e.wake){let b=null,bn=1;for(const m of L)if(healable(m)&&m.hp<m.maxhp*.8&&hyp(m.x-e.x,m.y-e.y)<5){let n=0;for(const q of L)if(healable(q)&&q.hp<q.maxhp*.9&&hyp(q.x-m.x,q.y-m.y)<1.9)n++;if(n>bn){bn=n;b=m}}if(b){e.hc=30;const x=b.x,y=b.y;act(e,tp,{k:'c',wind:.6,rest:.4,dur:1,fire(){circleAt(x,y,blessing(),e)}});return}e.hc=1}
  if(see&&td<4)walk(e,e.x-tp.x,e.y-tp.y,spd*dt);else if(td>6.5||!see)go(e,tp,td,see,dt,spd)}
 /* ---------- deaths ---------- */
 function died(e){if(e.gone)return true;const c=C(),r=run,p=hero();if(e.tet)e.tet.teth=null;if(!c||e.ck==='warden'){if(e.ck==='warden'){relic('key',e.x,e.y+.3)}return false}
