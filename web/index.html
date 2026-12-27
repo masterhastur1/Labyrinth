@@ -736,22 +736,27 @@ if(save.v<3){save.v=3;save.stash=save.stash||[];
 const CHAR_SLOTS=6,slotsFull=()=>save.chars.length>=CHAR_SLOTS;// six character slots (KRA); a save with more keeps them all
 const CHF=['lv','gear','deep','sk','eq','tsk','skRef','boons','attr','attrRef','clr','pack'],STARTER={sword:'Rusty Sword',bow:'Short Bow',wand:'Gnarled Wand'};
 const activeChar=()=>save.chars.find(c=>c.id===save.char)||null;
-/* Hardcore (KRA): a hero with hc:1 owns everything in POOL (c.pool). While one is active, save.gold, save.stash... are theirs
-   and the shared set used by all standard heroes waits in save.shared. Death removes the hero and their pool for good. */
+/* Hardcore (KRA): a hero with hc:1 owns everything in POOL (c.pool) except what is in HCS: gold, the stash and its size are one set for all
+   hardcore heroes (save.hcs, v212), and it outlives them. While a hardcore hero is active, save.gold, save.stash... are the hardcore ones
+   and the set used by all standard heroes waits in save.shared. Death removes the hero and their pool for good. */
 const POOL=['gold','stash','stashCap','up','bag','shop','camp'];
-const takePool=()=>{const o={};for(const f of POOL)o[f]=save[f];return o};
-function usePool(c){if(c&&c.hc){if(!save.shared)save.shared=takePool();Object.assign(save,c.pool)}else if(save.shared){Object.assign(save,save.shared);delete save.shared}}
+const HCS=['gold','stash','stashCap'],takePool=()=>{const o={};for(const f of POOL)o[f]=save[f];return o};
+// put the active hardcore hero's things back where they are kept: gold and stash for all of them, the rest in c.pool
+function syncPool(c){const o=takePool();save.hcs={};for(const f of HCS){save.hcs[f]=o[f];delete o[f]}c.pool=o}
+// before v212 every hardcore hero had their own stash and gold: pour the stashes into one, even past its size, and add up the gold
+function mergeHC(){const h=save.hcs=save.hcs||{},P=save.chars.filter(c=>c.hc&&c.pool).map(c=>c.pool);if(!h.stash)h.stash=P.flatMap(p=>p.stash||[]);if(!h.stashCap)h.stashCap=Math.max(STASH_BASE,...P.map(p=>p.stashCap||0));if(h.gold==null)h.gold=P.reduce((a,p)=>a+(p.gold||0),0);for(const p of P)for(const f of HCS)delete p[f]}
+function usePool(c){if(c&&c.hc){if(!save.shared)save.shared=takePool();Object.assign(save,c.pool,save.hcs)}else if(save.shared){Object.assign(save,save.shared);delete save.shared}}
 const isHC=()=>{const c=activeChar();return !!(c&&c.hc)};
 /* The backpack (KRA): save.pack[cls] is what the hero carries, in camp and in the labyrinth alike (run.pack is the same list).
    Coming back to camp moves nothing: the player puts things in the stash. Death empties it (buryHero). */
 const carried=()=>save.pack[save.cls];
 // backpacks of every hero who shares the active hero's stash
-const packsHere=()=>{const h=isHC();return h?[carried()]:save.chars.filter(c=>!c.hc).map(c=>c.id===save.char?carried():c.d.pack||(c.d.pack=[]))};
+const packsHere=()=>{const h=isHC();return save.chars.filter(c=>!!c.hc===h).map(c=>c.id===save.char?carried():c.d.pack||(c.d.pack=[]))};
 const esc=t=>String(t).replace(/[&<>"']/g,m=>'&#'+m.charCodeAt(0)+';');
 const SKULL='<svg class="skull" viewBox="0 0 9 9" role="img" aria-label="Hardcore"><path fill="#f0e6d4" d="M2 0h5v1h1v1h1v3h-1v1h-1v3h-5v-3h-1v-1h-1v-3h1v-1h1z"/><path fill="#1a0807" d="M2 3h2v2h-2zM5 3h2v2h-2zM4 5h1v1h-1zM3 7h1v2h-1zM5 7h1v2h-1z"/></svg>';
 const heroName=c=>c&&(c.n||CLASSES[c.cls].name)||'Hero';// plain text: wrap in esc() for HTML. Heroes made before names existed go by their class
 const NAME_MAX=16,cleanName=t=>String(t||'').replace(/\s+/g,' ').trim().slice(0,NAME_MAX).trim();
-function syncChar(){const c=activeChar();if(c){c.cls=save.cls;c.d={};for(const f of CHF)c.d[f]=save[f][save.cls];if(c.hc)c.pool=takePool()}}
+function syncChar(){const c=activeChar();if(c){c.cls=save.cls;c.d={};for(const f of CHF)c.d[f]=save[f][save.cls];if(c.hc)syncPool(c)}}
 function loadChar(c){usePool(c);c.at=Date.now();save.char=c.id;save.cls=c.cls;const D=blankHero();for(const f of CHF)save[f][c.cls]=c.d[f]==null?D[f]:c.d[f];stowQuiver()}
 const blankHero=()=>({lv:{l:1,x:0},gear:{},deep:0,sk:{},eq:{},tsk:null,skRef:0,boons:[],attr:{},attrRef:0,clr:0,pack:[]});
 // a hero saved with a quiver but no bow (possible before v101) gets the quiver back in the stash, even if the stash is full
@@ -761,16 +766,17 @@ function testOn(k){return !!(save.opt.testing&&save.test[k])}
 function readRun(){try{const c=JSON.parse(localStorage.getItem(RKEY));return c&&CLASSES[c.cls]&&c.depth>0?c:null}catch(e){return null}}
 function selectChar(id){const c=save.chars.find(q=>q.id===id),o=activeChar();if(!c||c===o)return;syncChar();loadChar(c);persist()}
 function createChar(cls,name,hc){if(slotsFull())return false;const b=CLASSES[cls].starter,c={id:save.charN++,cls,d:{lv:{l:1,x:0},gear:{main:genItem(1,{base:b,rar:0,name:STARTER[b]})},deep:0,sk:{},skRef:0,boons:[]}};if(name)c.n=name;
- if(hc){c.hc=1;c.pool={gold:0,stash:[],stashCap:STASH_BASE,up:{vit:0,mig:0,spd:0,mag:0,cdr:0,gf:0,mf:0},bag:{hpot:1,mpot:0,scroll:0,reveal:0},shop:[],camp:{glyphs:[0,0,0,0,0,0,0],portal:false,met:!!save.camp.met}}}
+ if(hc){c.hc=1;c.pool={up:{vit:0,mig:0,spd:0,mag:0,cdr:0,gf:0,mf:0},bag:{hpot:1,mpot:0,scroll:0,reveal:0},shop:[],camp:{glyphs:[0,0,0,0,0,0,0],portal:false,met:!!save.camp.met}}}
  save.chars.push(c);selectChar(c.id);if(hc){restockShop();persist()}return true}
-// Take a hero out of their slot (hardcore death or Delete). A hardcore hero's own stash, gold and upgrades go with them; the last played survivor becomes active.
-function dropChar(c){held.delete(c.id);save.chars=save.chars.filter(q=>q!==c);if(save.char!==c.id)return;for(const f of CHF)delete save[f][c.cls];save.lv[c.cls]={l:1,x:0};save.gear[c.cls]={};save.sk[c.cls]={};save.eq[c.cls]={};save.boons[c.cls]=[];save.attr[c.cls]={};save.pack[c.cls]=[];
+// Take a hero out of their slot (hardcore death or Delete). A hardcore hero's own upgrades and supplies go with them, the hardcore stash and gold stay; the last played survivor becomes active.
+function dropChar(c){held.delete(c.id);if(c.hc&&c.id===save.char)syncPool(c);save.chars=save.chars.filter(q=>q!==c);if(save.char!==c.id)return;for(const f of CHF)delete save[f][c.cls];save.lv[c.cls]={l:1,x:0};save.gear[c.cls]={};save.sk[c.cls]={};save.eq[c.cls]={};save.boons[c.cls]=[];save.attr[c.cls]={};save.pack[c.cls]=[];
  const nx=save.chars.slice().sort((a,b)=>(b.at||0)-(a.at||0))[0];if(nx)loadChar(nx);else{usePool(null);save.char=0}}
 function loseHero(){const c=activeChar();if(!c||!c.hc)return;if(c.n)save.fallen=(save.fallen||[]).concat(c.n.toLowerCase());dropChar(c)}
 const RKEY='descent_run_v1';
 if(!save.chars){save.chars=[];save.charN=1;save.char=0;// first launch with characters: an existing save keeps its three heroes, a new player starts with none
  if(hadSave){const rn=readRun();if(rn)save.cls=rn.cls;for(const k in CLASSES){const d={};for(const f of CHF)d[f]=save[f][k];d.way=(save.way||{})[k];const c={id:save.charN++,cls:k,d};save.chars.push(c);if(k===save.cls)save.char=c.id}stowQuiver()}}
-else if(activeChar())loadChar(activeChar());
+else{mergeHC();if(activeChar())loadChar(activeChar())}
+mergeHC();
 // clr = deepest floor a hero has cleared (left by its stairs). Heroes from before it was tracked start from their waypoint and their graves
 for(const c of save.chars)if(c.d.clr==null){c.d.clr=Math.max(0,(c.d.way||0)-1,...save.graves.filter(g=>g.cls===c.cls&&!g.hc&&(g.n||'')===(c.n||'')).map(g=>g.floor-1));if(c.id===save.char)save.clr[c.cls]=c.d.clr}
 // deep = where the camp entrance takes a hero. Standard: the deepest floor they have set foot on, kept through death.
@@ -1193,7 +1199,7 @@ function entomb(cls,depth,by){const c=activeChar(),g=save.gear[cls],st=heroStats
  crypt.push({n:heroName(c),cls,lv:save.lv[cls].l,floor:depth,t:Date.now(),by:by||'',look,st});if(crypt.length>CRYPT_MAX)crypt.splice(0,crypt.length-CRYPT_MAX);saveCrypt()}
 const fate=(by,depth)=>by==='abandoned'?`abandoned the run on floor ${depth}`:by?`was killed by ${by} on floor ${depth}`:`died on floor ${depth}`;
 let backMsg=null;// shown once on the next walk into camp
-function hcEpitaph(name,cls,lv,depth,by){return`<b>${esc(name)}</b>, level ${lv} ${CLASSES[cls].name}, ${fate(by,depth)} and is gone for good, along with their gear, stash, gold and upgrades.<br><small>They rest in the Crypt of the Fallen, and a gravestone in camp bears their name.</small>`}
+function hcEpitaph(name,cls,lv,depth,by){return`<b>${esc(name)}</b>, level ${lv} ${CLASSES[cls].name}, ${fate(by,depth)} and is gone for good, along with their gear, backpack and upgrades. The hardcore stash and gold are safe.<br><small>They rest in the Crypt of the Fallen, and a gravestone in camp bears their name.</small>`}
 function deadSheet(t){sheetEl.innerHTML=`<div class="backdrop"></div><div class="sheet"><h2>Your hero is dead</h2><div class="summary dead">${t}</div><div class="row"><button data-close="1">Continue</button></div></div>`;sheetEl.classList.remove('hidden')}
 function settleRun(){const c=readRun();if(!c||c.char!=null&&c.char!==save.char){clearCheckpoint();return}
  if(c.dead&&isHC()){const s=hcEpitaph(heroName(activeChar()),c.cls,save.lv[c.cls].l,c.depth,c.by);entomb(c.cls,c.depth,c.by);buryHero(c.cls,c.depth);loseHero();backMsg={s,cls:'dead',hc:1};clearCheckpoint();persist();return}
@@ -3366,7 +3372,7 @@ const attrSpans=o=>Object.entries(ATTRS).map(([a,n])=>`<span>${n}<b>${o[a]}</b><
 function selItem(ctx){if(!sel)return null;return sel.from==='g'||sel.from==='slot'?save.gear[save.cls][sel.key]:ctx.list[sel.key]}
 const pickItem=ctx=>sel&&sel.pick?ctx.list[+sel.pick.slice(1)]:null,atStash=()=>G.mode==='camp'&&campTab==='stash';// slot picker: 'l3' = 4th item of this list. v200 (KRA): the stash shows, and takes items, only at its chest
 // one grid of items; ctx = whose, act = the list the selection is in
-function bagHTML(ctx,act){const si=selItem(act),here=ctx===act,cells=[];for(let i=0;i<ctx.cap;i++){const it=ctx.list[i],m=it&&multi&&multi.has(it);cells.push(`<button class="bc ${it?'r'+it.r:''} ${m?'msel':''} ${here&&sel&&sel.from==='l'&&sel.key===i?'picked':''} ${here&&si&&sel.from==='g'&&!it?'ok':''}" data-l="${i}" aria-label="${it?it.n:'Empty slot'}${m?', selected':''}">${it?iconSVG(it):''}${m?'<i class="ck">✓</i>':''}</button>`)}
+function bagHTML(ctx,act){const si=selItem(act),here=ctx===act,cells=[];for(let i=0;i<Math.max(ctx.cap,ctx.list.length);i++){const it=ctx.list[i],m=it&&multi&&multi.has(it);cells.push(`<button class="bc ${it?'r'+it.r:''} ${m?'msel':''} ${here&&sel&&sel.from==='l'&&sel.key===i?'picked':''} ${here&&si&&sel.from==='g'&&!it?'ok':''}" data-l="${i}" aria-label="${it?it.n:'Empty slot'}${m?', selected':''}">${it?iconSVG(it):''}${m?'<i class="ck">✓</i>':''}</button>`)}
  return`<div class="bag" data-bag="${ctx.id}">${cells.join('')}</div>`}
 const bagHead=(ctx,extra)=>`<div class="baghead"><b>${ctx.title}</b>${extra||''}<span>${ctx.list.length} / ${ctx.cap}</span></div>`;
 function gearHTML(ctx,stashBar){const cls=save.cls,g=save.gear[cls],si=selItem(ctx);if(!si&&!(sel&&sel.from==='slot'))sel=null;
@@ -3643,7 +3649,7 @@ function showCamp(summary,cls){if(summary!==undefined){campMsg=summary;campCls=c
   body=`${campMsg?`<div class="summary ${campCls}">${campMsg}</div>`:''}
   <div class="stats"><span>Gold <b>${save.gold}</b></span><span>Deepest floor <b>${save.best}</b></span></div>
   <button id="chHero" style="width:100%">Change hero</button>
-  <div class="help">${isHC()?'<b>Hardcore hero.</b> Death is permanent: this hero is gone, with their levels, gear, stash, gold and upgrades. Their stash, gold, supplies and upgrades are not shared with your other heroes. They earn 20% more experience and have +20% magic find.':'<b>When you die.</b> Dying loses everything you carried: gold found, everything in your backpack, your equipped gear and supplies. Only the stash, banked gold and class levels are safe.'} Escape with a scroll (channelled; moving or getting hit interrupts it) or a portal. Bosses seal the stairs every 5 to 10 floors and drop a boss chest. Deeper floors have rarer exits, less healing and better loot. Cursed floors are harder and pay more.</div>`}
+  <div class="help">${isHC()?'<b>Hardcore hero.</b> Death is permanent: this hero is gone, with their levels, gear, backpack, upgrades and the gold found on that run. The stash and banked gold are shared by all your hardcore heroes and stay when one dies. Supplies and upgrades are not shared. They earn 20% more experience and have +20% magic find.':'<b>When you die.</b> Dying loses everything you carried: gold found, everything in your backpack, your equipped gear and supplies. Only the stash, banked gold and class levels are safe.'} Escape with a scroll (channelled; moving or getting hit interrupts it) or a portal. Bosses seal the stairs every 5 to 10 floors and drop a boss chest. Deeper floors have rarer exits, less healing and better loot. Cursed floors are harder and pay more.</div>`}
  else if(campTab==='gear'){body=gearHTML(packCtx)}
  else if(HERO_TABS.includes(campTab)){charTab=campTab;body=campTab==='skills'?skillsHTML(save.cls):statsHTML(save.cls)}
  else if(campTab==='stash'){const cnt=RN.map((n,i)=>[n,save.stash.filter(it=>it.r===i).length]).filter(x=>x[1]);
@@ -3743,14 +3749,14 @@ function skClick(t,cls){const d=t.dataset;if(d.skpath){skPath=+d.skpath;skConfir
  if(d.skwheel){showWheel(cls,s.id);return true}
  if(d.skrefund){if(skConfirm)skRefund(cls);else skConfirm=true;return true}return false}
 /* New Game: pick a class; adds a level 1 character and walks into camp. Existing characters, stash and gold are untouched. */
-/* Delete a hero (KRA): the hero previewed on Character Select, after a confirm sheet. Worn gear goes with them; stash, gold and other heroes stay (a hardcore hero's own stash and gold go too). */
+/* Delete a hero (KRA): the hero previewed on Character Select, after a confirm sheet. Worn gear goes with them; stash, gold and other heroes stay (a hardcore hero's own supplies and upgrades go too). */
 function askDelete(c){syncChar();const n=Object.keys(c.d.gear).length+(c.d.pack||[]).length,nm=esc(heroName(c));
- sheetEl.innerHTML=`<div class="backdrop" data-close="1"></div><div class="sheet"><h2>Delete this hero?</h2><p class="help"><b>${nm}, level ${c.d.lv.l}${c.n?` ${CLASSES[c.cls].name}`:''}</b>, will be gone for good, with their levels, skills${n?` and the ${n===1?'item':n+' items'} they are wearing or carrying`:''}. This cannot be undone.</p><p class="help">${c.hc?'This hardcore hero\'s own stash, gold, supplies and upgrades are deleted too. Your other heroes and the stash they share are kept.':'Your stash, gold and other heroes are kept.'}</p><div class="row"><button data-close="1">Keep hero</button><button data-delchar="${c.id}" style="background:#6a1a12;border-color:#d65a3a;color:#fff">Delete forever</button></div></div>`;sheetEl.classList.remove('hidden')}
+ sheetEl.innerHTML=`<div class="backdrop" data-close="1"></div><div class="sheet"><h2>Delete this hero?</h2><p class="help"><b>${nm}, level ${c.d.lv.l}${c.n?` ${CLASSES[c.cls].name}`:''}</b>, will be gone for good, with their levels, skills${n?` and the ${n===1?'item':n+' items'} they are wearing or carrying`:''}. This cannot be undone.</p><p class="help">${c.hc?'This hardcore hero\'s own supplies and upgrades are deleted too. The hardcore stash and gold and your other heroes are kept.':'Your stash, gold and other heroes are kept.'}</p><div class="row"><button data-close="1">Keep hero</button><button data-delchar="${c.id}" style="background:#6a1a12;border-color:#d65a3a;color:#fff">Delete forever</button></div></div>`;sheetEl.classList.remove('hidden')}
 function deleteChar(id){const c=save.chars.find(q=>q.id===id);if(c)dropChar(c);persist();sel=null;closeSheet();if(save.chars.length)showSelect();else{campEl.classList.add('hidden');showMenu()}}
 function showFull(){sheetEl.innerHTML=`<div class="backdrop" data-close="1"></div><div class="sheet"><h2>All ${CHAR_SLOTS} character slots are full</h2><p class="help">Delete a hero on Character Select to free a slot. Nobody is overwritten.</p><div class="row"><button data-close="1">OK</button></div></div>`;sheetEl.classList.remove('hidden')}
 let newName='',newHC=false,newHCok=false;// kept while the class is being picked
 // Hardcore (KRA): ticking the box opens the warning with its own confirm button; the hero can't begin until it is confirmed
-function hcBoxHTML(){return`<div class="hcbox${newHC?' on':''}"><label class="hcrow"><input id="newHC" type="checkbox" ${newHC?'checked':''}><span class="skullring">${SKULL}</span><span>Hardcore</span></label>${newHC?`<div class="hcinfo"><p>This character loses everything upon death: all of their levels, and every item in their inventory and stash. Their gold and upgrades go too, and nothing is shared with your other heroes.</p><p class="hcxp">In return, they earn 20% more experience and have +20% magic find.</p><button id="hcOk" ${newHCok?'disabled':''}>${newHCok?'Hardcore confirmed':'Confirm hardcore'}</button></div>`:''}</div>`}
+function hcBoxHTML(){return`<div class="hcbox${newHC?' on':''}"><label class="hcrow"><input id="newHC" type="checkbox" ${newHC?'checked':''}><span class="skullring">${SKULL}</span><span>Hardcore</span></label>${newHC?`<div class="hcinfo"><p>This character loses everything upon death: all of their levels, and every item they wear or carry. Their upgrades go too.</p><p>All your hardcore heroes share one stash and their gold, which stay when one of them dies. Both are separate from those of your normal heroes.</p><p class="hcxp">In return, they earn 20% more experience and have +20% magic find.</p><button id="hcOk" ${newHCok?'disabled':''}>${newHCok?'Hardcore confirmed':'Confirm hardcore'}</button></div>`:''}</div>`}
 const drawHC=()=>{document.getElementById('hcBox').innerHTML=hcBoxHTML();document.getElementById('newErr').textContent=''};
 const resetNew=()=>{newName='';newHC=newHCok=false};
 function showNew(cls){newCls=cls;const c=CLASSES[cls];campEl.classList.remove('hidden');campEl.innerHTML=`<div class="panel"><h1 style="font-size:32px">New Game</h1><div class="sub">Choose a class for your new hero</div>
@@ -4021,7 +4027,7 @@ const ELDER=[['who','Who are you?','“Someone who stayed. I keep the fire and t
  ['help','Remind me how things work','TUT']];
 const TUT=()=>`<p class="help">Drag on the left of the screen to walk. Tap anything to walk over and use it, or press the round button when you are close.</p>
 <p class="help">The smith trades gear and supplies, and sells upgrades. What you bring back stays in your backpack until you put it in the stash chest. The stairs in the old mound lead down into the Labyrinth.</p>
-<p class="help">${isHC()?'You have one life. Die below and it is over: levels, gear, stash and gold all go with you.':"Die below and you lose everything you carried. Only the stash, banked gold and your hero's levels are safe."} Escape with a scroll or through a blue portal. Either one lets you go back once, to the very spot you left.</p>`;
+<p class="help">${isHC()?'You have one life. Die below and it is over: levels, gear, backpack and upgrades all go with you. Only the hardcore stash and banked gold stay.':"Die below and you lose everything you carried. Only the stash, banked gold and your hero's levels are safe."} Escape with a scroll or through a blue portal. Either one lets you go back once, to the very spot you left.</p>`;
 function talk(q){const first=!save.camp.met;
  if(first){save.camp.met=true;persist();sheet(`<h2>The Elder</h2><p class="help" style="font-style:italic">“Another one walks out of the dark. Sit, warm your hands. Listen.”</p>${TUT()}<div class="row"><button class="pri" data-close="1">I will remember</button></div>`);return}
  const a=q?ELDER.find(e=>e[0]===q):null;
