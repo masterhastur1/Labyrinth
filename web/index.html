@@ -720,6 +720,13 @@ const atkCap=panther=>panther?1.75:1.5,TWIN_SPD=1.4,twinDaggers=(k,g)=>k==='arch
 const OFF_SHARE=.5,OFF_CUT=new Set(['dmg','dmgPct','atkSpd','crit','critDmg','lifeSteal']),OFF_NOTE='<p class="help" style="margin:8px 0 0">In the off hand, a weapon gives half its damage, attack speed, critical and life steal.</p>';
 function slotsFor(it,cls=save.cls){const t=BASES[it.b].type;if(DUAL[cls]&&DUAL[cls].includes(it.b))return['main','off'];return t==='ring'?['ring1','ring2','ring3','ring4','ring5','ring6']:t==='trinket'?['trinket1','trinket2']:[t]}
 
+/* The blacksmith's hidden experience (KRA, v221): the more he learns, the better his stock. Never shown to the player.
+   He learns once from each milestone floor cleared, and from every boss and (a little) sub boss killed in the labyrinth. */
+const SMITH={floors:{10:30,25:50,50:90,100:150},boss:10,sub:2,need:[15,40,75,115,175,250,360,480],
+ // what each level adds to the six pieces beside the starter weapon: [rarity, chance], best first; the rest are Common or Magic
+ stock:[[],[[2,.5]],[[2,1]],[[2,1],[2,.5]],[[3,.15],[2,1],[2,1]],[[3,.3],[2,1],[2,1]],[[3,.5],[2,1],[2,1],[2,.5]],[[4,.03],[3,.75],[2,1],[2,1],[2,.5]],[[4,.04],[4,.04],[3,1],[3,.25],[2,1],[2,1]]],
+ magic:[.3,.05],// chance that one of the rest is Magic: at the start, and more per level
+ shared:true};// true: all normal heroes teach the same blacksmith; false: each has their own. Hardcore heroes always have their own
 /* ================= Save data ================= */
 const SKEY='descent_save_v1';
 let save={v:0,upV:2,xpV:3,gold:0,best:0,cls:'warrior',up:{vit:0,mig:0,spd:0,mag:0},bag:{hpot:1,mpot:0,scroll:0,reveal:0},lv:{},nid:1,stash:[],gear:{},shop:[]};
@@ -731,7 +738,7 @@ save.sk=save.sk||{};save.eq=save.eq||{};save.tsk=save.tsk||{};save.skRef=save.sk
 if(save.v<3){save.v=3;save.stash=save.stash||[];
  const names={sword:'Rusty Sword',bow:'Short Bow',wand:'Gnarled Wand'};
  for(const k in CLASSES){const b=CLASSES[k].starter;if(!save.gear[k].main)save.gear[k].main=genItem(1,{base:b,rar:0,name:names[b]})}
- restockShop()}
+ restockShop(0)}
 /* v84 characters: save.chars=[{id,cls,d:{lv,gear,deep,sk,skRef,boons}}]. The active one (save.char) is played through the
    per-class fields (save.lv[cls], save.gear[cls], ...); persist() copies those back into its record. */
 const CHAR_SLOTS=6,slotsFull=()=>save.chars.length>=CHAR_SLOTS;// six character slots (KRA); a save with more keeps them all
@@ -770,7 +777,7 @@ function createChar(cls,name,hc){if(slotsFull())return false;const b=CLASSES[cls
  if(hc){c.hc=1;c.pool={up:{vit:0,mig:0,spd:0,mag:0,cdr:0,gf:0,mf:0},bag:{hpot:1,mpot:0,scroll:0,reveal:0},shop:[],camp:{glyphs:[0,0,0,0,0,0,0],portal:false,met:!!save.camp.met}}}
  save.chars.push(c);selectChar(c.id);if(hc){restockShop();persist()}return true}
 // Take a hero out of their slot (hardcore death or Delete). A hardcore hero's own upgrades and supplies go with them, the hardcore stash and gold stay; the last played survivor becomes active.
-function dropChar(c){held.delete(c.id);if(c.hc&&c.id===save.char)syncPool(c);save.chars=save.chars.filter(q=>q!==c);if(save.char!==c.id)return;for(const f of CHF)delete save[f][c.cls];save.lv[c.cls]={l:1,x:0};save.gear[c.cls]={};save.sk[c.cls]={};save.eq[c.cls]={};save.boons[c.cls]=[];save.attr[c.cls]={};save.pack[c.cls]=[];
+function dropChar(c){held.delete(c.id);if(save.smiths)delete save.smiths[c.id];if(c.hc&&c.id===save.char)syncPool(c);save.chars=save.chars.filter(q=>q!==c);if(save.char!==c.id)return;for(const f of CHF)delete save[f][c.cls];save.lv[c.cls]={l:1,x:0};save.gear[c.cls]={};save.sk[c.cls]={};save.eq[c.cls]={};save.boons[c.cls]=[];save.attr[c.cls]={};save.pack[c.cls]=[];
  const nx=save.chars.slice().sort((a,b)=>(b.at||0)-(a.at||0))[0];if(nx)loadChar(nx);else{usePool(null);save.char=0}}
 function loseHero(){const c=activeChar();if(!c||!c.hc)return;if(c.n)save.fallen=(save.fallen||[]).concat(c.n.toLowerCase());dropChar(c)}
 const RKEY='descent_run_v1';
@@ -788,8 +795,14 @@ function persist(){if(window.__xfer)return;syncChar();try{localStorage.setItem(S
 persist();
 // heroes from before a leveling change keep their level and how full their experience bar was (xpV 1 = before v123, 2 = v123 to v125)
 if(save.xpV<3){for(const L of new Set([...Object.values(save.lv),...save.chars.map(c=>c.d&&c.d.lv)]))if(L&&L.x)L.x*=xpNeed(L.l)/Math.round(save.xpV<2?xpBase(L.l):xpSteep(L.l));save.xpV=3}
-function restockShop(){const lv=save.lv[save.cls]?save.lv[save.cls].l:1,il=Math.max(1,lv);
- save.shop=[genItem(il,{base:CLASSES[save.cls].starter,rar:0})].concat(Array.from({length:6},()=>genItem(il,{rar:Math.random()<.3?1:0}))).map(it=>({it,price:itemWorth(it)*3}))}
+// save.smiths: x = experience from kills, f = deepest floor cleared by the heroes he serves (milestones are read from it, so none pays twice)
+function smith(){const c=activeChar(),own=c&&(c.hc||!SMITH.shared),S=save.smiths=save.smiths||{},k=own?c.id:'all',s=S[k]=S[k]||{x:0,f:0};
+ s.f=Math.max(s.f,c?save.clr[save.cls]||0:0,...(own?[]:save.chars.filter(q=>!q.hc).map(q=>q.d.clr||0)));return s}
+function smithLv(){const s=smith();let x=s.x;for(const f in SMITH.floors)if(s.f>=+f)x+=SMITH.floors[f];return SMITH.need.filter(n=>x>=n).length}
+// a boss or sub boss far below the hero's level teaches him less, the same way it gives less experience
+function smithLearn(n){smith().x+=n*Math.min(1,xpGap(save.lv[save.cls].l,run.depth));persist()}
+function restockShop(sl=smithLv()){const lv=save.lv[save.cls]?save.lv[save.cls].l:1,il=Math.max(1,lv),best=SMITH.stock[sl].filter(q=>Math.random()<q[1]).map(q=>q[0]);
+ save.shop=[genItem(il,{base:CLASSES[save.cls].starter,rar:0})].concat(Array.from({length:6},(_,i)=>genItem(il,{rar:best[i]||(Math.random()<SMITH.magic[0]+SMITH.magic[1]*sl?1:0)}))).map(it=>({it,price:itemWorth(it)*3}))}
 const HC_XP=1.2,HC_MF=.2;// hardcore reward (KRA): 20% more experience and +20% magic find
 // attribute points: spent ones live in save.attr[cls]; unspent = ATTR_PTS per level gained minus spent, so older heroes get theirs too
 const atSpent=k=>Object.values(save.attr[k]||{}).reduce((a,b)=>a+b,0),atPoints=k=>Math.max(0,ATTR_PTS*(save.lv[k].l-1)-atSpent(k));
@@ -1624,8 +1637,8 @@ function step(dt,cmds){const r=run;if(r.ended||r.castle&&CASTLE.pre(dt,cmds))ret
   if(e.split&&!e.minion)for(let q=0;q<2;q++){const a=Math.random()*TAU,nx=e.x+Math.cos(a)*.5,ny=e.y+Math.sin(a)*.5;if(!blocked(nx,ny,.22)){const q=makeEnemy(e.split,nx,ny,null,null);if(e.xpk!=null)q.xp*=e.xpk;es.push(q)}}
   if(e.unstable)r.bombs.push({x:e.x,y:e.y,t:3,max:3,rad:2.5,dmg:e.dmg*3,by:'the exploding corpse of '+foeName(e),key:sprKey(e),r:e.r,big:e.big,flip:r.players[0].x<e.x});else fx({kind:'corpse',key:sprKey(e),x:e.x,y:e.y,r:e.spawner?e.r*1.15:e.r*.95,big:e.boss||e.subboss?e.big:0,flip:r.players[0].x<e.x,t:.5,max:.5});
   for(const p of r.players)if(p.alive)chargeUlt(p,ultGain(e));
-  if(e.boss){r.pickups.push({kind:'gold',x:e.x,y:e.y,v:Math.round(e.gold*gm)});bossDefeated(e)}
-  else if(e.subboss)FLN.died(e);
+  if(e.boss){r.pickups.push({kind:'gold',x:e.x,y:e.y,v:Math.round(e.gold*gm)});bossDefeated(e);smithLearn(SMITH.boss)}
+  else if(e.subboss){FLN.died(e);smithLearn(SMITH.sub)}
   else if(e.risen)fx({kind:'ring',x:e.x,y:e.y,col:'#54dcf4',t:.3,max:.3,rad:.6});
   else if(e.spawner){r.pickups.push({kind:'gold',x:e.x,y:e.y,v:Math.round(e.gold*gm)});if(Math.random()<.1)dropItem(e.x,e.y,.1);fx({kind:'ring',x:e.x,y:e.y,col:'#d9a441',t:.5,max:.5,rad:1.2});if(!r.spawnMet&&r.spawnTot&&!spawnLock()){r.spawnMet=true;toast(r.fl.bossDoor?'Half the spawners are destroyed · the boss lair unlocks':'Half the spawners are destroyed · the stairs unlock','#8fd36a')}}
   else if(e.cond){if(Math.random()<.5)r.pickups.push({kind:'gold',x:e.x,y:e.y,v:Math.round(e.gold*(1+.1*r.depth)*gm)});
