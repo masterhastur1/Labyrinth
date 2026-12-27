@@ -4300,8 +4300,8 @@ function bridgeStep(dt){const c=C(),r=run,p=hero();if(!c.on){if(p.y<BR.gate-.7){
  if(c.phase!=='sent'&&p.alive){c.phase='sent';const q=c.props.find(q=>q.k==='sent'),f=r.fl,at=k=>{const s=sm(k);c.focus={x:p.x+(15-p.x)*s,y:p.y+(7.6-p.y)*s}},far=hyp(p.x-15,p.y-7.6);
   scene(function*(){at(0);r.explored.fill(1);yield .45;yield[.6+Math.min(1.3,far*.035),at];yield .35;yield[1.1,k=>{q.shake=.4+k*.6;r.shake=Math.max(r.shake,.12)}];yield[2.6,k=>{q.crack=k;q.shake=.35+k*.75;r.shake=Math.max(r.shake,.2);if(Math.random()<.3)XF.dust(q.x+rnd(-1,1),q.y-rnd(0,1),2,['#787884','#54545e','#a0a0aa'])}];
    q.burst=r.time;q.y+=.02;q.solid=0;const by=q.y;q.y=by+.6;q.oy=-.6;block(14,7,0);block(15,7,0);XF.dust(q.x,by-.6,60,['#787884','#54545e','#a0a0aa','#34343c']);boom(q.x,by,'#c8c8d0',4,.7);r.shake=.9;const e=mk('sentinel',q.x,by,{lv:0});e.fx=Math.PI/2;e.fa=1;yield .7;e.pose='up';r.shake=.5;voice('The Guardian Sentinel',1.9,'#ffcf8a');yield 1.5;e.pose=null;c.props=c.props.filter(a=>a!==q);yield[.5+Math.min(1,far*.03),k=>at(1-k)];c.focus=null;r.boss=e;e.wait=.5},true)}}
-function vistaScene(){const c=C(),p=hero();c.ask=false;scene(function*(){c.focus={x:p.x,y:p.y};c.vista=1;yield[2.2,k=>{const s=sm(k);c.focus={x:p.x+(15-p.x)*s,y:p.y+((W>H?-19:-16)-p.y)*s};c.vk=s}];yield 2.1;yield[1.7,k=>{const s=1-sm(k);c.focus={x:p.x+(15-p.x)*s,y:p.y+((W>H?-19:-16)-p.y)*s};c.vk=s}];c.vista=0;c.vk=0;c.focus=null;
-  askCastle()},true)}
+function vistaScene(){const c=C(),p=hero();c.ask=false;scene(function*(){c.focus={x:p.x,y:p.y};c.vista=1;yield[5,k=>{const s=sm(k);c.focus={x:p.x+(15-p.x)*s,y:p.y+((W>H?-19:-16)-p.y)*s};c.vk=s}];yield 2.2;yield[4,k=>{const s=1-sm(k);c.focus={x:p.x+(15-p.x)*s,y:p.y+((W>H?-19:-16)-p.y)*s};c.vk=s}];c.vista=0;c.vk=0;c.focus=null;
+  askCastle()},true).slow=true}// v222 (KRA): a slow pan up, a look, a slow pan down; a stray touch must not hurry it
 function fadeTo(fn){scene(function*(){const c=C();yield[.6,k=>c.fade=k];fn();C().fade=1;yield[.6,k=>C().fade=1-k]},true)}
 /* ---------- bosses ---------- */
 const BOSS={},BDEAD={};
@@ -4706,7 +4706,7 @@ const inCamp=()=>!!mine().found||testOn('castle');
 const TESTS=[['castle','Castle event','Sir Aldric Vayn sits by the fire in camp, so you can start the castle right away.','Off. Sir Aldric has to be found in a prison cell in the labyrinth first (7% of floors).'],['cell','Prison cell on every floor','Every normal floor has a locked cell and a Crypt Warden with its key.','Off. Cells appear on 7% of floors.'],['villagers','Five test villagers','Adds 5 rescued villagers, so you enter the castle with 100% armor more.','Off. Only villagers you really rescued count.']];
 const testHTML=()=>TESTS.map(([k,n,a,b])=>`<div class="optrow"><div><b>${n}</b><small>${save.test[k]?'On. '+a:b}</small></div><button class="tgl" data-topt="${k}" aria-pressed="${!!save.test[k]}">${save.test[k]?'On':'Off'}</button></div>`).join('');
 const hideTile=(x,y)=>{const c=C();return!!(c.room&&!c.seen&&y<c.room.y+c.room.h&&x>=c.room.x-1&&x<=c.room.x+c.room.w)};
-const fast=()=>{const c=C();if(c&&c.co&&c.co.freeze){c.co.fast=true;return true}return false};
+const fast=()=>{const c=C();if(c&&c.co&&c.co.freeze){if(!c.co.slow)c.co.fast=true;return true}return false};
 return{pre,bare,hero:heroStep,brain(e,tp,td,dt){if(e.hp<=0)return;if(e.cds&&!e.inv)for(const k in e.cds)e.cds[k]-=dt;if(e.cond&&!e.seen&&td<8&&los(e.x,e.y,tp.x,tp.y)){e.seen=true;toast(`${e.cond} approaches`,'#ff5a5a')}think(e,tp,td,dt)},dmg,died,soak,fall,leave,start,swing,shotWall,tap,click,talk,placeCell,skin,under,over,lights,glow,veil,props,mob,frame,flip,corpseArt,shotArt,hideTile,cine,zoom,place,status,timer,mapDots,chip,bagStrip,inCamp,testHTML,torch,spr,shadow,fast,K,
  t:{gem,C,mk,scene,CT,icon,doorArt,BDEAD,lastRites,spr,setDoor,left0,give,toBridge,toCastle,toCrypt,toCata,make:()=>A,draw,art,FI,IM:()=>art()}}})();
 
