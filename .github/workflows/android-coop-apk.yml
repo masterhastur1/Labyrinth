@@ -1,0 +1,60 @@
+# Builds "Descent Co-op Test", the two-player test app. It loads the co-op page from GitHub Pages, installs next to the other
+# Descent apps and has its own saves. It only needs rebuilding when the Android wrapper itself changes.
+# Download: https://github.com/masterhastur1/Labyrinth/releases/download/coop-test-apk/descent-coop.apk
+name: Android co-op test APK
+
+on:
+  push:
+    branches: [main]
+    paths: ['android/**', 'package.json', 'package-lock.json', 'capacitor.config.json', 'web/offline.html', '.github/workflows/android-coop-apk.yml']
+  pull_request:
+    paths: ['android/**', 'package.json', 'package-lock.json', 'capacitor.config.json', 'web/offline.html', '.github/workflows/android-coop-apk.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  LIVE_URL: https://masterhastur1.github.io/Labyrinth/coop/
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: npm ci
+      - name: Point the app at the hosted co-op page
+        run: |
+          jq --arg url "$LIVE_URL" '.server = {url: $url, errorPath: "offline.html"}' capacitor.config.json > cfg.tmp
+          mv cfg.tmp capacitor.config.json
+          cat capacitor.config.json
+      - run: npx cap sync android
+      - name: Build APK
+        working-directory: android
+        run: ./gradlew assembleRelease -Pcoop -PversionCode=${{ github.run_number }} -PversionName=coop-${{ github.run_number }}
+      - run: cp android/app/build/outputs/apk/release/app-release.apk descent-coop.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: descent-coop-apk
+          path: descent-coop.apk
+      - name: Publish to the coop-test-apk release (stable download link)
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: coop-test-apk
+          name: Descent Co-op Test
+          prerelease: true
+          make_latest: false
+          body: |
+            Two-player test app. It loads https://masterhastur1.github.io/Labyrinth/coop/, so updates arrive without reinstalling.
+            Built from ${{ github.sha }}.
+          files: descent-coop.apk

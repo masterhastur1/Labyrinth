@@ -18,7 +18,11 @@ android {
         versionName((project.findProperty('versionName') ?: '0.1.0') as String)
         // -Plive builds the test app that loads the hosted game: it installs next to
         // the Play Store app instead of replacing it.
-        if (project.hasProperty('live')) {
+        if (project.hasProperty('coop')) {
+            // The two-player test app: a third app beside the others, with its own saves.
+            applicationIdSuffix ".coop"
+            manifestPlaceholders = [appLabel: "Descent Co-op Test"]
+        } else if (project.hasProperty('live')) {
             applicationIdSuffix ".live"
             manifestPlaceholders = [appLabel: "Descent Live"]
         } else {
@@ -60,7 +64,7 @@ android {
             if (System.getenv('DESCENT_KEYSTORE_FILE')) signingConfig signingConfigs.release
             // The live test app ships as a normal (non-debug) build signed with the test key:
             // debug builds are often held up by Play Protect when sideloaded.
-            else if (project.hasProperty('live')) signingConfig signingConfigs.test
+            else if (project.hasProperty('live') || project.hasProperty('coop')) signingConfig signingConfigs.test
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

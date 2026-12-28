@@ -6,7 +6,7 @@ name: Deploy game to GitHub Pages
 on:
   push:
     branches: [main]
-    paths: ['web/**', '.github/workflows/pages.yml']
+    paths: ['web/**', 'coop/**', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:
@@ -26,6 +26,10 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      # The co-op test page (/coop/) is made from the live game. If a game change breaks it, the game itself must still go live.
+      - name: Build the co-op test page
+        continue-on-error: true
+        run: node coop/build.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
