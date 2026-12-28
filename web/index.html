@@ -1145,6 +1145,8 @@ function trailBlood(p){const d=hyp(p.x-p.tx,p.y-p.ty);if(p.tx==null||d>1.5){p.tx
  const big=Math.random()<.22,sz=big?2.6+Math.random()*1.4:1.2+Math.random(),len=big?0:Math.random()*4,R=Math.ceil(sz+len)+1;
  for(let y=-R;y<=R;y++)for(let x=-R;x<=R;x++){const k=Math.max(-len,Math.min(0,x*ux+y*uy)),q=Math.hypot(x-ux*k,(y-uy*k)/.7),w=sz*(1+k/(len+2)*.6);if(q<w*.6)dot(cx+x,cy+y,'#7a0a0a');else if(q<w||q<w+1&&Math.random()<.3)dot(cx+x,cy+y,'#5a0606')}
  for(let i=0;i<2;i++)if(Math.random()<.6)dot(cx+(Math.random()-.5)*13,cy+(Math.random()-.5)*9,'#5a0606')}
+/* whose health the big bar shows: the boss, the hunting sub boss, or (KRA) the nearest gem priest of the castle in a fight */
+function bigBar(r,p){const B=r.boss||(r.sub&&r.sub.mode==='hunt'&&hyp(r.sub.x-p.x,r.sub.y-p.y)<14?r.sub:null);if(B)return(B.active||B.subboss)&&B.hp>0?B:null;if(!r.castle)return null;let b=null,d=14;for(const e of r.enemies)if(e.cm&&e.cond&&e.met&&e.hp>0){const q=hyp(e.x-p.x,e.y-p.y);if(q<d){d=q;b=e}}return b}
 function toast(txt,col){run.msg={txt,t:2.4,col:col||'#f0c070'}}
 /* KRA (v172): every pile of gold in the dungeon is worth half of what it was dropped with, from any source. Applied once, at pickup. */
 const GOLD_PILE=.5;
@@ -3061,7 +3063,7 @@ function render(){
   const top=fy0-SP.h*sc;
   if(isP)TRD.hero(e,sx,sy,foot);else if(!e.ally)TRD.foe(e,SP,fr,fx0,fy0,sc,flip,sx,foot,top);
   if(isP&&e.channel){const a=1-e.channel.t/e.channel.max;circle(sx,sy,TS*.6,'rgba(120,170,255,.15)','rgba(160,200,255,.6)',2);X.fillStyle='#000a';X.fillRect(sx-TS*.7,top-10,TS*1.4,6);X.fillStyle='#9ac0ff';X.fillRect(sx-TS*.7,top-10,TS*1.4*a,6)}
-  if(!isP&&e.hp<e.maxhp&&!e.boss&&!e.subboss){const w=Math.max(TS*.7,SP.w*sc*.6);X.fillStyle='#000a';X.fillRect(sx-w/2,top-6,w,4);X.fillStyle=e.ally?'#6ad06a':e.cond||e.minion?'#ff3a3a':e.elite?'#ffcf4a':'#e04a3a';X.fillRect(sx-w/2,top-6,w*Math.max(0,e.hp/e.maxhp),4)}
+  if(!isP&&e.hp<e.maxhp&&!e.boss&&!e.subboss&&!(e.cm&&e.cond)){const w=Math.max(TS*.7,SP.w*sc*.6);X.fillStyle='#000a';X.fillRect(sx-w/2,top-6,w,4);X.fillStyle=e.ally?'#6ad06a':e.cond||e.minion?'#ff3a3a':e.elite?'#ffcf4a':'#e04a3a';X.fillRect(sx-w/2,top-6,w*Math.max(0,e.hp/e.maxhp),4)}
   if(e.cond){X.strokeStyle='#000';X.lineWidth=3;X.font='800 12px Cinzel,serif';X.fillStyle='#ff4a4a';X.strokeText(e.cond,sx,top-22);X.fillText(e.cond,sx,top-22);X.font='600 10px Inter,sans-serif';X.fillStyle='#ffb0a0';X.strokeText(e.elite,sx,top-10);X.fillText(e.elite,sx,top-10)}
   else if(e.elite){X.font='700 11px Inter,sans-serif';X.fillStyle='#ffcf4a';X.strokeStyle='#000';X.lineWidth=3;X.strokeText(e.elite,sx,top-10);X.fillText(e.elite,sx,top-10)}}
  // unstable corpses: blink red and orange, faster as the blast nears, over a filling warning circle
@@ -3190,9 +3192,9 @@ function hud(){const r=run,p=r.players[0],L=layout(),lv=save.lv[p.cls];
  roundBtn(L.bag,(x,y)=>{X.fillStyle='#8a6a40';X.fillRect(x-8,y-5,16,13);X.strokeStyle='#efe2cc';X.lineWidth=2;X.beginPath();X.arc(x,y-5,5,Math.PI,0);X.stroke()});
  X.font='700 10px Inter,sans-serif';X.textAlign='center';X.fillStyle=r.pack.length>=PACK_MAX?'#ff6b5b':'#f0c070';X.fillText(`${r.pack.length}/${PACK_MAX}`,L.bag.x,L.bag.y+L.bag.r+11);
  // boss bar
- const B=r.boss||(r.sub&&r.sub.mode==='hunt'&&hyp(r.sub.x-p.x,r.sub.y-p.y)<14?r.sub:null);if(B&&(B.active||B.subboss)&&B.hp>0){/* KRA: sideways the bar sits on the top edge between pause and bag, clear of the fight; upright it stays under the minimap */const bx=L.land?L.pause.x+L.pause.r+12:Math.max(20,(W-520)/2),bw=L.land?L.bag.x-L.bag.r-12-bx:Math.min(W-40,520),by=L.land?12:Math.max(bh,ms+MAPY-10)+(r.castle?48:26);
+ const B=bigBar(r,p);if(B){/* KRA: sideways the bar sits on the top edge between pause and bag, clear of the fight; upright it stays under the minimap */const bx=L.land?L.pause.x+L.pause.r+12:Math.max(20,(W-520)/2),bw=L.land?L.bag.x-L.bag.r-12-bx:Math.min(W-40,520),by=L.land?12:Math.max(bh,ms+MAPY-10)+(r.castle?48:26);
   X.fillStyle='rgba(0,0,0,.7)';X.fillRect(bx-2,by-2,bw+4,18);X.fillStyle='#4a0a08';X.fillRect(bx,by,bw,14);X.fillStyle='#d8321e';X.fillRect(bx,by,bw*B.hp/B.maxhp,14);if(B.guarded>r.time){X.strokeStyle='#a9bdd6';X.lineWidth=2;X.strokeRect(bx-2,by-2,bw+4,18)}
-  X.font='700 12px Cinzel,serif';X.fillStyle='#fff';X.fillText(B.title||B.name,bx+bw/2,by+11)}
+  X.font='700 12px Cinzel,serif';X.fillStyle='#fff';X.fillText(B.title||B.name||B.cond,bx+bw/2,by+11)}
  // bottom bar
  const bt=L.hp.y-L.g-8;const gr=X.createLinearGradient(0,bt,0,H);gr.addColorStop(0,'rgba(10,6,4,0)');gr.addColorStop(.35,'rgba(10,6,4,.85)');gr.addColorStop(1,'rgba(10,6,4,.95)');X.fillStyle=gr;X.fillRect(0,bt,W,H-bt);
  GLOBE.draw(L.hp,p.hp/p.maxhp,'hp',`${Math.ceil(p.hp)}`,p.varm>0?p.varm/p.maxhp:0);
@@ -3225,7 +3227,7 @@ function hud(){const r=run,p=r.players[0],L=layout(),lv=save.lv[p.cls];
  for(const k in input.press)input.press[k]-=1/60;
  if(G.mapBig){const bs=Math.min(W,H)*.86;X.fillStyle='rgba(0,0,0,.35)';X.fillRect(0,0,W,H);X.globalAlpha=.78;drawMap(r,p,(W-bs)/2,(H-bs)/2,bs,1.8);X.globalAlpha=1;
   X.font='600 12px Inter,sans-serif';X.textAlign='center';X.fillStyle='rgba(239,226,204,.7)';X.fillText('Tap anywhere to close',W/2,Math.max(14,(H-bs)/2-8))}
- if(r.msg){X.globalAlpha=Math.min(1,r.msg.t);X.textAlign='center';X.fillStyle=r.msg.col;X.strokeStyle='#000';X.lineWidth=4;const fs=Math.round(Math.min(24,W/17));let y=Math.max(H*.22,r.castle&&!L.land?MAPY+L.ms+60:0,!L.land&&r.boss&&r.boss.active&&r.boss.hp>0?Math.max(bh,L.ms+MAPY-10)+(r.castle?94:72):0);
+ if(r.msg){X.globalAlpha=Math.min(1,r.msg.t);X.textAlign='center';X.fillStyle=r.msg.col;X.strokeStyle='#000';X.lineWidth=4;const fs=Math.round(Math.min(24,W/17));let y=Math.max(H*.22,r.castle&&!L.land?MAPY+L.ms+60:0,!L.land&&bigBar(r,p)?Math.max(bh,L.ms+MAPY-10)+(r.castle?94:72):0);
   r.msg.txt.split(' · ').forEach((t,i)=>{let f=i?Math.round(fs*.68):fs;X.font=`800 ${f}px Cinzel,serif`;while(X.measureText(t).width>W-24&&f>10){f--;X.font=`800 ${f}px Cinzel,serif`}X.strokeText(t,W/2,y);X.fillText(t,W/2,y);y+=f+8});X.globalAlpha=1}
  if(r.over>0){X.fillStyle=`rgba(60,0,0,${.7-r.over*.3})`;X.fillRect(0,0,W,H);X.font='800 34px Cinzel,serif';X.textAlign='center';X.fillStyle='#ff6b5b';X.fillText('You have fallen',W/2,H/2);X.font='600 15px Inter,sans-serif';X.fillStyle='#efe2cc';X.fillText(r.castle?'Nothing is lost':'Everything you carried is lost',W/2,H/2+30)}}
 
@@ -3897,7 +3899,7 @@ const HP=16,CT={
  usurper:{n:'The Dark Usurper',boss:1,hp:33,dmg:18,spd:2.3,r:.5,dr:0,gk:0}};
 // v217 (KRA): the first floor's knights have 65% more health wherever they appear. Black Knights: the shield bearer (B) 4x health and Armored, the rider (C) 5x and half of Armored,
 // the spearman (A) 4x, much faster attacks, Brutal and Rending. None of it is written over them, and experience and gold stay as they were
-for(const k of['knight','templar','axeman','lancer'])CT[k].hx=1.65;for(const k of['prP','prW','prF'])CT[k].hx=5;/* the three gem priests: 5x, like sub bosses */CT.bkb.hx=4*1.7;CT.bkc.hx=5*1.35;Object.assign(CT.bka,{hx:4,brutal:1.5,rend:1,wind:.2,dur:.4,cd:.35});/* KRA: every knight of the castle has 30% less health */for(const k of['knight','templar','axeman','lancer','bka','bkb','bkc'])CT[k].hx*=.7;
+for(const k of['knight','templar','axeman','lancer'])CT[k].hx=1.65;for(const k of['prP','prW','prF'])CT[k].hx=3.5;/* the three gem priests: 5x like sub bosses, then 30% less (KRA) */CT.bkb.hx=4*1.7;CT.bkc.hx=5*1.35;Object.assign(CT.bka,{hx:4,brutal:1.5,rend:1,wind:.2,dur:.4,cd:.35});/* KRA: every knight of the castle has 30% less health */for(const k of['knight','templar','axeman','lancer','bka','bkb','bkc'])CT[k].hx*=.7;
 for(const k in CT){const T=CT[k];T.melee=!T.boss&&!T.shot&&!T.healer&&!T.priest&&k!=='warden'}
 for(const k in CT){const T=CT[k],id='c_'+k;ETYPES[id]={hp:T.hp*HP,dmg:T.dmg*(T.boss?1:.85),spd:T.spd,r:T.r||.32,col:T.col||'#888',gold:2+Math.round(T.hp*2),xp:Math.round(4+T.hp*3),swarm:true};FOE[id]=T.n}
 /* o: lv (levels above the hero), hp/dm multipliers, g group, add (summoned: no experience, gold or loot), tomb, dr */
