@@ -3180,20 +3180,20 @@ function drawClock(L){const t=clockText(),w=L.ms+8,x=W-L.ms-14;X.fillStyle='rgba
  X.font='600 13px Inter,sans-serif';X.textAlign='center';X.fillStyle='#efe2cc';const dw=X.measureText('0').width,cw=[...t].map(c=>c>='0'&&c<='9'?dw:X.measureText(c).width);let q=x+(w-cw.reduce((a,b)=>a+b,0))/2;[...t].forEach((c,i)=>{X.fillText(c,q+cw[i]/2,19.5);q+=cw[i]})}
 function mapRect(L){return{x:W-L.ms-14,y:6,w:L.ms+8,h:L.ms+MAPY-2}}
 function hud(){const r=run,p=r.players[0],L=layout(),lv=save.lv[p.cls];
- const cur=r.fl.curse,bh=(cur?76:58)+18;
+ const cur=r.fl.curse,bh=(cur?76:58)+18+(r.castle&&r.castle.on?20:0);
  X.fillStyle='rgba(0,0,0,.5)';X.fillRect(10,10,190,bh);
  X.font='700 14px Cinzel,serif';X.textAlign='left';X.fillStyle=p.col;X.fillText(`${heroName(activeChar())} · Lv ${lv.l}`,18,30,174);
  X.fillStyle='#2a2016';X.fillRect(18,37,174,6);X.fillStyle='#8fd36a';X.fillRect(18,37,174*lv.x/xpNeed(lv.l),6);
  X.font='600 13px Inter,sans-serif';X.fillStyle='#efe2cc';X.fillText(r.castle?CASTLE.place():`Floor ${r.depth}`,18,60,r.castle?92:174);X.fillStyle='#f0c070';X.fillText(`Gold ${r.gold}`,r.castle?116:96,60);
  if(cur){X.fillStyle='#c890ff';X.fillText(`Cursed: ${CURSES[cur].name}`,18,78)}
- if(r.castle){const[t,c]=CASTLE.status();X.fillStyle=c;X.fillText(t,18,78,174);CASTLE.timer(L)}else{const sl=spawnLock(),bd=r.fl.bossDoor;X.fillStyle=sl?'#ff8a6a':'#8fd36a';X.fillText(sl?`Spawners: destroy ${sl} more`:bd&&!bd.open?'Boss lair unlocked':r.fl.locked?'Defeat the guardian':'Stairs unlocked',18,cur?96:78)}
+ if(r.castle){const[t,c]=CASTLE.status();X.fillStyle=c;X.fillText(t,18,78,174);CASTLE.timer(18,97)}else{const sl=spawnLock(),bd=r.fl.bossDoor;X.fillStyle=sl?'#ff8a6a':'#8fd36a';X.fillText(sl?`Spawners: destroy ${sl} more`:bd&&!bd.open?'Boss lair unlocked':r.fl.locked?'Defeat the guardian':'Stairs unlocked',18,cur?96:78)}
  // minimap
  const ms=L.ms;drawClock(L);drawMap(r,p,W-ms-10,MAPY,ms,1);
  roundBtn(L.pause,(x,y)=>{X.fillRect(x-6,y-7,4,14);X.fillRect(x+2,y-7,4,14)});
  roundBtn(L.bag,(x,y)=>{X.fillStyle='#8a6a40';X.fillRect(x-8,y-5,16,13);X.strokeStyle='#efe2cc';X.lineWidth=2;X.beginPath();X.arc(x,y-5,5,Math.PI,0);X.stroke()});
  X.font='700 10px Inter,sans-serif';X.textAlign='center';X.fillStyle=r.pack.length>=PACK_MAX?'#ff6b5b':'#f0c070';X.fillText(`${r.pack.length}/${PACK_MAX}`,L.bag.x,L.bag.y+L.bag.r+11);
  // boss bar
- const B=bigBar(r,p);if(B){/* KRA: sideways the bar sits on the top edge between pause and bag, clear of the fight; upright it stays under the minimap */const bx=L.land?L.pause.x+L.pause.r+12:Math.max(20,(W-520)/2),bw=L.land?L.bag.x-L.bag.r-12-bx:Math.min(W-40,520),by=L.land?12:Math.max(bh,ms+MAPY-10)+(r.castle?48:26);
+ const B=bigBar(r,p);if(B){/* KRA: sideways the bar sits on the top edge between pause and bag, clear of the fight; upright it stays under the minimap */const bx=L.land?L.pause.x+L.pause.r+12:Math.max(20,(W-520)/2),bw=L.land?L.bag.x-L.bag.r-12-bx:Math.min(W-40,520),by=L.land?12:Math.max(bh,ms+MAPY-10)+26;
   X.fillStyle='rgba(0,0,0,.7)';X.fillRect(bx-2,by-2,bw+4,18);X.fillStyle='#4a0a08';X.fillRect(bx,by,bw,14);X.fillStyle='#d8321e';X.fillRect(bx,by,bw*B.hp/B.maxhp,14);if(B.guarded>r.time){X.strokeStyle='#a9bdd6';X.lineWidth=2;X.strokeRect(bx-2,by-2,bw+4,18)}
   X.font='700 12px Cinzel,serif';X.fillStyle='#fff';X.fillText(B.title||B.name||B.cond,bx+bw/2,by+11)}
  // bottom bar
@@ -3228,7 +3228,7 @@ function hud(){const r=run,p=r.players[0],L=layout(),lv=save.lv[p.cls];
  for(const k in input.press)input.press[k]-=1/60;
  if(G.mapBig){const bs=Math.min(W,H)*.86;X.fillStyle='rgba(0,0,0,.35)';X.fillRect(0,0,W,H);X.globalAlpha=.78;drawMap(r,p,(W-bs)/2,(H-bs)/2,bs,1.8);X.globalAlpha=1;
   X.font='600 12px Inter,sans-serif';X.textAlign='center';X.fillStyle='rgba(239,226,204,.7)';X.fillText('Tap anywhere to close',W/2,Math.max(14,(H-bs)/2-8))}
- if(r.msg){X.globalAlpha=Math.min(1,r.msg.t);X.textAlign='center';X.fillStyle=r.msg.col;X.strokeStyle='#000';X.lineWidth=4;const fs=Math.round(Math.min(24,W/17));let y=Math.max(H*.22,r.castle&&!L.land?MAPY+L.ms+60:0,!L.land&&bigBar(r,p)?Math.max(bh,L.ms+MAPY-10)+(r.castle?94:72):0);
+ if(r.msg){X.globalAlpha=Math.min(1,r.msg.t);X.textAlign='center';X.fillStyle=r.msg.col;X.strokeStyle='#000';X.lineWidth=4;const fs=Math.round(Math.min(24,W/17));let y=Math.max(H*.22,r.castle&&!L.land?MAPY+L.ms+38:0,!L.land&&bigBar(r,p)?Math.max(bh,L.ms+MAPY-10)+72:0);
   r.msg.txt.split(' · ').forEach((t,i)=>{let f=i?Math.round(fs*.68):fs;X.font=`800 ${f}px Cinzel,serif`;while(X.measureText(t).width>W-24&&f>10){f--;X.font=`800 ${f}px Cinzel,serif`}X.strokeText(t,W/2,y);X.fillText(t,W/2,y);y+=f+8});X.globalAlpha=1}
  if(r.over>0){X.fillStyle=`rgba(60,0,0,${.7-r.over*.3})`;X.fillRect(0,0,W,H);X.font='800 34px Cinzel,serif';X.textAlign='center';X.fillStyle='#ff6b5b';X.fillText('You have fallen',W/2,H/2);X.font='600 15px Inter,sans-serif';X.fillStyle='#efe2cc';X.fillText(r.castle?'Nothing is lost':'Everything you carried is lost',W/2,H/2+30)}}
 
@@ -4707,7 +4707,8 @@ function status(){const c=C();if(c.area===0)return!c.on?['Cross the gate to begi
  if(c.phase==='won')return[c.portal?'Step into the portal':'The castle is free','#8abaff'];if(run.boss)return['Defeat '+run.boss.name.replace(/^The /,'the '),'#ff8a6a'];if(c.exit||c.phase==='down')return['Go down the stairs','#8fd36a'];
  if(c.area===3)return c.phase==='hunt'?[`Priests left: ${run.enemies.filter(e=>e.cm&&CT[e.ck].priest).length}`,'#ff8a6a']:['Face the one on the throne','#ff8a6a'];
  const n=left0();if(n)return[`Monsters left: ${n}`,'#ff8a6a'];if(c.phase==='prince')return['Someone weeps at the altar','#ffb0a0'];if(c.phase==='king')return['Someone reads by the fountain','#ffb0a0'];return c.area===1?[c.phase==='sword'?'Take the sword':c.phase==='down'?'Go down the stairs':'Go to the chapel','#8fd36a']:[c.phase==='book'?'Read the book':'The king\'s door is open to you','#8fd36a']}
-function timer(L){const c=C();if(!c.on)return;const s=Math.max(0,c.t),z=n=>String(Math.floor(n)).padStart(2,'0'),txt=`${z(s/60)}:${z(s%60)}:${z(s*100%100)}`,x=W-L.ms-14,y=MAPY+L.ms+7,w=L.ms+8;X.fillStyle='rgba(0,0,0,.6)';X.fillRect(x,y,w,22);X.font='800 17px Inter,sans-serif';X.textAlign='center';X.fillStyle=s<=60&&Math.floor(run.time*3)%2?'#ffb0a0':'#ff3a2e';const dw=X.measureText('0').width,cw=[...txt].map(q=>q===':'?6:dw);let q=x+(w-cw.reduce((a,b)=>a+b,0))/2;[...txt].forEach((ch,i)=>{X.fillText(ch,q+cw[i]/2,y+17);q+=cw[i]})}
+/* KRA: the countdown is the last line of the info panel at the top left, a little smaller; under the minimap the ultimate button covered it */
+function timer(x,y){const c=C();if(!c.on)return;const s=Math.max(0,c.t),z=n=>String(Math.floor(n)).padStart(2,'0'),txt=`${z(s/60)}:${z(s%60)}:${z(s*100%100)}`;X.font='800 15px Inter,sans-serif';X.textAlign='center';X.fillStyle=s<=60&&Math.floor(run.time*3)%2?'#ffb0a0':'#ff3a2e';const dw=X.measureText('0').width,cw=[...txt].map(q=>q===':'?6:dw);let q=x;[...txt].forEach((ch,i)=>{X.fillText(ch,q+cw[i]/2,y);q+=cw[i]})}
 function mapDots(dot){const r=run,c=C();if(r.cell&&!r.cell.out&&r.explored[r.cell.y*r.fl.w+Math.floor(r.cell.x)])dot(r.cell.x,r.cell.y-1,'#ffe0a0',4);for(const q of r.relics||[])dot(q.x,q.y,`rgb(${GLOWC[q.k]})`,5);if(!c)return;
  if(c.portal)dot(c.portal.x,c.portal.y,'#7fb0ff',6);const q=c.door;if(q&&r.explored[(q.y+q.h)*r.fl.w+q.x+1])dot(q.x+2,q.y+2,'#d8a0ff',5);if(c.area&&c.area<3&&c.phase==='hunt'){const L=r.enemies.filter(e=>!e.add);if(L.length<=5)for(const e of L)dot(e.x,e.y,'#ff4a3a',4)}
  if(c.area===3)for(const e of r.enemies)if(CT[e.ck].priest&&r.explored[Math.floor(e.y)*r.fl.w+Math.floor(e.x)])dot(e.x,e.y,'#ff3a3a',5)}
