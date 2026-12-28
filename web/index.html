@@ -2060,6 +2060,8 @@ function layout(){if(LAND())return layoutL();const g=Math.max(36,Math.min(46,W*.
  return{g,ms,hp:{x:g+10,y:by,r:g},mp:{x:W-g-10,y:by,r:g},slots:SLOTS.map((k,i)=>({k,i,x:sx+i*(sz+gap),y:by-sz/2,s:sz})),
   atk:{x:W-80,y:base-70,r:44},...skillArc(W-80,base-70,106,206,71,30,33),
   pause:{x:W-ms-38,y:32,r:21},bag:{x:W-ms-38,y:82,r:21},joyTop:base-8}}
+/* The movement button (KRA): the MOVE circle and 30 px around it, out to the screen corner. It lies on top of the dungeon, so a touch there never reaches an item, chest, fountain or door drawn under it. */
+const onMoveBtn=(L,x,y)=>{const j=L.joyHint||{x:100,y:L.joyTop-80};return x<j.x+85&&y>j.y-85};
 const inC=(b,x,y)=>hyp(x-b.x,y-b.y)<b.r+6;
 C.addEventListener('pointerdown',e=>{if(G.mode==='title'){e.preventDefault();TITLESCR.tap();return}if(G.mode==='town'&&!needRotate()){e.preventDefault();TOWN.pointer(e);return}if(G.mode!=='play'||G.paused||needRotate())return;e.preventDefault();const L=layout(),x=e.clientX,y=e.clientY;
  if(CASTLE.fast())return;if(G.mapBig){G.mapBig=false;return}
@@ -2069,12 +2071,13 @@ C.addEventListener('pointerdown',e=>{if(G.mode==='title'){e.preventDefault();TIT
  let hit=null;if(inC(L.atk,x,y))hit='atk';else if(inC(L.s0,x,y))hit='s0';else if(inC(L.s1,x,y))hit='s1';else if(inC(L.s2,x,y))hit='s2';else if(inC(L.ult,x,y))hit='ult';
  else for(const s of L.slots)if(x>=s.x-3&&x<=s.x+s.s+3&&y>=s.y-3&&y<=s.y+s.s+3)hit='i'+s.i;
  if(!hit){if(inC(L.hp,x,y))hit='i'+SLOTS.indexOf('hpot');else if(inC(L.mp,x,y))hit='i'+SLOTS.indexOf('mpot')}/* tapping a globe drinks that potion */
- const tk=hit?null:itemAt(x,y);
+ const top=hit||onMoveBtn(L,x,y);/* a button is in the way: nothing in the dungeon gets this touch */
+ const tk=top?null:itemAt(x,y);
  if(tk){if(input.peek===tk)goPeek(tk);else showPeek(tk);return}
- const tc=hit?null:chestAt(x,y);if(tc){hidePeek();input.go={x:tc.x+.5,y:tc.y+.5,chest:tc};return}
- const tw=hit?null:wellAt(x,y);if(tw){hidePeek();input.go={x:tw.x+.5,y:tw.y+.5,well:tw};return}
+ const tc=top?null:chestAt(x,y);if(tc){hidePeek();input.go={x:tc.x+.5,y:tc.y+.5,chest:tc};return}
+ const tw=top?null:wellAt(x,y);if(tw){hidePeek();input.go={x:tw.x+.5,y:tw.y+.5,well:tw};return}
  if(!hit&&input.peek&&!(!input.joy&&x<W*.55&&y<L.joyTop&&peekNear()))hidePeek();/* the movement thumb keeps a preview in reach open: see thumbTap */
- if(!hit&&G.view&&tapWorld(Math.floor((x-G.view.ox)/G.view.ts),Math.floor((y-G.view.oy)/G.view.ts))){hidePeek();return}
+ if(!top&&G.view&&tapWorld(Math.floor((x-G.view.ox)/G.view.ts),Math.floor((y-G.view.oy)/G.view.ts))){hidePeek();return}
  if(hit==='atk')input.atk=e.pointerId;
  else if(hit){input.acts.push(hit);input.press[hit]=.15}
  else if(!input.joy&&x<W*.55&&y<L.joyTop)input.joy={id:e.pointerId,ox:x,oy:y,x,y,t:e.timeStamp,far:0};
