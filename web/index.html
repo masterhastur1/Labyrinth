@@ -1337,7 +1337,16 @@ const pdmg=p=>TR.raw(p)*TR.weap(p);
 
 function findTarget(p,range){let best=null,bd=range;for(const e of run.enemies){if(e.under)continue;const d=hyp(e.x-p.x,e.y-p.y);if(d<bd&&los(p.x,p.y,e.x,e.y)){bd=d;best=e}}return best}
 function aim(p,range){const t=findTarget(p,range);if(t){const d=hyp(t.x-p.x,t.y-p.y)||1;p.face={x:(t.x-p.x)/d,y:(t.y-p.y)/d}}return p.face}
-function shoot(p,kind,f,mul,o){const sp=kind==='fire'?8:12;run.proj.push({owner:'p',p,kind,x:p.x,y:p.y,vx:f.x*sp,vy:f.y*sp,r:kind==='fire'?.2:.12,dmg:pdmg(p)*(mul||1),life:kind==='fire'?.95:kind==='knife'?KNIFE.throw/sp:.75,o})}
+/* Crossbow bolts (KRA): every basic bolt that hits makes the next one `step` stronger, up to `cap`; a miss, or `keep` seconds without a hit, starts over.
+   A bolt has a `pierce` chance to go through each monster it hits and on to the next one behind it, with at least `reach` tiles left to fly.
+   One bolt counts once however many it hits. A bolt whose target died before it arrived is no miss. Skills neither build nor use this. */
+const XBOW={step:.1,cap:.5,keep:5,pierce:.25,reach:3};
+const boltBonus=p=>Math.min(XBOW.cap,(p.bolts||0)*XBOW.step);
+function boltHit(b,e){const p=b.p;if(!b.hit){b.hit=new Set();b.dmg*=1+boltBonus(p);p.bolts=(p.bolts||0)+1}
+ b.hit.add(e);p.boltT=XBOW.keep;hitEnemy(e,b.dmg,p,null,false,Object.assign({},b.o));
+ if(Math.random()<XBOW.pierce){b.dead=false;b.life=Math.max(b.life,XBOW.reach/hyp(b.vx,b.vy))}}
+function boltGone(b){if(!b.hit&&!(b.at&&b.at.hp<=0))b.p.bolts=0}
+function shoot(p,kind,f,mul,o){const sp=kind==='fire'?8:12;run.proj.push({owner:'p',p,kind,x:p.x,y:p.y,vx:f.x*sp,vy:f.y*sp,r:kind==='fire'?.2:.12,dmg:pdmg(p)*(mul||1),life:kind==='fire'?.95:kind==='knife'?KNIFE.throw/sp:.75,o,at:o&&o.xbow?findTarget(p,p.range+.5):null})}
 // v104 (KRA): a ranger holding daggers throws them at monsters up to KNIFE.throw tiles away and stabs anything within KNIFE.stab tiles.
 // Both distances run to the monster's edge and the stab reaches exactly as far as the switch, so there is no gap between the two.
 const KNIFE={throw:3.5,stab:1.5,cone:.8,cut:.75};// cut: a thrown dagger's share of a stab's damage (KRA, v180)
@@ -1624,8 +1633,8 @@ function step(dt,cmds){const r=run;if(r.ended||r.castle&&CASTLE.pre(dt,cmds))ret
   const dx=b.x-a.x,dy=b.y-a.y,d=hyp(dx,dy),mm=a.r+b.r;if(d>0&&d<mm){const k=(mm-d)/2/d;move(a,-dx*k,-dy*k);move(b,dx*k,dy*k)}}}
  // projectiles
  for(const b of r.proj){if(b.t0==null)b.t0=r.time;b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;
-  if(b.life<=0||wall(Math.floor(b.x),Math.floor(b.y))){b.dead=true;if(r.castle&&b.owner==='p')CASTLE.shotWall(b);if(b.kind==='fire')explode(b.x,b.y,1.4,b.dmg,b.p,null,b.o);continue}
-  if(b.owner==='p'){for(const e of es){if(e.hp>0&&!e.under&&hyp(e.x-b.x,e.y-b.y)<e.r+b.r){b.dead=true;if(b.kind==='fire')explode(b.x,b.y,1.4,b.dmg,b.p,null,b.o);else hitEnemy(e,b.dmg,b.p,null,false,Object.assign({},b.o));break}}}
+  if(b.life<=0||wall(Math.floor(b.x),Math.floor(b.y))){b.dead=true;if(r.castle&&b.owner==='p')CASTLE.shotWall(b);if(b.o&&b.o.xbow)boltGone(b);if(b.kind==='fire')explode(b.x,b.y,1.4,b.dmg,b.p,null,b.o);continue}
+  if(b.owner==='p'){for(const e of es){if(e.hp>0&&!e.under&&!(b.hit&&b.hit.has(e))&&hyp(e.x-b.x,e.y-b.y)<e.r+b.r){b.dead=true;if(b.kind==='fire')explode(b.x,b.y,1.4,b.dmg,b.p,null,b.o);else if(b.o&&b.o.xbow)boltHit(b,e);else hitEnemy(e,b.dmg,b.p,null,false,Object.assign({},b.o));break}}}
   else for(const p of TR.bodies()){if(p.alive&&hyp(p.x-b.x,p.y-b.y)<p.r+b.r){b.dead=true;TR.shot=b;if(b.xk)XF.hit(b.src,p,b.xk,b.el,true);else{const h0=p.hp+(p.varm||0);hurtPlayer(p,b.dmg,b.src,!!(b.mg||b.src&&(b.src.boss||b.src.type==='warlock')));if(b.hx&&p.alive&&!p.ally&&p.hp+(p.varm||0)<h0)b.hx(p)}TR.shot=null;break}}}
  r.proj=r.proj.filter(b=>!b.dead);
  TR.step(dt);XF.step(dt);
@@ -1724,7 +1733,7 @@ T.swing=p=>{const s={mul:1,all:false,o:{basic:1,axe:!!rk(p,'axe')}};if(B(p,'hal'
 const splitArc=(p,n)=>1+tp(p,'wa3')*Math.min(5,Math.max(0,n-1));
 T.splitArc=splitArc;
 T.swung=(p,f)=>{if(p.ansL){p.ansL=0;burst(p,p.x,p.y,2,pdmg(p)*tp(p,'wp6'),{soft:1},'#fff0b0')}if(B(p,'dance'))crescent(p,f,D(p,'ws16'),1)};
-T.bowShot=p=>bowHeld(save.gear[p.cls])?{basic:1,arrow:1}:{basic:1};
+T.bowShot=p=>{const g=save.gear[p.cls];return bowHeld(g)?{basic:1,arrow:1,xbow:g.main.b==='crossbow'}:{basic:1}};
 // attacking or casting: ends hiding (the next hit is an ambush) and the twin copies it
 T.act=p=>{p.actT=now();if(!B(p,'night')&&B(p,'hid')){p.amb={at:null,t:1.5};unhide(p)}
  for(const a of run.allies)if(a.kind==='twin'&&twinHit(a))a.cd=atkGap(p)+.1};
@@ -1816,7 +1825,7 @@ T.reset=r=>{r.art=[];r.shots=[];r.zones=[];r.traps=[];r.later=[];r.allies=(r.all
 T.place=r=>{for(const a of r.allies){warp(a,a.p.x+.5,a.p.y+.5);a.path=null}};
 T.tick=(p,dt,c)=>{const b=p.b;for(const k in p.scd)p.scd[k]-=dt;for(const k in b)if(b[k]>0){b[k]-=dt;if(b[k]<=0){b[k]=0;if(k==='hid')unhide(p)}}
  for(const s of p.shs)s.t-=dt;p.shs=p.shs.filter(s=>s.t>0);if(T.hid(p))p.hidT=(p.hidT||0)+dt;else p.hidT=0;
- if(p.foc&&(p.focT-=dt)<=0)p.foc=0;if(p.amb&&((p.amb.t-=dt)<=0||p.amb.at!==null&&p.amb.at<now()))p.amb=null;
+ if(p.foc&&(p.focT-=dt)<=0)p.foc=0;if(p.bolts&&(p.boltT-=dt)<=0)p.bolts=0;if(p.amb&&((p.amb.t-=dt)<=0||p.amb.at!==null&&p.amb.at<now()))p.amb=null;
  if(p.iceb>0)p.iceb-=dt;if(p.draw>0)p.draw-=dt;
  const q=tp(p,'wp5');if(q){const x=dt*(1/(1-q)-1);for(const z of p.poison)z.t-=x;if(p.burn)p.burn.t-=x;for(let i=0;i<p.chill.length;i++)p.chill[i]-=x}
  if(B(p,'oath')){p.poison=[];p.burn=null}if(B(p,'oath')||B(p,'ramp')){p.chill=[];p.frozen=0}
@@ -3313,7 +3322,7 @@ function shadowCut(a,S){const e=a.e,age=a.max-a.t,fresh=age<.1,g=1-(1-unit(age/.
 function lights(r,S){const L=[];const add=(x,y,q)=>{const[a,b]=S(x,y);L.push([a,b,q])};for(const s of r.shots)if(['fireball','ball','spark','lance'].includes(s.k))add(s.x,s.y,1.8);for(const z of r.zones)if(['holy','firewall','ruin','embers','trail'].includes(z.k))add(z.x,z.y,z.rad+1.2);for(const a of r.art)if(a.k==='pillar'||a.k==='bolt')add(a.x2!=null?a.x2:a.x,a.y2!=null?a.y2:a.y,1.6);return L}
 // status chips over the health globe
 const CHIP={ramp:['Rampage','#ff8a7a'],feast:['Crimson Feast','#ff6a7a'],dance:['Dance of Blades','#cfe0ff'],pguard:['Perfect Guard','#cfe0ff'],curt:['Steel Curtain','#dfe8ff'],hal:['Hallowed Blade','#ffe08a'],uwall:['Unbroken Wall','#ffe08a'],oath:['Living Oath','#ffe08a'],gale:['Gale','#cfeeb0'],last:['Last Stand','#f2a65a'],night:['Nightfall','#c79bff'],hid:['Hidden','#c79bff'],stat:['Static Shield','#ffe45c'],eye:['Eye of the Storm','#ffe45c'],inf:['Living Inferno','#ff9a4a']};
-function chips(p){const o=[];if(p.foc>0)o.push([`Focus ${p.foc}`,'#a9d860']);const s=p.shs.reduce((a,q)=>a+q.v,0);if(s>0)o.push([`Shield ${Math.ceil(s)}`,'#cfe8ff']);for(const k in CHIP)if(p.b[k]>0&&!(k==='hid'&&p.b.night>0))o.push([`${CHIP[k][0]} ${Math.ceil(p.b[k])}s`,CHIP[k][1]]);const w=run.allies.filter(a=>!a.ghost&&a.hp>0);for(const a of w.slice(0,2))o.push([`${a.kind==='wolf'?'Wolf':a.kind==='giant'?'Winter Giant':'Shadow Twin'} ${Math.round(100*a.hp/a.maxhp)}%`,'#e8d8c0']);return o}
+function chips(p){const o=[];if(p.foc>0)o.push([`Focus ${p.foc}`,'#a9d860']);if(p.bolts>0)o.push([`Bolts +${Math.round(boltBonus(p)*100)}%`,'#f0c878']);const s=p.shs.reduce((a,q)=>a+q.v,0);if(s>0)o.push([`Shield ${Math.ceil(s)}`,'#cfe8ff']);for(const k in CHIP)if(p.b[k]>0&&!(k==='hid'&&p.b.night>0))o.push([`${CHIP[k][0]} ${Math.ceil(p.b[k])}s`,CHIP[k][1]]);const w=run.allies.filter(a=>!a.ghost&&a.hp>0);for(const a of w.slice(0,2))o.push([`${a.kind==='wolf'?'Wolf':a.kind==='giant'?'Winter Giant':'Shadow Twin'} ${Math.round(100*a.hp/a.maxhp)}%`,'#e8d8c0']);return o}
 return{under,foe,hero,over,lights,chips}})();
 
 /* ================= Item UI (shared by camp and runs) =================
@@ -3361,7 +3370,7 @@ function cmpPair(nw,old){const n=cmpVals(nw),o=cmpVals(old);return{n,o}}
 function itemCard(it,note,vs){const B=BASES[it.b];
  if(it.b==='glyph')return`<div class="card"><div class="ihead">${iconSVG(it)}<div><b style="color:#e8d9a8">${it.n}</b><small>Glyph page</small>${note||''}</div></div><p class="help" style="font-style:italic;margin:8px 0">A mysterious page torn from some unknown book.</p><p class="help" style="font-style:italic;margin:8px 0 0;text-align:center;color:#a8957a">Cannot be sold</p></div>`;
  return`<div class="card${vs?' cmp':''}"><div class="ihead">${iconSVG(it)}<div><b class="rc${it.r}">${it.n}</b><small>${RN[it.r]} ${B.name}${B.type==='main'?(B.hand===2?(QUIVER_OK.has(it.b)?' · two-handed, quiver allowed':' · two-handed'):' · one-handed'+(slotsFor(it).length>1?', either hand':'')):it.b==='quiver'?' · needs a bow or crossbow':''} · ${(()=>{const ok=save.lv[save.cls].l>=itemReq(it);return`<span style="color:${ok?'inherit':'#ff6b5b'}">level ${it.l}${ok?'':' required'}</span>`})()}${B.cls?' · '+B.cls.map(c=>CLASSES[c].name).join(' or '):''}</small>${note||''}</div></div>
- <ul>${Object.entries(it.imp).map(([k,v])=>`<li class="imp">${fmtStat(k,v)}${triFor(vs,'i',k)}</li>`).join('')}${it.aff.map(([k,v])=>`<li${IMMUNITY.includes(k)?' class="immu"':''}>${fmtStat(k,v)}${triFor(vs,'a',k)}</li>`).join('')}</ul>${!vs&&PAIRS.has(it.b)&&save.gear[save.cls].off===it?OFF_NOTE:''}${!vs&&it.b==='dagger'&&save.cls==='archer'?`<p class="help" style="margin:8px 0 0">Thrown up to ${KNIFE.throw} tiles for ${KNIFE.cut*100}% damage, stabs within ${KNIFE.stab} for full damage. A dagger in each hand attacks ${Math.round((TWIN_SPD-1)*100)}% faster.</p>`:''}</div>`}
+ <ul>${Object.entries(it.imp).map(([k,v])=>`<li class="imp">${fmtStat(k,v)}${triFor(vs,'i',k)}</li>`).join('')}${it.aff.map(([k,v])=>`<li${IMMUNITY.includes(k)?' class="immu"':''}>${fmtStat(k,v)}${triFor(vs,'a',k)}</li>`).join('')}</ul>${!vs&&PAIRS.has(it.b)&&save.gear[save.cls].off===it?OFF_NOTE:''}${!vs&&it.b==='dagger'&&save.cls==='archer'?`<p class="help" style="margin:8px 0 0">Thrown up to ${KNIFE.throw} tiles for ${KNIFE.cut*100}% damage, stabs within ${KNIFE.stab} for full damage. A dagger in each hand attacks ${Math.round((TWIN_SPD-1)*100)}% faster.</p>`:''}${!vs&&it.b==='crossbow'?`<p class="help" style="margin:8px 0 0">Each bolt that hits makes the next one ${XBOW.step*100}% stronger, up to ${XBOW.cap*100}%. A miss or ${XBOW.keep} seconds without a hit starts over. Every bolt has a ${XBOW.pierce*100}% chance to pierce each monster it hits.</p>`:''}</div>`}
 function statRows(st){const pc=v=>Math.round(v*100)+'%';
  return[['Health',st.maxhp],['Mana',st.mana],['Damage',Math.round(st.dmg)],['Armor',`${Math.round(st.armor)} (${pc(st.dr!=null?st.dr:armorDR(st.armor))})`],['Crit chance',pc(st.crit)],['Crit damage',pc(st.critMult)],['Attack speed',(st.atkSpd>=0?'+':'')+pc(st.atkSpd)],['Move speed',Math.round(st.spd/SPD_100*100)],['Block',pc(st.block)],['Life steal',pc(st.lifeSteal)],['Cooldowns',(st.cdr?'−':'')+pc(st.cdr)],['Magic find','+'+pc(st.mf)]].concat(IMMUNITY.some(k=>st[k])?[['Immune to',[st.immPoison&&'Poison',st.immBurn&&'Burning',st.immCold&&'Cold',st.immStun&&'Stun',st.immBleed&&'Bleeding',st.immPin&&'Pinned'].filter(Boolean).join(', ')]]:[])
   .map(([a,b])=>`<span>${a}<b>${b}</b></span>`).join('')}
