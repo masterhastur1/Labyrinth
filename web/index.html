@@ -1337,16 +1337,17 @@ const pdmg=p=>TR.raw(p)*TR.weap(p);
 
 function findTarget(p,range){let best=null,bd=range;for(const e of run.enemies){if(e.under)continue;const d=hyp(e.x-p.x,e.y-p.y);if(d<bd&&los(p.x,p.y,e.x,e.y)){bd=d;best=e}}return best}
 function aim(p,range){const t=findTarget(p,range);if(t){const d=hyp(t.x-p.x,t.y-p.y)||1;p.face={x:(t.x-p.x)/d,y:(t.y-p.y)/d}}return p.face}
-/* Crossbow bolts (KRA): every basic bolt that hits makes the next one `step` stronger, up to `cap`; a miss, or `keep` seconds without a hit, starts over.
+/* Crossbow bolts (KRA): every basic bolt that hits makes the next one `step` stronger, up to `cap`. A miss, or no more shooting, starts a timer of `keep` seconds;
+   a hit in that time refreshes it and keeps the bonus, otherwise the bonus is gone. Further misses don't restart it.
    A bolt has a `pierce` chance to go through each monster it hits and on to the next one behind it, with at least `reach` tiles left to fly.
-   One bolt counts once however many it hits. A bolt whose target died before it arrived is no miss. Skills neither build nor use this. */
-const XBOW={step:.1,cap:.5,keep:5,pierce:.25,reach:3};
+   One bolt counts once however many it hits. Skills neither build nor use this. */
+const XBOW={step:.1,cap:.5,keep:2,pierce:.25,reach:3};
 const boltBonus=p=>Math.min(XBOW.cap,(p.bolts||0)*XBOW.step);
 function boltHit(b,e){const p=b.p;if(!b.hit){b.hit=new Set();b.dmg*=1+boltBonus(p);p.bolts=(p.bolts||0)+1}
- b.hit.add(e);p.boltT=XBOW.keep;hitEnemy(e,b.dmg,p,null,false,Object.assign({},b.o));
+ b.hit.add(e);p.boltT=XBOW.keep;p.boltMiss=false;hitEnemy(e,b.dmg,p,null,false,Object.assign({},b.o));
  if(Math.random()<XBOW.pierce){b.dead=false;b.life=Math.max(b.life,XBOW.reach/hyp(b.vx,b.vy))}}
-function boltGone(b){if(!b.hit&&!(b.at&&b.at.hp<=0))b.p.bolts=0}
-function shoot(p,kind,f,mul,o){const sp=kind==='fire'?8:12;run.proj.push({owner:'p',p,kind,x:p.x,y:p.y,vx:f.x*sp,vy:f.y*sp,r:kind==='fire'?.2:.12,dmg:pdmg(p)*(mul||1),life:kind==='fire'?.95:kind==='knife'?KNIFE.throw/sp:.75,o,at:o&&o.xbow?findTarget(p,p.range+.5):null})}
+function boltGone(b){const p=b.p;if(!b.hit&&!p.boltMiss){p.boltMiss=true;p.boltT=XBOW.keep}}
+function shoot(p,kind,f,mul,o){const sp=kind==='fire'?8:12;run.proj.push({owner:'p',p,kind,x:p.x,y:p.y,vx:f.x*sp,vy:f.y*sp,r:kind==='fire'?.2:.12,dmg:pdmg(p)*(mul||1),life:kind==='fire'?.95:kind==='knife'?KNIFE.throw/sp:.75,o})}
 // v104 (KRA): a ranger holding daggers throws them at monsters up to KNIFE.throw tiles away and stabs anything within KNIFE.stab tiles.
 // Both distances run to the monster's edge and the stab reaches exactly as far as the switch, so there is no gap between the two.
 const KNIFE={throw:3.5,stab:1.5,cone:.8,cut:.75};// cut: a thrown dagger's share of a stab's damage (KRA, v180)
@@ -3370,7 +3371,7 @@ function cmpPair(nw,old){const n=cmpVals(nw),o=cmpVals(old);return{n,o}}
 function itemCard(it,note,vs){const B=BASES[it.b];
  if(it.b==='glyph')return`<div class="card"><div class="ihead">${iconSVG(it)}<div><b style="color:#e8d9a8">${it.n}</b><small>Glyph page</small>${note||''}</div></div><p class="help" style="font-style:italic;margin:8px 0">A mysterious page torn from some unknown book.</p><p class="help" style="font-style:italic;margin:8px 0 0;text-align:center;color:#a8957a">Cannot be sold</p></div>`;
  return`<div class="card${vs?' cmp':''}"><div class="ihead">${iconSVG(it)}<div><b class="rc${it.r}">${it.n}</b><small>${RN[it.r]} ${B.name}${B.type==='main'?(B.hand===2?(QUIVER_OK.has(it.b)?' · two-handed, quiver allowed':' · two-handed'):' · one-handed'+(slotsFor(it).length>1?', either hand':'')):it.b==='quiver'?' · needs a bow or crossbow':''} · ${(()=>{const ok=save.lv[save.cls].l>=itemReq(it);return`<span style="color:${ok?'inherit':'#ff6b5b'}">level ${it.l}${ok?'':' required'}</span>`})()}${B.cls?' · '+B.cls.map(c=>CLASSES[c].name).join(' or '):''}</small>${note||''}</div></div>
- <ul>${Object.entries(it.imp).map(([k,v])=>`<li class="imp">${fmtStat(k,v)}${triFor(vs,'i',k)}</li>`).join('')}${it.aff.map(([k,v])=>`<li${IMMUNITY.includes(k)?' class="immu"':''}>${fmtStat(k,v)}${triFor(vs,'a',k)}</li>`).join('')}</ul>${!vs&&PAIRS.has(it.b)&&save.gear[save.cls].off===it?OFF_NOTE:''}${!vs&&it.b==='dagger'&&save.cls==='archer'?`<p class="help" style="margin:8px 0 0">Thrown up to ${KNIFE.throw} tiles for ${KNIFE.cut*100}% damage, stabs within ${KNIFE.stab} for full damage. A dagger in each hand attacks ${Math.round((TWIN_SPD-1)*100)}% faster.</p>`:''}${!vs&&it.b==='crossbow'?`<p class="help" style="margin:8px 0 0">Each bolt that hits makes the next one ${XBOW.step*100}% stronger, up to ${XBOW.cap*100}%. A miss or ${XBOW.keep} seconds without a hit starts over. Every bolt has a ${XBOW.pierce*100}% chance to pierce each monster it hits.</p>`:''}</div>`}
+ <ul>${Object.entries(it.imp).map(([k,v])=>`<li class="imp">${fmtStat(k,v)}${triFor(vs,'i',k)}</li>`).join('')}${it.aff.map(([k,v])=>`<li${IMMUNITY.includes(k)?' class="immu"':''}>${fmtStat(k,v)}${triFor(vs,'a',k)}</li>`).join('')}</ul>${!vs&&PAIRS.has(it.b)&&save.gear[save.cls].off===it?OFF_NOTE:''}${!vs&&it.b==='dagger'&&save.cls==='archer'?`<p class="help" style="margin:8px 0 0">Thrown up to ${KNIFE.throw} tiles for ${KNIFE.cut*100}% damage, stabs within ${KNIFE.stab} for full damage. A dagger in each hand attacks ${Math.round((TWIN_SPD-1)*100)}% faster.</p>`:''}${!vs&&it.b==='crossbow'?`<p class="help" style="margin:8px 0 0">Each bolt that hits makes the next one ${XBOW.step*100}% stronger, up to ${XBOW.cap*100}%. The bonus fades ${XBOW.keep} seconds after a miss or your last shot, unless another bolt hits first. Every bolt has a ${XBOW.pierce*100}% chance to pierce each monster it hits.</p>`:''}</div>`}
 function statRows(st){const pc=v=>Math.round(v*100)+'%';
  return[['Health',st.maxhp],['Mana',st.mana],['Damage',Math.round(st.dmg)],['Armor',`${Math.round(st.armor)} (${pc(st.dr!=null?st.dr:armorDR(st.armor))})`],['Crit chance',pc(st.crit)],['Crit damage',pc(st.critMult)],['Attack speed',(st.atkSpd>=0?'+':'')+pc(st.atkSpd)],['Move speed',Math.round(st.spd/SPD_100*100)],['Block',pc(st.block)],['Life steal',pc(st.lifeSteal)],['Cooldowns',(st.cdr?'−':'')+pc(st.cdr)],['Magic find','+'+pc(st.mf)]].concat(IMMUNITY.some(k=>st[k])?[['Immune to',[st.immPoison&&'Poison',st.immBurn&&'Burning',st.immCold&&'Cold',st.immStun&&'Stun',st.immBleed&&'Bleeding',st.immPin&&'Pinned'].filter(Boolean).join(', ')]]:[])
   .map(([a,b])=>`<span>${a}<b>${b}</b></span>`).join('')}
