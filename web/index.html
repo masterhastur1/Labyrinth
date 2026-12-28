@@ -1204,7 +1204,7 @@ setInterval(saveRun,10000);
 function bankRun(gold,bag){save.gold+=gold;for(const k in SUPPLY){const a=save.bag[k]||0,b=bag[k]||0;save.bag[k]=Math.max(a,b,Math.min(SUPPLY[k].max,a+b))}/* a hero who carried more than a lowered limit keeps them */}
 const packNote=n=>n?`<br>Your loot is in your backpack. Put it in the stash to keep it safe.`:'';
 // death: worn gear, the backpack and boons are gone and a grave appears; returns how many items were worn
-function buryHero(cls,depth){const ch=activeChar(),worn=Object.keys(save.gear[cls]).length;save.gear[cls]={};save.pack[cls]=[];save.graves.push({cls,lv:save.lv[cls].l,floor:depth,t:Date.now(),p:save.graveN++%21,...(ch&&ch.n?{n:ch.n}:{}),...(ch&&ch.hc?{hc:1}:{})});if(save.graves.length>21)save.graves.shift();save.boons[cls]=[];return worn}
+function buryHero(cls,depth){const ch=activeChar(),worn=Object.keys(save.gear[cls]).length;save.gear[cls]={};save.pack[cls]=[];if(save.graves.length>20)save.graves.splice(0,save.graves.length-20);const spots=[...Array(21).keys()].filter(p=>!save.graves.some(g=>g.p%21===p));save.graves.push({cls,lv:save.lv[cls].l,floor:depth,t:Date.now(),p:rand(spots),s:Math.floor(Math.random()*21),...(ch&&ch.n?{n:ch.n}:{}),...(ch&&ch.hc?{hc:1}:{})});save.boons[cls]=[];return worn}
 /* Crypt of the Fallen (KRA): every hardcore death, newest last, up to 999. Kept under its own key because it is only written on a death. */
 const CKEY='descent_crypt_v1',CRYPT_MAX=999;
 let crypt=null;try{crypt=JSON.parse(localStorage.getItem(CKEY))}catch(e){}
@@ -4765,8 +4765,10 @@ const CAMPART=(()=>{
 const I={},M=CAMP_M,NF=16;let ok=false,GC=null;
 const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 const load=u=>new Promise((k,no)=>{const i=new Image();i.onload=()=>k(i);i.onerror=no;i.src=u});
-const ready=Promise.all([load(CAMP_ATLAS),load(CAMP_GROUND)]).then(([a,g])=>{
- for(const n in M){const m=M[n],c=mk(m[2],m[3]);c.getContext('2d').drawImage(a,-m[0],-m[1]);I[n]=c}
+// second small atlas: graveyard gateway, angel and weathered headstones (built by previews/camp-graveyard-gate/move_patch.py)
+const YARD_M={"old0":[0,0,30,24,15.0,21.0],"old1":[30,0,30,27,15.0,24.0],"old2":[60,0,30,30,15.0,27.0],"old3":[90,0,30,27,15.0,24.0],"old4":[120,0,30,33,15.0,30.0],"gateN":[207,0,84,109,-13.0,135.0],"gateS":[291,0,63,124,48.0,62.0],"gateA":[354,0,76,126,38.0,156.0],"angel":[150,0,57,87,30.0,81.0]},YARD_ATLAS='data:image/webp;base64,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';
+const ready=Promise.all([load(CAMP_ATLAS),load(CAMP_GROUND),load(YARD_ATLAS)]).then(([a,g,y])=>{
+ const cutAll=(s,L)=>{for(const n in L){const m=M[n]=L[n],c=mk(m[2],m[3]);c.getContext('2d').drawImage(s,-m[0],-m[1]);I[n]=c}};cutAll(a,M);cutAll(y,YARD_M);
  GC=mk(g.width,g.height);GC.getContext('2d').drawImage(g,0,0);ok=true});
 const box=(n,tx,ty)=>{const m=M[n];return{px:tx*16-m[4]/2,py:ty*16-m[5]/2,w:m[2]/2,h:m[3]/2,base:ty}};
 const ent=(n,tx,ty,o)=>Object.assign({get:()=>I[n]},box(n,tx,ty),o);
@@ -4775,7 +4777,7 @@ const film=(w,h,fn)=>{const c=[];return f=>{if(!c[f]){c[f]=mk(w,h);fn(c[f].getCo
 const put=(x,n,px,py)=>x.drawImage(I[n],px-M[n][4],py-M[n][5]);
 const fire=(x,n,f,px,by,off)=>{const m=M[n],w=m[2]/NF,h=m[3];x.drawImage(I[n],(f+(off||0))%NF*w,0,w,h,Math.round(px-w/2),by-h,w,h)};
 /* fills the camp's draw list; positions and draw order are the ones KRA approved in v72 */
-function place(L,k){const{FIRE,ENT,SX0,SY0,ROAD,TREES,HENGE,STONES,TGT,STONE_SHAPE,foot}=k,g=GC.getContext('2d');
+function place(L,k){const{YARD,FIRE,ENT,SX0,SY0,ROAD,TREES,HENGE,STONES,TGT,STONE_SHAPE,foot}=k,g=GC.getContext('2d');
  const shade=(tx,ty,w,h)=>{g.fillStyle='rgba(4,3,8,.26)';for(const q of[1,.72]){g.beginPath();g.ellipse(tx*32,ty*32,w*32*q,h*32*q,0,0,TAU);g.fill()}};
  const flat=(n,tx,ty,o)=>L.push(ent(n,tx,ty,o));                       // no ground shadow
  const add=(n,tx,ty,w)=>{flat(n,tx,ty);w=w||M[n][2]/32*.56;shade(tx+.06,ty-.12,w,w*.36)};
@@ -4797,16 +4799,22 @@ function place(L,k){const{FIRE,ENT,SX0,SY0,ROAD,TREES,HENGE,STONES,TGT,STONE_SHA
  moving(SX0+1.75,SY0-1.6,100,110,50,96,(x,f)=>{put(x,'forge'+(f>>2),50,96);fire(x,'fF',f,38,59,2);fire(x,'fG',f,60,59,9)});add('bellows',SX0+3.35,SY0-1.9);add('anvil',SX0+5.2,SY0-1.1);
  add('barrel',SX0+7.2,SY0-.75);add('rack',SX0+9.4,SY0-.5);add('crate',SX0+9.5,SY0+.6);add('crateBroken',SX0+.6,SY0+.9);flat('shedP',mid,SY0-.05);
  // ruins on the outskirts
- flat('ruin0',31,12.6);flat('ruin1',9,40.5);flat('ruin2',55.5,39.5);add('rubble405',11,22.5);add('rubble407',13.5,41);add('cart',17.2,31.5);add('crateBroken',15.3,30.8);
+ flat('ruin0',31,12.6);flat('ruin1',56.6,27.4);flat('ruin2',55.5,39.5);add('rubble405',11,22.5);add('rubble407',61.2,27.9);add('cart',18.8,31.5);add('crateBroken',16.9,30.8);
  // stone circle: a stone's glyph glows once its page is given
  STONE_SHAPE.forEach((i,k)=>{const a=-Math.PI/2+k*TAU/7,R=rng(77+i),x=HENGE.x+Math.cos(a)*HENGE.rx+(R()-.5)*.3,y=HENGE.y+Math.sin(a)*HENGE.ry+(R()-.5)*.25,m=M['stone'+k],dx=m[2]/2-m[4];shade(x+.1,y-.2,.75,.3);
   STONES.push({k,x,y,tipX:x+dx/32,tipY:y-m[5]/32+.25,runeX:x+dx/64,runeY:y-m[5]/32*.62});
   L.push(Object.assign({get:()=>save.camp.glyphs[k]?I['stoneL'+k]:I['stone'+k]},box('stone'+k,x,y)));foot(x,y,.42,.45);
   TGT.push({k:'stone',i:k,x,y:y+.1,r:1.5,hx:x,hy:y-1.3,hr:.85,label:'TOUCH'})});
  // graveyard fence (graves come from save.graves)
- {const X0=50.6,X1=62.6,Y0=20,Y1=28.4;for(let i=0;i<12;i++){flat('ih'+i*5%12,X0+i+.5,Y0);flat('ih'+(i*7+4)%12,X0+i+.5,Y1)}shade(56.6,Y0,6,.12);shade(56.6,Y1,6,.12);
-  for(let y=Y0+.6,i=0;y<Y1;y+=1.8,i++){flat('iv'+i%5,X1,y+1.8);if(y<22.8||y>24.6)flat('iv'+(i+2)%5,X0,y+1.8)}
-  for(const[x,y]of[[X0,Y0+.2],[X1,Y0+.2],[X0,Y1+.2],[X1,Y1+.2],[X0,25.6]])add('ip0',x,y);add('ip1',X0,23.2);flat('ih3',X0-.55,25)}
+ {const{x0,x1,y0,y1,gx,gy}=YARD,xN=gx+.96;
+  // front and back: panels a hair closer than their width, so the rails never break
+  const run=(a,b,y,p,q)=>{const n=Math.ceil(b-a),w=(b-a)/n;for(let i=0;i<n;i++)flat('ih'+(i*p+q)%12,a+(i+.5)*w,y);shade((a+b)/2,y,(b-a)/2,.12)};run(x0,xN,y0,5,0);run(x0,x1,y1,7,4);
+  // sides, seen edge-on: the left one is closed, the right one runs into the pillars of the gateway
+  [1.8,3.6,5.4,7.2].forEach((d,i)=>flat('iv'+i,x0,y0+d));flat('iv2',xN,y0+2.3);flat('iv0',x1,y1-1.2);
+  for(const[x,y]of[[x0,y0],[xN,y0],[x0,y1],[x1,y1]])add('ip0',x,y+.2);
+  // the gateway stands at a slant: right pillar further back. The arch is its own piece, so it draws over a hero walking under it
+  shade(xN+.1,gy-1.1,.85,.4);shade(x1+.1,gy+1.2,.85,.4);flat('gateN',gx,gy,{base:gy-.9});flat('gateS',gx,gy,{base:gy+1.4});flat('gateA',gx,gy,{base:gy+1.39});
+  YARD.old.forEach(([x,y],i)=>flat('old'+i,x,y));shade(YARD.ax+.05,YARD.ay-.3,1,.4);flat('angel',YARD.ax,YARD.ay)}
  TREES.forEach(([a,b],i)=>add('tree'+i,a,b,.7));
  for(let x=0;x<64;x++)if(!(x>=29&&x<=36||x%9===4))flat(x%5===2?'paleb'+x%3:'pale'+x*3%4,x+.5,44.2);
  for(let y=4;y<44;y++)if(y%7!==3){flat(y%4===1?'paleb'+y%3:'pale'+y*3%4,.4,y+1);flat(y%3===2?'paleb'+(y+1)%3:'pale'+(y*3+1)%4,63.6,y+1)}
@@ -4872,9 +4880,13 @@ const st={x:null,y:null,fx:1,moving:false,go:null,t:0,arm:true,rit:null,portalT:
 const BPX=26,BPY=22.6;// v138: where the portal back to the dungeon stands
 const blk=(x0,y0,x1,y1)=>BLK.push([x0,y0,x1,y1]),foot=(x,y,hw,hh)=>blk(x-hw,y-(hh||.4),x+hw,y);
 const SX0=38.4,SY0=28.3,ROAD=[[29,21.5,3],[24.5,18.9,4],[29.6,36.5,5],[35.6,36.5,6]];
+// graveyard in the bottom left corner: fence box, centre of the gateway, the angel, and headstones too weathered to read (never a fallen hero's place)
+const YARD={x0:1.6,x1:13.4,y0:32.2,y1:40.6,gx:14.36,gy:36.3,ax:2.95,ay:36.95,old:[[2.33,38.95],[7.78,38.95],[8.56,34.91],[12.16,37.54],[2.28,33.70]],
+ // the 21 places for fallen heroes, scattered on purpose and kept clear of the angel (KRA); a grave's p picks one
+ spots:[[6.98,37.64],[9.73,39.05],[11.13,36.40],[12.15,34.83],[6.91,35.10],[7.83,36.39],[5.15,37.62],[9.50,36.37],[9.31,33.66],[11.57,38.90],[4.24,38.86],[6.19,39.04],[10.33,35.09],[5.77,33.77],[4.08,33.78],[5.12,35.18],[8.88,37.78],[7.65,33.75],[11.02,33.71],[10.49,37.76],[6.13,36.38]]};
 const TREES=[[2.5,10,1],[22.5,7.5,1.2],[44,8.5,1],[47,31,1],[3,29,1.1],[22,42.5,1],[44,43,1.1],[60,43,1],[38,4.5,1],[46,2.6,1.1],[26,38,0.9]];
 function build(){if(built)return;if(!CAMPART.ok){CAMPART.ready.then(build);return}built=true;const L=LIST;
- GROUND=CAMPART.ground;CAMPART.place(L,{FIRE,ENT,SX0,SY0,ROAD,TREES,HENGE,STONES,TGT,STONE_SHAPE,foot});
+ GROUND=CAMPART.ground;CAMPART.place(L,{YARD,FIRE,ENT,SX0,SY0,ROAD,TREES,HENGE,STONES,TGT,STONE_SHAPE,foot});
  L.sort((a,b)=>a.base-b.base);
  // what the hero bumps into (tile units, foot box)
  blk(8,6,9.85,12.85);blk(15.15,6,17,12.85);blk(9.85,6,15.15,10.4);blk(3.6,3,8,11.2);blk(17,3,21.4,11.2);blk(8,3,17,6);
@@ -4884,26 +4896,29 @@ function build(){if(built)return;if(!CAMPART.ok){CAMPART.ready.then(build);retur
  foot(21.65,24.4,.75,.6);foot(20.1,24.9,.2,.3);foot(19,26.6,.4,.45);
  blk(38.4,21.3,46.9,26.2);blk(38.9,26,41.2,26.75);blk(42.9,26.4,45.4,27.3);foot(38.65,28.1,.22,.35);foot(46.6,28.1,.22,.35);
  foot(45.6,27.55,.4,.4);foot(47.8,27.8,.8,.4);foot(47.9,28.9,.45,.45);foot(39,29.2,.5,.4);
- blk(26.5,5.6,35.5,12.6);blk(5,34.5,13,40.5);blk(52,33.5,59,39.5);blk(15.9,30.8,18.5,31.5);foot(15.3,30.8,.5,.4);
- blk(50.6,19.7,62.6,20.05);blk(50.6,28.1,62.6,28.45);blk(62.4,20,62.8,28.4);blk(50.4,20,50.8,23.25);blk(50.4,25.5,50.8,28.4);blk(49.55,24.75,50.55,25);
+ blk(26.5,5.6,35.5,12.6);blk(52.6,21.4,60.6,27.4);blk(52,33.5,59,39.5);blk(17.5,30.8,20.1,31.5);foot(16.9,30.8,.5,.4);
+ {const{x0,x1,y0,y1,gx,gy}=YARD,xN=gx+.96;blk(x0,y0-.3,xN,y0+.05);blk(x0,y1-.3,x1,y1+.05);blk(x0-.2,y0,x0+.2,y1);blk(xN-.2,y0,xN+.2,gy-1.2);blk(x1-.2,gy+1.2,x1+.2,y1);
+  blk(xN-.45,gy-1.45,xN+.45,gy-.85);blk(x1-.45,gy+.85,x1+.45,gy+1.45);
+  for(let i=0;i<5;i++){const u=i/4;foot(gx+1.3+u*1.6,gy-.95+u*.15,.2,.18);foot(gx-.4+u*.75,gy+1.15+u*.72,.14,.2)}// the two open leaves
+  for(const[x,y]of YARD.old){foot(x,y,.4,.35);TGT.push({k:'old',x,y,r:1.1,hx:x,hy:y-.5,hr:.6,label:'READ'})}foot(YARD.ax,YARD.ay,.72,.8)}
  for(const[a,b]of TREES)foot(a,b,.3,.35);
  TGT.push({k:'elder',x:FIRE.x-2.25,y:FIRE.y-1.1,r:1.9,hx:FIRE.x-2.25,hy:FIRE.y-2.3,hr:1.1,label:'TALK',name:'Elder'},
   {k:'smith',x:44.45,y:27.4,r:1.9,hx:44.45,hy:25.9,hr:1.2,label:'TRADE',name:'Smith'},
   {k:'stash',x:21.65,y:24.6,r:1.7,hx:21.65,hy:23.9,hr:.95,label:'STASH',name:'Stash'},
   {k:'gate',x:12.5,y:13.2,r:2.1,hx:12.5,hy:10,hr:2.6,label:'ENTER',name:'The Labyrinth'});
  LIGHTS=[[FIRE.x,FIRE.y-.3,2.2,9,'255,140,50',.34],[8.8,12.7,.8,5,'255,140,50',.26],[16.2,12.7,.8,5,'255,140,50',.26],[39.9,26.4,.6,4,'255,100,30',.28],[20.3,23.35,.45,3.6,'255,180,90',.16],[31.1,24.1,.2,1.6,'255,190,110',.14],
-  [12.5,7.3,.2,2.3,'170,90,255',.2],[12.5,6.8,2.4,6.5,'150,170,130',.05],[12.5,10.7,.6,3.9,'140,80,220',.14],[43.8,25.6,.4,2.6,'255,150,70',.16],[46.5,24.2,.4,3.4,'255,170,90',.14],[50.85,22.4,.3,2.6,'140,220,170',.16],[56.6,24.2,1.8,7.5,'120,150,200',.07],[55.5,11,2,7.5,'130,150,200',.06]]
+  [12.5,7.3,.2,2.3,'170,90,255',.2],[12.5,6.8,2.4,6.5,'150,170,130',.05],[12.5,10.7,.6,3.9,'140,80,220',.14],[43.8,25.6,.4,2.6,'255,150,70',.16],[46.5,24.2,.4,3.4,'255,170,90',.14],[14.36,34.9,.4,4.2,'140,220,170',.2],[7.6,36.4,1.8,7.5,'120,150,200',.07],[55.5,11,2,7.5,'130,150,200',.06]]
   .concat(ROAD.map(([a,b])=>[a,b-1.6,.6,3.2,'255,140,50',.2]));
  // minimap: paths, buildings, the entrance, graveyard and stone circle
  MINI=cv(TW*4,TH*4);{const x=MINI.getContext('2d');for(let ty=0;ty<TH;ty+=.25)for(let tx=0;tx<TW;tx+=.25)if(sdPath(tx+.125,ty+.125)<0){x.fillStyle='rgba(180,165,140,.55)';x.fillRect(tx*4,ty*4,1,1)}
-  x.fillStyle='rgba(120,112,130,.75)';for(const[a,b,w,h]of[[26.5,6.5,9,6],[5,35,8,5.5],[52,33.5,7,6],[38.4,21.3,8.5,5]])x.fillRect(a*4,b*4,w*4,h*4);
+  x.fillStyle='rgba(120,112,130,.75)';for(const[a,b,w,h]of[[26.5,6.5,9,6],[52.6,21.9,8,5.5],[52,33.5,7,6],[38.4,21.3,8.5,5]])x.fillRect(a*4,b*4,w*4,h*4);
   x.fillStyle='#3a2a50';x.fillRect(8*4,5*4,9*4,7*4);x.strokeStyle='#c890ff';x.strokeRect(8*4+.5,5*4+.5,9*4-1,7*4-1);
-  x.strokeStyle='rgba(150,150,170,.8)';x.strokeRect(50.6*4,20*4,12*4,8.4*4);x.strokeStyle='rgba(160,60,60,.9)';x.beginPath();x.ellipse(HENGE.x*4,HENGE.y*4,HENGE.rx*4,HENGE.ry*4,0,0,7);x.stroke()}}
+  x.strokeStyle='rgba(150,150,170,.8)';x.strokeRect(YARD.x0*4,YARD.y0*4,12.8*4,8.4*4);x.strokeStyle='rgba(160,60,60,.9)';x.beginPath();x.ellipse(HENGE.x*4,HENGE.y*4,HENGE.rx*4,HENGE.ry*4,0,0,7);x.stroke()}}
 
-/* graves: one per fallen hero, 3 rows of 7; the newest gets a plank cross, the oldest gives way when full */
+/* graves: one per fallen hero, each in a random empty place (p) with a random tombstone (s); the oldest gives way when all 21 are taken */
 function buildGraves(){GR=[];GBLK=[];GTGT=[];const gs=save.graves||[];
- gs.forEach((g,n)=>{const p=g.p%21,r=Math.floor(p/7),i=p%7,x=51.9+i*1.45+(rng(p)()-.5)*.25,y=[21.9,24.4,26.9][r]+(rng(p+9)()-.5)*.15,newest=n===gs.length-1;
-    GR.push(CAMPART.ent(newest?'gfresh':'grave'+p,x,y));GBLK.push([x-.4,y-.35,x+.4,y]);GTGT.push({k:'grave',g,x,y,r:1.1,hx:x,hy:y-.5,hr:.6,label:'READ'})})}
+ gs.forEach(g=>{const p=g.p%21,[x,y]=YARD.spots[p];
+    GR.push(CAMPART.ent('grave'+(g.s==null?p:g.s%21),x,y));GBLK.push([x-.4,y-.35,x+.4,y]);GTGT.push({k:'grave',g,x,y,r:1.1,hx:x,hy:y-.5,hr:.6,label:'READ'})})}
 
 /* ---------- movement ---------- */
 const HW=.26,HH=.13;
@@ -4945,6 +4960,7 @@ function use(t){if(busy()||st.rit)return;
  else if(t.k==='back')askBack();
  else if(t.k==='stone')touchStone(t.i);
  else if(t.k==='portal')uiNote('The portal hums, but it leads nowhere. Not yet.');
+ else if(t.k==='old')sheet(`<h2>Unknown</h2><p class="help">The headstone is too weathered to read.</p><div class="row"><button data-close="1">Leave them be</button></div>`);
  else if(t.k==='grave'){const g=t.g,c=CLASSES[g.cls];sheet(`<h2>Here lies ${g.n?esc(g.n):`a ${c?c.name:'hero'}`}</h2><p class="help" style="font-style:italic">${g.hc?'Hardcore. ':''}Level ${g.lv}${g.n&&c?` ${c.name}`:''}. Fell on floor ${g.floor}${g.t?`, ${new Date(g.t).toLocaleDateString()}`:''}.</p><p class="help">${g.hc?'They had one life, and it ended here.':'Everything they carried was lost.'}</p><div class="row"><button data-close="1">Leave them be</button></div>`)}}
 function openMenu(tab){campFrom='';input.joy=null;st.go=null;closeSheet();G.mode='camp';campTab=tab;heroTab='live';sel=null;multi=null;mConfirm=false;confirmJunk=null;campMsg='';showCamp();campEl.scrollTop=0}
 // v134 (KRA): standard heroes may enter on any floor they have cleared, or the deepest they have reached (the default)
