@@ -10,5 +10,8 @@ Every push to `web/` rebuilds it, so it follows the live game.
 
 To move co-op into the main game later, add the two files to `web/index.html` at the same spot and drop the separate page.
 
-Not in yet: camp, castle (single player: each hero goes alone), bosses and sub bosses, reviving by a friend, loot rules, monster toughness for two,
+Co-op rules (KRA) are together in `coop.js` under "co-op rules": double monster health, no class preference on loot, +5 points item chance,
+full experience for each hero nearby or who dealt damage, no friendly fire.
+
+Not in yet: camp, castle (single player: each hero goes alone), bosses and sub bosses, reviving by a friend,
 secret-room fountains and scrolls. A fallen hero gets up after 5 seconds. Nothing from a co-op game is saved.

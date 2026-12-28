@@ -93,7 +93,7 @@ function begin(){on=live=true;window.__xfer=true;/* the game's own switch: nothi
 // two heroes cannot share one backpack, purse or "am I inside" flag: each reads their own
 function split(r){const packs=[carried(),matePack];let picks=r.pickups;Object.defineProperty(r,'pack',{get:()=>packs[cur===1?1:0],set(){}});Object.defineProperty(r,'gold',{get:()=>golds[cur===1?1:0],set:v=>{golds[cur===1?1:0]=v}});
  Object.defineProperty(r,'pickups',{get:()=>picks,set:v=>{picks=v;cur=-1}});matePack.push=it=>{Array.prototype.push.call(matePack,it);net.send({k:'got',it:enc(it,1e-4)});return matePack.length}}
-function openFloor(){const r=run;enterFloor(null,0);r.fl.portal=null;for(const s of r.fl.secrets||[]){const pin=[!!s.pin,!!s.pin];Object.defineProperty(s,'pin',{get:()=>pin[cur===1?1:0],set:v=>{pin[cur===1?1:0]=v}})}ctx=0;cur=-1;sendFloor()}
+function openFloor(){const r=run;enterFloor(null,0);if(r.sub)double(r.sub);r.fl.portal=null;for(const s of r.fl.secrets||[]){const pin=[!!s.pin,!!s.pin];Object.defineProperty(s,'pin',{get:()=>pin[cur===1?1:0],set:v=>{pin[cur===1?1:0]=v}})}ctx=0;cur=-1;sendFloor()}
 function startHost(h){if(!setMate(h)){net.send({k:'bad'});return}
  begin();const p=tag(makePlayer(save.cls),0);p.bag=supplies();matePack.length=Math.max(0,Math.min(PACK_MAX,h.pn|0));
  const lv=Math.min(save.lv[p.cls].l,mateHero.d.lv.l);run=baseRun({players:[p,newMate()],depth:Math.max(1,lv|0),nextBoss:1e9});split(run);
@@ -164,6 +164,23 @@ function fromHost(m){lastIn=performance.now();
  else if(m.k==='got'&&m.it){m.it.id=save.nid++;run.pack.push(m.it);tellHero()}
  else if(m.k==='hero'&&setMate(m.hero)){run.players[1].sprK=composeHero(mateHero.cls,mateHero.d.gear)}}
 
+/* ---- co-op rules (KRA, 2026-12-28), all on the host ----
+   Two heroes fight, so everything that fights back has HP times 2. Any item is equally likely, whatever the heroes' classes. Monsters whose item drop
+   is a matter of luck get 5 more points of chance. Experience is not split: each hero gets all of it when they hurt the monster or are within XP_NEAR
+   tiles of one who did. Heroes can't hurt each other: the game only ever aims a hero's attacks at monsters. */
+const RULES={hp:2,drop:.05},XP_NEAR=19*1.5;// the widest boss lair genFloor makes is 19 tiles (w=ri(15,19))
+const double=e=>{e.hp*=RULES.hp;e.maxhp*=RULES.hp;return e};
+let dying=null;const hurtBy=new WeakMap();// monster -> which heroes damaged it
+function sharers(e){const P=run.players,by=e&&hurtBy.get(e);return P.map((p,i)=>p.alive&&(!e||(by&&by.size?by.has(i)||[...by].some(j=>hyp(P[j].x-p.x,P[j].y-p.y)<=XP_NEAR):hyp(e.x-p.x,e.y-p.y)<=XP_NEAR)))}
+{const base={makeEnemy,makeSpawner,makeBoss,hitEnemy,gainXP,lootBase,lootItem,died:TR.died},rules=()=>on&&host&&live;
+makeEnemy=(...a)=>{const e=base.makeEnemy(...a);return rules()?double(e):e};makeSpawner=(...a)=>{const e=base.makeSpawner(...a);return rules()?double(e):e};makeBoss=(...a)=>{const e=base.makeBoss(...a);return rules()?double(e):e};
+hitEnemy=(e,amt,p,...a)=>{const hp=e.hp;base.hitEnemy(e,amt,p,...a);if(!rules()||!p||!(e.hp<hp))return;const i=run.players.indexOf(p);if(i<0)return;if(!hurtBy.has(e))hurtBy.set(e,new Set());hurtBy.get(e).add(i)};
+TR.died=e=>{base.died(e);if(!rules())return;dying=e;if(!(e.spawner||e.boss||e.subboss||e.cond||e.minion||e.risen)&&Math.random()<RULES.drop)dropItem(e.x,e.y,e.elite?.4:0)};
+gainXP=amt=>{if(!rules()){base.gainXP(amt);return}const r=run,P=r.players,S=sharers(dying);dying=null;try{P.forEach((p,i)=>{if(S[i]){cur=i;r.players=[p];base.gainXP(amt)}})}finally{r.players=P;cur=-1;ctx=0}};
+lootBase=cls=>rules()?rand(Object.keys(BASES).filter(k=>!BASES[k].quest)):base.lootBase(cls);
+// an item's level is that of either hero, by chance
+lootItem=(d,cls,o)=>{if(!rules())return base.lootItem(d,cls,o);const own=save.cls;ctx=Math.random()<.5?1:0;try{return base.lootItem(d,ctx?mateHero.cls:own,o)}finally{ctx=0}}}
+
 /* ---- the game's own functions, changed while a co-op game runs ---- */
 {const base={frame,toast,fx,hurtPlayer,killPlayer,nextFloor,endRun,useItem,showFountain,tapWorld,abandonText};
 frame=now=>{if(!on){base.frame(now);return}requestAnimationFrame(frame);const dt=Math.min(.1,(now-last)/1000);last=now;if(!live)return;acc+=dt;
@@ -223,4 +240,4 @@ function show(){const ch=activeChar();
  el('coJoin').onclick=()=>{const c=el('coCode').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length!==6){el('coCode').focus();return}
   box(`<h2>Joining ${c}…</h2><p class="help">This takes a few seconds. The other phone has to stay on its room code screen.</p><button id="coX" style="width:100%">Cancel</button>`);el('coX').onclick=()=>{net.close();net=null;show()};connect(false,c)}}
 {const b=document.createElement('button');b.id='coopBtn';b.innerHTML='Play Together<small>two-player test</small>';b.onclick=show;menuEl.prepend(b)}
-return{get run(){return run},get net(){return net},get rtt(){return rtt},get host(){return host},get inq(){return inq.size},get off(){return hyp(offx,offy)}}})();
+return{get run(){return run},get net(){return net},get rtt(){return rtt},get host(){return host},get inq(){return inq.size},get off(){return hyp(offx,offy)},kill:e=>{TR.died(e);gainXP(e.xp)},near:XP_NEAR}})();
