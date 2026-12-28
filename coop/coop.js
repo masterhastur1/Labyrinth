@@ -93,7 +93,7 @@ function begin(){on=live=true;window.__xfer=true;/* the game's own switch: nothi
 // two heroes cannot share one backpack, purse or "am I inside" flag: each reads their own
 function split(r){const packs=[carried(),matePack];let picks=r.pickups;Object.defineProperty(r,'pack',{get:()=>packs[cur===1?1:0],set(){}});Object.defineProperty(r,'gold',{get:()=>golds[cur===1?1:0],set:v=>{golds[cur===1?1:0]=v}});
  Object.defineProperty(r,'pickups',{get:()=>picks,set:v=>{picks=v;cur=-1}});matePack.push=it=>{Array.prototype.push.call(matePack,it);net.send({k:'got',it:enc(it,1e-4)});return matePack.length}}
-function openFloor(){const r=run;enterFloor(null,0);if(r.sub)double(r.sub);r.fl.portal=null;for(const s of r.fl.secrets||[]){const pin=[!!s.pin,!!s.pin];Object.defineProperty(s,'pin',{get:()=>pin[cur===1?1:0],set:v=>{pin[cur===1?1:0]=v}})}ctx=0;cur=-1;sendFloor()}
+function openFloor(){const r=run;enterFloor(null,0);if(r.sub)tougher(r.sub);r.fl.portal=null;for(const s of r.fl.secrets||[]){const pin=[!!s.pin,!!s.pin];Object.defineProperty(s,'pin',{get:()=>pin[cur===1?1:0],set:v=>{pin[cur===1?1:0]=v}})}ctx=0;cur=-1;sendFloor()}
 function startHost(h){if(!setMate(h)){net.send({k:'bad'});return}
  begin();const p=tag(makePlayer(save.cls),0);p.bag=supplies();matePack.length=Math.max(0,Math.min(PACK_MAX,h.pn|0));
  const lv=Math.min(save.lv[p.cls].l,mateHero.d.lv.l);run=baseRun({players:[p,newMate()],depth:Math.max(1,lv|0),nextBoss:1e9});split(run);
@@ -165,15 +165,16 @@ function fromHost(m){lastIn=performance.now();
  else if(m.k==='hero'&&setMate(m.hero)){run.players[1].sprK=composeHero(mateHero.cls,mateHero.d.gear)}}
 
 /* ---- co-op rules (KRA, 2026-12-28), all on the host ----
-   Two heroes fight, so everything that fights back has HP times 2. Any item is equally likely, whatever the heroes' classes. Monsters whose item drop
+   Two heroes fight, so everything that fights back has more health than solo: RULES.hp times, Brutes RULES.brute times
+   (KRA after the first test: 30% and, for Brutes, 40% off the first 2x. The solo Brute then lost 20%, so 1.5x that is still 40% off). Any item is equally likely, whatever the heroes' classes. Monsters whose item drop
    is a matter of luck get 5 more points of chance. Experience is not split: each hero gets all of it when they hurt the monster or are within XP_NEAR
    tiles of one who did. Heroes can't hurt each other: the game only ever aims a hero's attacks at monsters. */
-const RULES={hp:2,drop:.05},XP_NEAR=19*1.5;// the widest boss lair genFloor makes is 19 tiles (w=ri(15,19))
-const double=e=>{e.hp*=RULES.hp;e.maxhp*=RULES.hp;return e};
+const RULES={hp:1.4,brute:1.5,drop:.05},XP_NEAR=19*1.5;// the widest boss lair genFloor makes is 19 tiles (w=ri(15,19))
+const tougher=e=>{const k=e.type==='brute'?RULES.brute:RULES.hp;e.hp*=k;e.maxhp*=k;return e};
 let dying=null;const hurtBy=new WeakMap();// monster -> which heroes damaged it
 function sharers(e){const P=run.players,by=e&&hurtBy.get(e);return P.map((p,i)=>p.alive&&(!e||(by&&by.size?by.has(i)||[...by].some(j=>hyp(P[j].x-p.x,P[j].y-p.y)<=XP_NEAR):hyp(e.x-p.x,e.y-p.y)<=XP_NEAR)))}
 {const base={makeEnemy,makeSpawner,makeBoss,hitEnemy,gainXP,lootBase,lootItem,died:TR.died},rules=()=>on&&host&&live;
-makeEnemy=(...a)=>{const e=base.makeEnemy(...a);return rules()?double(e):e};makeSpawner=(...a)=>{const e=base.makeSpawner(...a);return rules()?double(e):e};makeBoss=(...a)=>{const e=base.makeBoss(...a);return rules()?double(e):e};
+makeEnemy=(...a)=>{const e=base.makeEnemy(...a);return rules()?tougher(e):e};makeSpawner=(...a)=>{const e=base.makeSpawner(...a);return rules()?tougher(e):e};makeBoss=(...a)=>{const e=base.makeBoss(...a);return rules()?tougher(e):e};
 hitEnemy=(e,amt,p,...a)=>{const hp=e.hp;base.hitEnemy(e,amt,p,...a);if(!rules()||!p||!(e.hp<hp))return;const i=run.players.indexOf(p);if(i<0)return;if(!hurtBy.has(e))hurtBy.set(e,new Set());hurtBy.get(e).add(i)};
 TR.died=e=>{base.died(e);if(!rules())return;dying=e;if(!(e.spawner||e.boss||e.subboss||e.cond||e.minion||e.risen)&&Math.random()<RULES.drop)dropItem(e.x,e.y,e.elite?.4:0)};
 gainXP=amt=>{if(!rules()){base.gainXP(amt);return}const r=run,P=r.players,S=sharers(dying);dying=null;try{P.forEach((p,i)=>{if(S[i]){cur=i;r.players=[p];base.gainXP(amt)}})}finally{r.players=P;cur=-1;ctx=0}};

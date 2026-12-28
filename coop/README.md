@@ -10,7 +10,7 @@ Every push to `web/` rebuilds it, so it follows the live game.
 
 To move co-op into the main game later, add the two files to `web/index.html` at the same spot and drop the separate page.
 
-Co-op rules (KRA) are together in `coop.js` under "co-op rules": double monster health, no class preference on loot, +5 points item chance,
+Co-op rules (KRA) are together in `coop.js` under "co-op rules": 1.4x solo monster health (Brutes 1.5x), no class preference on loot, +5 points item chance,
 full experience for each hero nearby or who dealt damage, no friendly fire.
 
 Not in yet: camp, castle (single player: each hero goes alone), bosses and sub bosses, reviving by a friend,
