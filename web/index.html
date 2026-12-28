@@ -3897,7 +3897,7 @@ const HP=16,CT={
  usurper:{n:'The Dark Usurper',boss:1,hp:33,dmg:18,spd:2.3,r:.5,dr:0,gk:0}};
 // v217 (KRA): the first floor's knights have 65% more health wherever they appear. Black Knights: the shield bearer (B) 4x health and Armored, the rider (C) 5x and half of Armored,
 // the spearman (A) 4x, much faster attacks, Brutal and Rending. None of it is written over them, and experience and gold stay as they were
-for(const k of['knight','templar','axeman','lancer'])CT[k].hx=1.65;for(const k of['prP','prW','prF'])CT[k].hx=5;/* the three gem priests: 5x, like sub bosses */CT.bkb.hx=4*1.7;CT.bkc.hx=5*1.35;Object.assign(CT.bka,{hx:4,brutal:1.5,rend:1,wind:.2,dur:.4,cd:.35});
+for(const k of['knight','templar','axeman','lancer'])CT[k].hx=1.65;for(const k of['prP','prW','prF'])CT[k].hx=5;/* the three gem priests: 5x, like sub bosses */CT.bkb.hx=4*1.7;CT.bkc.hx=5*1.35;Object.assign(CT.bka,{hx:4,brutal:1.5,rend:1,wind:.2,dur:.4,cd:.35});/* KRA: every knight of the castle has 30% less health */for(const k of['knight','templar','axeman','lancer','bka','bkb','bkc'])CT[k].hx*=.7;
 for(const k in CT){const T=CT[k];T.melee=!T.boss&&!T.shot&&!T.healer&&!T.priest&&k!=='warden'}
 for(const k in CT){const T=CT[k],id='c_'+k;ETYPES[id]={hp:T.hp*HP,dmg:T.dmg*(T.boss?1:.85),spd:T.spd,r:T.r||.32,col:T.col||'#888',gold:2+Math.round(T.hp*2),xp:Math.round(4+T.hp*3),swarm:true};FOE[id]=T.n}
 /* o: lv (levels above the hero), hp/dm multipliers, g group, add (summoned: no experience, gold or loot), tomb, dr */
