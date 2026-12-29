@@ -738,7 +738,7 @@ let hadSave=false;
 try{const s=JSON.parse(localStorage.getItem(SKEY));if(s){hadSave=true;save=Object.assign(save,s);save.up=Object.assign({vit:0,mig:0,spd:0,mag:0,cdr:0,gf:0,mf:0},s.up||{});if((s.upV||0)<2){for(const k in save.up)save.up[k]=0}save.upV=2;save.xpV=s.xpV||1;save.bag=Object.assign({hpot:0,mpot:0,scroll:0},s.bag||{});if(s.scrolls)save.bag.scroll=Math.min(SUPPLY.scroll.max,save.bag.scroll+s.scrolls);delete save.scrolls}}catch(e){}
 save.stashCap=Math.max(STASH_BASE,save.stashCap||0);save.opt=Object.assign({autoPick:true,gore:true,landscape:false,clock24:false},save.opt||{});if(save.opt.testing==null)save.opt.testing=!!(save.test&&(testOn('pathfinder')||save.test.glyphs||testOn('skills')));/* whoever was using a testing switch keeps it on */save.castle=save.castle||{};save.test=Object.assign({pathfinder:false,glyphs:false,skills:false},save.test||{});save.camp=Object.assign({glyphs:[0,0,0,0,0,0,0],portal:false,met:false},save.camp||{});save.graves=save.graves||[];save.graveN=save.graveN||0;/* TESTING toggles: remove before release */save.deep=save.deep||{};
 for(const k in CLASSES){save.lv[k]=Object.assign({l:1,x:0},save.lv[k]||{});save.gear[k]=save.gear[k]||{}}
-save.sk=save.sk||{};save.eq=save.eq||{};save.tsk=save.tsk||{};save.skRef=save.skRef||{};save.boons=save.boons||{};save.attr=save.attr||{};save.attrRef=save.attrRef||{};save.clr=save.clr||{};save.pack=save.pack||{};for(const k in CLASSES)save.pack[k]=save.pack[k]||[];for(const k in CLASSES)save.attr[k]=save.attr[k]||{};save.bag.reveal=save.bag.reveal||0;for(const k in CLASSES)save.boons[k]=save.boons[k]||[];for(const k in CLASSES)save.sk[k]=save.sk[k]||{};
+save.sk=save.sk||{};save.eq=save.eq||{};save.tsk=save.tsk||{};save.skRef=save.skRef||{};save.boons=save.boons||{};save.attr=save.attr||{};save.attrRef=save.attrRef||{};save.clr=save.clr||{};save.bossAt=save.bossAt||{};save.pack=save.pack||{};for(const k in CLASSES)save.pack[k]=save.pack[k]||[];for(const k in CLASSES)save.attr[k]=save.attr[k]||{};save.bag.reveal=save.bag.reveal||0;for(const k in CLASSES)save.boons[k]=save.boons[k]||[];for(const k in CLASSES)save.sk[k]=save.sk[k]||{};
 if(save.v<3){save.v=3;save.stash=save.stash||[];
  const names={sword:'Rusty Sword',bow:'Short Bow',wand:'Gnarled Wand'};
  for(const k in CLASSES){const b=CLASSES[k].starter;if(!save.gear[k].main)save.gear[k].main=genItem(1,{base:b,rar:0,name:names[b]})}
@@ -746,7 +746,7 @@ if(save.v<3){save.v=3;save.stash=save.stash||[];
 /* v84 characters: save.chars=[{id,cls,d:{lv,gear,deep,sk,skRef,boons}}]. The active one (save.char) is played through the
    per-class fields (save.lv[cls], save.gear[cls], ...); persist() copies those back into its record. */
 const CHAR_SLOTS=6,slotsFull=()=>save.chars.length>=CHAR_SLOTS;// six character slots (KRA); a save with more keeps them all
-const CHF=['lv','gear','deep','sk','eq','tsk','skRef','boons','attr','attrRef','clr','pack','castle'],STARTER={sword:'Rusty Sword',bow:'Short Bow',wand:'Gnarled Wand'};
+const CHF=['lv','gear','deep','sk','eq','tsk','skRef','boons','attr','attrRef','clr','bossAt','pack','castle'],STARTER={sword:'Rusty Sword',bow:'Short Bow',wand:'Gnarled Wand'};
 const activeChar=()=>save.chars.find(c=>c.id===save.char)||null;
 /* Hardcore (KRA): a hero with hc:1 owns everything in POOL (c.pool) except what is in HCS: gold, the stash and its size are one set for all
    hardcore heroes (save.hcs, v212), and it outlives them. While a hardcore hero is active, save.gold, save.stash... are the hardcore ones
@@ -770,7 +770,7 @@ const heroName=c=>c&&(c.n||CLASSES[c.cls].name)||'Hero';// plain text: wrap in e
 const NAME_MAX=16,cleanName=t=>String(t||'').replace(/\s+/g,' ').trim().slice(0,NAME_MAX).trim();
 function syncChar(){const c=activeChar();if(c){c.cls=save.cls;c.d={};for(const f of CHF)c.d[f]=save[f][save.cls];if(c.hc)syncPool(c)}}
 function loadChar(c){usePool(c);c.at=Date.now();save.char=c.id;save.cls=c.cls;const D=blankHero();for(const f of CHF)save[f][c.cls]=c.d[f]==null?D[f]:c.d[f];stowQuiver()}
-const blankHero=()=>({lv:{l:1,x:0},gear:{},deep:0,sk:{},eq:{},tsk:null,skRef:0,boons:[],attr:{},attrRef:0,clr:0,pack:[],castle:{found:0,villagers:0}});
+const blankHero=()=>({lv:{l:1,x:0},gear:{},deep:0,sk:{},eq:{},tsk:null,skRef:0,boons:[],attr:{},attrRef:0,clr:0,bossAt:0,pack:[],castle:{found:0,villagers:0}});
 // a hero saved with a quiver but no bow (possible before v101) gets the quiver back in the stash, even if the stash is full
 function stowQuiver(){const g=save.gear[save.cls];if(g&&g.off&&g.off.b==='quiver'&&!bowHeld(g)){save.stash.push(g.off);delete g.off}}
 // TESTING ONLY, remove before release: the switches in save.test count only while Settings > Testing mode is on
@@ -1193,9 +1193,14 @@ function resumeRun(){const h=heldRun();if(!h)return false;held.delete(save.char)
  mini.reset(fl);for(let i=0;i<r.explored.length;i++)if(r.explored[i])miniDot(fl,i);for(const s of fl.secrets||[])if(s.found){mini.x.fillStyle='#c890ff';mini.x.fillRect(s.door.x,s.door.y,1,1)}
  cam.x=p.x;cam.y=p.y;toast(`Floor ${r.depth} · right where you left it`,'#9ac0ff');checkpoint();return true}
 const PT_SHUT=1.6,PT_FADE=.8;// after the trip back the portal stands for a moment, then shrinks away
-function newRun(startAt){held.delete(save.char);startAt=Math.max(1,startAt||1);const p=makePlayer(save.cls);p.bag={hpot:save.bag.hpot,mpot:save.bag.mpot,scroll:save.bag.scroll,reveal:save.bag.reveal||0};
+/* v246 (KRA): each hero remembers the floor their next boss is due on (save.bossAt), through camp, death and closing the app, so leaving early never puts a boss off.
+   A new floor is only drawn when there is none yet, when that boss is dead, or when the kept one makes no sense (behind the start floor or a cleared floor, or too far ahead: both only from the testing floor picker).
+   It is always past the floors this hero has cleared: bosses never come back there. */
+const drawBoss=from=>save.bossAt[save.cls]=from+5+Math.floor(Math.random()*6);
+function bossDue(startAt){const from=Math.max(startAt-1,save.clr[save.cls]||0),b=save.bossAt[save.cls]||0;return b>from&&b<=from+11?b:drawBoss(from)}
+function newRun(startAt){held.delete(save.char);startAt=Math.max(1,startAt||1);const nextBoss=bossDue(startAt);const p=makePlayer(save.cls);p.bag={hpot:save.bag.hpot,mpot:save.bag.mpot,scroll:save.bag.scroll,reveal:save.bag.reveal||0};
  applyStats(p);p.hp=p.maxhp;p.mana=p.maxmana;save.bag={hpot:0,mpot:0,scroll:0,reveal:0};persist();
- run=baseRun({players:[p],pack:carried(),depth:startAt-1,nextBoss:Math.max(startAt,(save.clr[save.cls]||0)+1)+4+Math.floor(Math.random()*6)});nextFloor()}// v245 (KRA): bosses never come back on cleared floors, so the count to the next one starts at the first floor not cleared yet
+ run=baseRun({players:[p],pack:carried(),depth:startAt-1,nextBoss});nextFloor()}
 // Run record: the gold and supplies of the run (the backpack is saved with the hero), saved on every new floor, every 10 s and when the app goes to the background.
 // If the app closes mid-run the hero is back in camp next time with what is recorded here; a hero who had died stays dead.
 function checkpoint(){if(window.__xfer)return;const r=run,p=r.players[0];persist();try{localStorage.setItem(RKEY,JSON.stringify({depth:r.depth,gold:r.gold,cls:p.cls,char:save.char,bag:p.bag,castle:r.castle?1:0,dead:!p.alive&&!r.castle,by:p.alive?'':p.by||''}))}catch(e){}}
@@ -1490,7 +1495,7 @@ function bossDefeated(e){const r=run,fl=r.fl;fl.locked=false;r.bosses++;
  const[tx,ty]=bossChestSpot(e);r.chestList.push({x:tx,y:ty,tier:3,open:false});
  {const pl=r.players[0];let best=null,bd=-1;for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){const x=tx+dx,y=ty+dy;if(wall(x,y)||(Math.abs(dx)<2&&dy>-2&&dy<2)||(x===fl.stairs.x&&y===fl.stairs.y))continue;const d=hyp(x+.5-pl.x,y+.5-pl.y);if(d>bd){bd=d;best={x,y}}}if(best)fl.portal=best;for(const q of r.players)q.portalArm=false}
  toast(`${e.name} defeated · the stairs are open`,'#ff9a3a');r.shake=.5;fx({kind:'ring',x:e.x,y:e.y,col:'#ff9a3a',t:1,max:1,rad:3});
- r.nextBoss=r.depth+5+Math.floor(Math.random()*6)}
+ if(!r.castle){const b=save.bossAt[save.cls]||0;r.nextBoss=b>r.depth?b:drawBoss(r.depth);persist()}}// a boss met early through the testing choice leaves the kept one alone
 
 // v43 monster behaviours. Return true when the behaviour moved/attacked this tick (skips the default chase).
 function enemyBeh(e,tp,td,see,dt,spd){const r=run,dx=tp.x-e.x,dy=tp.y-e.y,d=td||1;
@@ -3741,7 +3746,7 @@ function showCamp(summary,cls){if(summary!==undefined){campMsg=summary;campCls=c
  <h1>DESCENT</h1><div class="sub">Camp · ${esc(heroName(activeChar()))}, level ${save.lv[save.cls].l}${isHC()?' · Hardcore':''}</div>
  ${body}
  <button id="tocamp" class="big">Go to camp</button><p class="help" style="text-align:center">Walk to the labyrinth entrance in camp to descend${(save.deep[save.cls]||0)>1?` to floor ${save.deep[save.cls]}, or any floor you have cleared`:''}.</p>
- ${save.opt.testing?`<details class="more testfloor"><summary>Testing: start on any floor</summary><div class="row" style="display:flex;gap:8px;margin-top:8px"><label for="tf" class="help" style="margin:0;align-self:center">Floor</label><input id="tf" type="number" min="1" max="300" value="${testFloor}" inputmode="numeric" style="flex:1;font:16px Inter,sans-serif;padding:10px;border-radius:10px;border:1px solid #4a3828;background:#120d09;color:var(--ink);min-height:44px"><button id="gotest">Start there</button></div><div class="row" style="display:flex;gap:8px;margin-top:8px"><label for="tm" class="help" style="margin:0;align-self:center">Meet</label><select id="tm" style="flex:1;min-width:0;font:16px Inter,sans-serif;padding:10px;border-radius:10px;border:1px solid #4a3828;background:#120d09;color:var(--ink);min-height:44px"><option value="">Whatever comes</option><option value="flenser">The Flenser</option>${Object.values(XF.K).filter(o=>o.sub).map(o=>`<option value="${o.k}">${o.name}</option>`).join('')}${Object.keys(BOSSES).map(k=>`<option value="${k}">${BOSSES[k].name} (boss)</option>`).join('')}</select></div><p class="help" style="margin:6px 0 0">For testing only. The one you pick to meet is on the first floor you enter, at any depth. Otherwise bosses appear 5 to 10 floors after where you start, and never on floors this hero has cleared.</p></details>`:''}
+ ${save.opt.testing?`<details class="more testfloor"><summary>Testing: start on any floor</summary><div class="row" style="display:flex;gap:8px;margin-top:8px"><label for="tf" class="help" style="margin:0;align-self:center">Floor</label><input id="tf" type="number" min="1" max="300" value="${testFloor}" inputmode="numeric" style="flex:1;font:16px Inter,sans-serif;padding:10px;border-radius:10px;border:1px solid #4a3828;background:#120d09;color:var(--ink);min-height:44px"><button id="gotest">Start there</button></div><div class="row" style="display:flex;gap:8px;margin-top:8px"><label for="tm" class="help" style="margin:0;align-self:center">Meet</label><select id="tm" style="flex:1;min-width:0;font:16px Inter,sans-serif;padding:10px;border-radius:10px;border:1px solid #4a3828;background:#120d09;color:var(--ink);min-height:44px"><option value="">Whatever comes</option><option value="flenser">The Flenser</option>${Object.values(XF.K).filter(o=>o.sub).map(o=>`<option value="${o.k}">${o.name}</option>`).join('')}${Object.keys(BOSSES).map(k=>`<option value="${k}">${BOSSES[k].name} (boss)</option>`).join('')}</select></div><p class="help" style="margin:6px 0 0">For testing only. The one you pick to meet is on the first floor you enter, at any depth. Otherwise each hero's next boss waits on its own floor, 5 to 10 floors after the last one, and never on a floor they have cleared.</p></details>`:''}
  <button id="tomenu" style="width:100%;margin-top:10px">Main menu</button>
  <div class="proto">Prototype build · placeholder art · progress saved in this browser</div></div>`}
 const campCtx={id:'stash',where:'camp',get list(){return save.stash},get cap(){return save.stashCap},title:'Stash',to:'To backpack',refresh:()=>showCamp()};
