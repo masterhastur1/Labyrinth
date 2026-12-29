@@ -743,7 +743,7 @@ let hadSave=false;
 try{const s=JSON.parse(localStorage.getItem(SKEY));if(s){hadSave=true;save=Object.assign(save,s);save.up=Object.assign({vit:0,mig:0,spd:0,mag:0,cdr:0,gf:0,mf:0},s.up||{});if((s.upV||0)<2){for(const k in save.up)save.up[k]=0}save.upV=2;save.xpV=s.xpV||1;save.bag=Object.assign({hpot:0,mpot:0,scroll:0},s.bag||{});if(s.scrolls)save.bag.scroll=Math.min(SUPPLY.scroll.max,save.bag.scroll+s.scrolls);delete save.scrolls}}catch(e){}
 save.stashCap=Math.max(STASH_BASE,save.stashCap||0);save.opt=Object.assign({autoPick:true,gore:true,landscape:false,clock24:false},save.opt||{});if(save.opt.testing==null)save.opt.testing=!!(save.test&&(testOn('pathfinder')||save.test.glyphs||testOn('skills')));/* whoever was using a testing switch keeps it on */save.castle=save.castle||{};save.test=Object.assign({pathfinder:false,glyphs:false,skills:false},save.test||{});save.camp=Object.assign({glyphs:[0,0,0,0,0,0,0],portal:false,met:false},save.camp||{});save.graves=save.graves||[];save.graveN=save.graveN||0;/* TESTING toggles: remove before release */save.deep=save.deep||{};
 for(const k in CLASSES){save.lv[k]=Object.assign({l:1,x:0},save.lv[k]||{});save.gear[k]=save.gear[k]||{}}
-save.sk=save.sk||{};save.eq=save.eq||{};save.tsk=save.tsk||{};save.skRef=save.skRef||{};save.boons=save.boons||{};save.attr=save.attr||{};save.attrRef=save.attrRef||{};save.clr=save.clr||{};save.bossAt=save.bossAt||{};save.pack=save.pack||{};for(const k in CLASSES)save.pack[k]=save.pack[k]||[];for(const k in CLASSES)save.attr[k]=save.attr[k]||{};save.bag.reveal=save.bag.reveal||0;for(const k in CLASSES)save.boons[k]=save.boons[k]||[];for(const k in CLASSES)save.sk[k]=save.sk[k]||{};
+save.sk=save.sk||{};save.eq=save.eq||{};save.tsk=save.tsk||{};save.skRef=save.skRef||{};save.boons=save.boons||{};save.attr=save.attr||{};save.attrRef=save.attrRef||{};save.clr=save.clr||{};save.bossAt=save.bossAt||{};save.flr=save.flr||{};save.pack=save.pack||{};for(const k in CLASSES)save.pack[k]=save.pack[k]||[];for(const k in CLASSES)save.attr[k]=save.attr[k]||{};save.bag.reveal=save.bag.reveal||0;for(const k in CLASSES)save.boons[k]=save.boons[k]||[];for(const k in CLASSES)save.sk[k]=save.sk[k]||{};
 if(save.v<3){save.v=3;save.stash=save.stash||[];
  const names={sword:'Rusty Sword',bow:'Short Bow',wand:'Gnarled Wand'};
  for(const k in CLASSES){const b=CLASSES[k].starter;if(!save.gear[k].main)save.gear[k].main=genItem(1,{base:b,rar:0,name:names[b]})}
@@ -751,7 +751,7 @@ if(save.v<3){save.v=3;save.stash=save.stash||[];
 /* v84 characters: save.chars=[{id,cls,d:{lv,gear,deep,sk,skRef,boons}}]. The active one (save.char) is played through the
    per-class fields (save.lv[cls], save.gear[cls], ...); persist() copies those back into its record. */
 const CHAR_SLOTS=6,slotsFull=()=>save.chars.length>=CHAR_SLOTS;// six character slots (KRA); a save with more keeps them all
-const CHF=['lv','gear','deep','sk','eq','tsk','skRef','boons','attr','attrRef','clr','bossAt','pack','castle'],STARTER={sword:'Rusty Sword',bow:'Short Bow',wand:'Gnarled Wand'};
+const CHF=['lv','gear','deep','sk','eq','tsk','skRef','boons','attr','attrRef','clr','bossAt','pack','castle','flr'],STARTER={sword:'Rusty Sword',bow:'Short Bow',wand:'Gnarled Wand'};
 const activeChar=()=>save.chars.find(c=>c.id===save.char)||null;
 /* Hardcore (KRA): a hero with hc:1 owns everything in POOL (c.pool) except what is in HCS: gold, the stash and its size are one set for all
    hardcore heroes (save.hcs, v212), and it outlives them. While a hardcore hero is active, save.gold, save.stash... are the hardcore ones
@@ -775,7 +775,7 @@ const heroName=c=>c&&(c.n||CLASSES[c.cls].name)||'Hero';// plain text: wrap in e
 const NAME_MAX=16,cleanName=t=>String(t||'').replace(/\s+/g,' ').trim().slice(0,NAME_MAX).trim();
 function syncChar(){const c=activeChar();if(c){c.cls=save.cls;c.d={};for(const f of CHF)c.d[f]=save[f][save.cls];if(c.hc)syncPool(c)}}
 function loadChar(c){usePool(c);c.at=Date.now();save.char=c.id;save.cls=c.cls;const D=blankHero();for(const f of CHF)save[f][c.cls]=c.d[f]==null?D[f]:c.d[f];stowQuiver()}
-const blankHero=()=>({lv:{l:1,x:0},gear:{},deep:0,sk:{},eq:{},tsk:null,skRef:0,boons:[],attr:{},attrRef:0,clr:0,bossAt:0,pack:[],castle:{found:0,villagers:0}});
+const blankHero=()=>({lv:{l:1,x:0},gear:{},deep:0,sk:{},eq:{},tsk:null,skRef:0,boons:[],attr:{},attrRef:0,clr:0,bossAt:0,pack:[],castle:{found:0,villagers:0},flr:null});
 // a hero saved with a quiver but no bow (possible before v101) gets the quiver back in the stash, even if the stash is full
 function stowQuiver(){const g=save.gear[save.cls];if(g&&g.off&&g.off.b==='quiver'&&!bowHeld(g)){save.stash.push(g.off);delete g.off}}
 // TESTING ONLY, remove before release: the switches in save.test count only while Settings > Testing mode is on
@@ -800,7 +800,7 @@ for(const c of save.chars)if(c.d.clr==null){c.d.clr=Math.max(0,(c.d.way||0)-1,..
 // Hardcore: the deepest floor they escaped from. Before v133 only that waypoint (way) was kept, for everyone
 for(const c of save.chars)if(c.d.deep==null){c.d.deep=Math.max(c.d.clr&&!c.hc?c.d.clr+1:0,c.d.way||0);if(c.id===save.char)save.deep[c.cls]=c.d.deep}
 delete save.way;
-function persist(){if(window.__xfer)return;syncChar();try{localStorage.setItem(SKEY,JSON.stringify(save))}catch(e){}}
+function persist(){if(window.__xfer)return;try{if(run&&!run.ended)noteFloor(run)}catch(e){}/* run does not exist yet at the first save; a floor note must never stop a save */syncChar();try{localStorage.setItem(SKEY,JSON.stringify(save))}catch(e){}}
 persist();
 // heroes from before a leveling change keep their level and how full their experience bar was (xpV 1 = before v123, 2 = v123 to v125)
 if(save.xpV<3){for(const L of new Set([...Object.values(save.lv),...save.chars.map(c=>c.d&&c.d.lv)]))if(L&&L.x)L.x*=xpNeed(L.l)/Math.round(save.xpV<2?xpBase(L.l):xpSteep(L.l));save.xpV=3}
@@ -838,6 +838,8 @@ function bfs(fl,sources,maxD){const n=fl.w*fl.h,d=new Int16Array(n).fill(-1),q=n
  while(h<tl){const i=q[h++],di=d[i];if(maxD&&di>=maxD)continue;const x=i%fl.w,y=(i/fl.w)|0;
   for(const D of DIRS){const j=(y+D[1])*fl.w+x+D[0];if(fl.t[j]===0&&d[j]<0){d[j]=di+1;q[tl++]=j}}}
  return d}
+// shuffles with a fixed number of rolls. sort(()=>R()-.5) is not safe here: the browser may compare a different number of times on the next build of the same seed
+function shuffle(a,R){for(let i=a.length-1;i>0;i--){const j=Math.floor(R()*(i+1)),q=a[i];a[i]=a[j];a[j]=q}return a}
 function genFloor(seed,depth,boss,cond,noSecret){
  const R=rng(seed),FW=110,FH=110,SAFE_N=SAFE_ROOMS,t=new Uint8Array(FW*FH).fill(1),ri=(a,b)=>a+Math.floor(R()*(b-a+1));
  const rooms=[],maxRooms=3*(7+Math.min(depth,8));
@@ -898,7 +900,7 @@ function genFloor(seed,depth,boss,cond,noSecret){
   const hidden=r=>safes.every(sr=>{const sp=pts(sr).concat(fl.doors.filter(d=>d.g===safes.indexOf(sr)).map(d=>[d.x+.5,d.y+.5]));return pts(r).every(([ax,ay])=>sp.every(([bx,by])=>!seeT(ax,ay,bx,by)))&&Math.abs(r.cx-sr.cx)+Math.abs(r.cy-sr.cy)>16});
   const cand=others.filter(r=>r.w>=6&&r.h>=6&&hidden(r)&&dist[r.cy*FW+r.cx]>0);
   // v64 (KRA): the boss room gets exactly one way in, a big arched door (2 tiles) on its top or bottom wall, and the floor's only stairs sit inside it.
-  const order=(lairR&&others.includes(lairR)?[lairR]:[]).concat(cand.filter(r=>r!==lairR).sort(()=>R()-.5)).concat(others.filter(r=>r!==lairR&&!cand.includes(r)&&r.w>=5&&r.h>=5&&dist[r.cy*FW+r.cx]>0));
+  const order=(lairR&&others.includes(lairR)?[lairR]:[]).concat(shuffle(cand.filter(r=>r!==lairR),R)).concat(others.filter(r=>r!==lairR&&!cand.includes(r)&&r.w>=5&&r.h>=5&&dist[r.cy*FW+r.cx]>0));
   const sealTry=(r0,top)=>{const inS=(x,y)=>x>=r0.x&&x<r0.x+r0.w&&y>=r0.y&&y<r0.y+r0.h;
    const ring=[];for(let y=r0.y-1;y<=r0.y+r0.h;y++)for(let x=r0.x-1;x<=r0.x+r0.w;x++)if(!inS(x,y)&&t[y*FW+x]===0)ring.push({x,y});
    const seen=new Set(),cl=[];for(const p of ring){if(seen.has(p.y*FW+p.x))continue;const c=[],q=[p];seen.add(p.y*FW+p.x);while(q.length){const a=q.pop();c.push(a);for(const b of ring){const kb=b.y*FW+b.x;if(!seen.has(kb)&&Math.abs(a.x-b.x)+Math.abs(a.y-b.y)===1){seen.add(kb);q.push(b)}}}cl.push(c)}
@@ -977,7 +979,7 @@ function genFloor(seed,depth,boss,cond,noSecret){
  for(let pk=0;pk<cond&&open.length&&(!pk||packR);pk++){const n=depth>100?3:2,affs=[];while(affs.length<n){const a=pick(AFFIXES);if(!affs.includes(a))affs.push(a)}
   const nmin=(3+Math.floor(R()*3))*(isHorde(affs)?3:1),share=affs.find(a=>a!=='Horde');
   // a random room, but one that holds the whole pack (or the roomiest, if none does)
-  let r=null,s=null;const rs=(pk?farFrom(packR):open.slice()).sort(()=>R()-.5);if(!pk&&cond>1){const ok=new Set(rs.filter(q=>farFrom(q).length));rs.sort((a,b)=>ok.has(b)-ok.has(a))}/* leave room for the second pack */if(isHorde(affs)){const fr=new Map(rs.map(q=>[q,freeIn(q).length]));rs.sort((a,b)=>Math.min(fr.get(b),nmin+6)-Math.min(fr.get(a),nmin+6))}
+  let r=null,s=null;const rs=shuffle(pk?farFrom(packR):open.slice(),R);if(!pk&&cond>1){const ok=new Set(rs.filter(q=>farFrom(q).length));rs.sort((a,b)=>ok.has(b)-ok.has(a))}/* leave room for the second pack */if(isHorde(affs)){const fr=new Map(rs.map(q=>[q,freeIn(q).length]));rs.sort((a,b)=>Math.min(fr.get(b),nmin+6)-Math.min(fr.get(a),nmin+6))}
   for(const rr of rs){s=spot(rr);if(s){r=rr;break}}if(s){packR=r;
   /* v174 (KRA): any regular monster of this depth can lead, all types equally likely */fl.monsters.push({type:pick([...new Set(tbl)]),x:s.x,y:s.y,aff:affs,cond:`${pick(CNAMES)} ${pick(CTITLE[affs[0]])}`});
   const mins=isHorde(affs)?packSpots(r,s,nmin):Array.from({length:nmin},()=>spot(r));for(const m of mins)if(m)fl.monsters.push({type:pick(tbl),x:m.x,y:m.y,aff:[share],minion:true})}}
@@ -1201,11 +1203,34 @@ const PT_SHUT=1.6,PT_FADE=.8;// after the trip back the portal stands for a mome
 /* v247 (KRA): bosses are on every 10th floor: 10, 20, 30... v246 (KRA): each hero remembers the floor their next boss is due on (save.bossAt), through camp, death and closing the app, so leaving early never puts a boss off.
    It moves on once that boss is dead, so a boss can't be fought twice by leaving through its portal. A kept floor that makes no sense (from before v247, or after a testing floor jump) is set again.
    It is always past the floors this hero has cleared: bosses never come back there. */
+/* v250 (KRA): a hero's first uncleared floor stays the same floor, however they left it: portal and then the stairs, the testing exit or a closed app. Only clearing it or dying gives a new one.
+   save.flr[cls] = {d: floor, seed, boss, cond, sub: how it was rolled, st: what has happened there}. One floor per hero; cleared floors are never kept (KRA wants those random).
+   enterFloor builds a kept floor again from its seed, with Math.random seeded too while it does (monsters, sub boss, prison cell), then useFloor puts st on top.
+   st is written by every persist() together with the backpack, so loot can't be in both places. Living monsters are back at their posts with full health; the ones spawners made are gone.
+   st.h is a fingerprint of the floor as built: if a game update changes how floors are made, st no longer fits and is dropped, and the floor starts over from the same seed. */
+const packBits=a=>{const b=new Uint8Array(Math.ceil(a.length/8));for(let i=0;i<a.length;i++)if(a[i])b[i>>3]|=1<<(i&7);return btoa(String.fromCharCode(...b))},unpackBits=(s,n)=>{const b=atob(s),a=new Uint8Array(n);for(let i=0;i<n;i++)a[i]=b.charCodeAt(i>>3)>>(i&7)&1;return a};
+function floorPrint(r){let h=5381;const f=r.fl,add=v=>{h=Math.imul(h,33)+v|0};for(const v of f.t)add(v);for(const e of r.enemies){for(const c of e.type||e.bt||e.xf||'')add(c.charCodeAt(0));add(e.x*100|0);add(e.y*100|0)}add(f.chests.length);add(f.wells.length);add(f.secrets.length);return h}
+function noteFloor(r){const m=r.mem;if(!m||r.castle)return;const f=r.fl,on=new Map(r.enemies.filter(e=>e.hp>0&&e.fid!=null).map(e=>[e.fid,e])),dead=[],made={};
+ for(let i=0;i<r.memN;i++){const e=on.get(i);if(!e)dead.push(i);else if(e.made)made[i]=e.made}
+ const n=f.chests.length,z=v=>Math.round(v*100)/100;
+ m.st={h:r.memH,dead,made,ch:r.chestList.slice(0,n).map(c=>c.open?1:0),xch:r.chestList.slice(n).map(c=>({x:c.x,y:c.y,tier:c.tier,open:c.open})),
+  pk:r.pickups.filter(k=>!k.taken).map(k=>({kind:k.kind,x:z(k.x),y:z(k.y),v:k.v,it:k.it})),por:f.portal?{x:f.portal.x,y:f.portal.y}:null,w:f.wells.map(w=>w.used?1:0),
+  sec:f.secrets.map(s=>({f:s.found?1:0,u:s.fountain&&s.fountain.used?1:0,o:s.offer})),cell:r.cell&&r.cell.open?1:0,rel:(r.relics||[]).filter(q=>!q.got).map(q=>({k:q.k,x:q.x,y:q.y})),key:(r.inv||[]).includes('key')?1:0,ex:packBits(r.explored)};
+ save.flr[save.cls]=m}
+function useFloor(r,s){const f=r.fl,W=f.w,dead=new Set(s.dead);
+ r.enemies=r.enemies.filter(e=>{if(!dead.has(e.fid)){if(s.made[e.fid])e.made=s.made[e.fid];return true}e.hp=0;if(e===r.sub){r.sub=null;r.rumble=0}return false});
+ if(r.boss&&r.boss.hp<=0){f.locked=false;const b=f.bossDoor;if(b){b.open=b.done=true;b.slam=false;for(const x of lairXs(b))f.t[b.y*W+x]=0}}
+ r.chestList.forEach((c,i)=>{c.open=!!s.ch[i]});r.chestList.push(...s.xch.map(c=>Object.assign({},c)));r.pickups=s.pk.map(k=>Object.assign({},k));f.portal=s.por;f.wells.forEach((w,i)=>{w.used=!!s.w[i]});
+ f.secrets.forEach((q,i)=>{const o=s.sec[i];q.found=q.sealed=!!o.f;if(q.fountain)q.fountain.used=!!o.u;if(o.o)q.offer=o.o});
+ if(r.cell&&s.cell){r.cell.open=r.cell.out=true;for(let a=0;a<3;a++)f.t[r.cell.door[1]*W+r.cell.door[0]+a]=0}r.relics=s.rel.map(q=>Object.assign({t:0},q));if(s.key)r.inv.push('key');
+ r.spawnMet=r.spawnTot>0&&!spawnLock();r.explored=unpackBits(s.ex,W*f.h);mini.reset(f);for(let i=0;i<r.explored.length;i++)if(r.explored[i])miniDot(f,i);for(const q of f.secrets)if(q.found){mini.x.fillStyle='#c890ff';mini.x.fillRect(q.door.x,q.door.y,1,1)}}
+// a floor cleared on the way down is forgotten
+function forgetCleared(){const m=save.flr[save.cls];if(m&&m.d<=(save.clr[save.cls]||0))save.flr[save.cls]=null}
 const BOSS_EVERY=10,bossAfter=f=>(Math.floor(f/BOSS_EVERY)+1)*BOSS_EVERY,setBoss=from=>save.bossAt[save.cls]=bossAfter(from);
 function bossDue(startAt){const from=Math.max(startAt-1,save.clr[save.cls]||0),b=save.bossAt[save.cls]||0;return b>from&&b<=from+BOSS_EVERY+1&&b%BOSS_EVERY===0?b:setBoss(from)}
-function newRun(startAt){held.delete(save.char);startAt=Math.max(1,startAt||1);const nextBoss=bossDue(startAt);const p=makePlayer(save.cls);p.bag={hpot:save.bag.hpot,mpot:save.bag.mpot,scroll:save.bag.scroll,reveal:save.bag.reveal||0};
+function newRun(startAt,fresh){held.delete(save.char);startAt=Math.max(1,startAt||1);const nextBoss=bossDue(startAt);const p=makePlayer(save.cls);p.bag={hpot:save.bag.hpot,mpot:save.bag.mpot,scroll:save.bag.scroll,reveal:save.bag.reveal||0};
  applyStats(p);p.hp=p.maxhp;p.mana=p.maxmana;save.bag={hpot:0,mpot:0,scroll:0,reveal:0};persist();
- run=baseRun({players:[p],pack:carried(),depth:startAt-1,nextBoss});nextFloor()}
+ run=baseRun({players:[p],pack:carried(),depth:startAt-1,nextBoss,fresh});nextFloor()}
 // Run record: the gold and supplies of the run (the backpack is saved with the hero), saved on every new floor, every 10 s and when the app goes to the background.
 // If the app closes mid-run the hero is back in camp next time with what is recorded here; a hero who had died stays dead.
 function checkpoint(){if(window.__xfer)return;const r=run,p=r.players[0];persist();try{localStorage.setItem(RKEY,JSON.stringify({depth:r.depth,gold:r.gold,cls:p.cls,char:save.char,bag:p.bag,castle:r.castle?1:0,dead:!p.alive&&!r.castle,by:p.alive?'':p.by||''}))}catch(e){}}
@@ -1216,7 +1241,7 @@ setInterval(saveRun,10000);
 function bankRun(gold,bag){save.gold+=gold;for(const k in SUPPLY){const a=save.bag[k]||0,b=bag[k]||0;save.bag[k]=Math.max(a,b,Math.min(SUPPLY[k].max,a+b))}/* a hero who carried more than a lowered limit keeps them */}
 const packNote=n=>n?`<br>Your loot is in your backpack. Put it in the stash to keep it safe.`:'';
 // death: worn gear, the backpack and boons are gone and a grave appears; returns how many items were worn
-function buryHero(cls,depth){const ch=activeChar(),worn=Object.keys(save.gear[cls]).length;save.gear[cls]={};save.pack[cls]=[];if(save.graves.length>21)save.graves.splice(0,save.graves.length-21);let spots=[...Array(21).keys()].filter(p=>!save.graves.some(g=>g.p===p));if(!spots.length)spots=[21];save.graves.push({cls,lv:save.lv[cls].l,floor:depth,t:Date.now(),p:rand(spots),s:Math.floor(Math.random()*21),...(ch&&ch.n?{n:ch.n}:{}),...(ch&&ch.hc?{hc:1}:{})});save.boons[cls]=[];return worn}
+function buryHero(cls,depth){save.flr[cls]=null;/* dying gives a new floor (KRA) */const ch=activeChar(),worn=Object.keys(save.gear[cls]).length;save.gear[cls]={};save.pack[cls]=[];if(save.graves.length>21)save.graves.splice(0,save.graves.length-21);let spots=[...Array(21).keys()].filter(p=>!save.graves.some(g=>g.p===p));if(!spots.length)spots=[21];save.graves.push({cls,lv:save.lv[cls].l,floor:depth,t:Date.now(),p:rand(spots),s:Math.floor(Math.random()*21),...(ch&&ch.n?{n:ch.n}:{}),...(ch&&ch.hc?{hc:1}:{})});save.boons[cls]=[];return worn}
 /* Crypt of the Fallen (KRA): every hardcore death, newest last, up to 999. Kept under its own key because it is only written on a death. */
 const CKEY='descent_crypt_v1',CRYPT_MAX=999;
 let crypt=null;try{crypt=JSON.parse(localStorage.getItem(CKEY))}catch(e){}
@@ -1253,28 +1278,36 @@ function lairStep(p){const r=run,fl=r.fl,b=fl.bossDoor;if(!b||!b.open||b.done)re
   b.slam=true;b.wake=r.time+1.3;for(const x of lairXs(b))fl.t[b.y*fl.w+x]=2;r.flowT=0;r.shake=.8;p.channel=null;fx({kind:'ring',x:b.x+b.w/2,y:b.y+.5,col:'#ff3a2a',t:.7,max:.7,rad:2.5});toast('The door slams shut behind you','#ff6b5b');return}
  if(r.boss&&!r.boss.active&&r.time>=b.wake){r.boss.active=true;r.shake=.6;toast(`${BOSSES[r.boss.bt].name} emerges from the shadows`,'#ff6b5b')}}
 const markDeep=()=>{save.deep[save.cls]=Math.max(save.deep[save.cls]||0,run.depth)};
-function nextFloor(){const r=run;if(r.fl)save.clr[save.cls]=Math.max(save.clr[save.cls]||0,r.depth);r.depth++;const want=testMeet;testMeet='';if(want){r.wantSub=BOSSES[want]?0:want;r.nextBoss=BOSSES[want]?r.depth:r.nextBoss>r.depth?r.nextBoss:bossAfter(r.depth)}const boss=want&&BOSSES[want]?r.lastBoss=want:r.depth===r.nextBoss?XF.pickBoss():null;let cond=0;
+function nextFloor(){const r=run;if(r.fl)save.clr[save.cls]=Math.max(save.clr[save.cls]||0,r.depth);r.mem=null;forgetCleared();r.depth++;const want=testMeet;testMeet='';
+ const kept=save.flr[save.cls],fresh=r.fresh;r.fresh=false;if(kept&&kept.d===r.depth&&!want&&!fresh){if(kept.boss)r.lastBoss=kept.boss;else if(r.nextBoss<=r.depth)r.nextBoss=bossAfter(r.depth);r.wantSub=kept.sub;enterFloor(kept.boss,kept.cond,kept);return}
+ if(want){r.wantSub=BOSSES[want]?0:want;r.nextBoss=BOSSES[want]?r.depth:r.nextBoss>r.depth?r.nextBoss:bossAfter(r.depth)}const boss=want&&BOSSES[want]?r.lastBoss=want:r.depth===r.nextBoss?XF.pickBoss():null;let cond=0;
  if(!boss&&r.depth>=3){const m=r.condMiss||0;cond=Math.random()<PACK_ODDS+(1-PACK_ODDS)*m/2?1:0;r.condMiss=cond?0:Math.min(2,m+1);if(cond&&Math.random()<PACK_TWO)cond=2}
- enterFloor(boss,cond)}
-function enterFloor(boss,cond){const r=run;
- const fl=genFloor((r.seed+r.depth*7919)>>>0,r.depth,boss,cond,r.depth<=(save.clr[save.cls]||0));/* v244 (KRA): no secret rooms on floors this hero has already cleared */fl.condRoll=!!cond;r.fl=fl;r.enemies=[];r.proj=[];r.haz=[];r.tele=[];r.bombs=[];r.fx=[];TR.reset(r);r.pickups=fl.pickups;r.chestList=fl.chests.map(c=>Object.assign({open:false},c));r.boss=null;r.sub=null;
+ enterFloor(boss,cond,r.depth>(save.clr[save.cls]||0)?{d:r.depth,seed:(r.seed+r.depth*7919)>>>0,boss,cond,sub:r.wantSub||0}:null)}
+// mem: the hero's kept floor (see noteFloor), new or known; none on cleared floors and in co-op
+function enterFloor(boss,cond,mem){const r=run,seed=mem?mem.seed:(r.seed+r.depth*7919)>>>0,dice=Math.random;r.mem=null;
+ if(mem)Math.random=rng(seed^0x2f6b1d);try{
+ const fl=genFloor(seed,r.depth,boss,cond,r.depth<=(save.clr[save.cls]||0));/* v244 (KRA): no secret rooms on floors this hero has already cleared */fl.condRoll=!!cond;r.fl=fl;r.enemies=[];r.proj=[];r.haz=[];r.tele=[];r.bombs=[];r.fx=[];TR.reset(r);r.pickups=fl.pickups;r.chestList=fl.chests.map(c=>Object.assign({open:false},c));r.boss=null;r.sub=null;
  r.explored=new Uint8Array(fl.w*fl.h);r.flow=null;r.flowT=0;mini.reset(fl);
  fl.spawners.forEach(s=>r.enemies.push(makeSpawner(s.x+.5,s.y+.5)));r.spawnTot=fl.spawners.length;r.spawnMet=false;
  fl.monsters.forEach(m=>r.enemies.push(makeEnemy(m.type,m.x+.5,m.y+.5,null,m.aff,m)));
  if(boss){r.boss=makeBoss(boss,fl.bossPos.x,fl.bossPos.y);r.enemies.push(r.boss)}
  r.players.forEach((p,i)=>{p.x=fl.start.x+.5+i*.7;p.y=fl.start.y+.5;p.dash=null;p.channel=null;if((hasBoon(p.cls,'pathfinder')||testOn('pathfinder'))&&fl.secrets.length)p.revGlow=5});
  if(!boss&&(r.wantSub||r.depth>=FL.from&&Math.random()<FL.odds))XF.placeSub(r.wantSub);r.wantSub=0;
+ CASTLE.placeCell(boss,mem&&mem.st?mem.cell:null)}finally{Math.random=dice}
+ const fl=r.fl,back=mem&&mem.st;
+ if(mem){mem.cell=!!r.cell;r.enemies.forEach((e,i)=>{e.fid=i});r.memN=r.enemies.length;r.memH=floorPrint(r);if(back&&back.h===r.memH)useFloor(r,back);r.mem=mem}
  TR.place(r);cam.x=r.players[0].x;cam.y=r.players[0].y;
  if(!isHC())markDeep();
  if(r.depth>save.best){save.best=r.depth;persist()}
- if(boss)toast(`Floor ${r.depth} · a boss lair is sealed`,'#ff6b5b');
+ if(back)toast(`Floor ${r.depth} · the same floor you left`,'#9ac0ff');
+ else if(boss)toast(`Floor ${r.depth} · a boss lair is sealed`,'#ff6b5b');
  else if(fl.curse)toast(`Floor ${r.depth} · ${CURSES[fl.curse].name}: ${CURSES[fl.curse].d}`,'#c890ff');
  else toast(fl.portal?`Floor ${r.depth} · safe room · a portal waits near the stairs`:`Floor ${r.depth} · safe room · walk into the door when ready`);
- CASTLE.placeCell(boss);checkpoint()}
+ checkpoint()}
 
 function endRun(kind,pt){const r=run,p=r.players[0];if(r.ended)return;if(r.castle){CASTLE.leave(kind);return}r.ended=true;p.channel=null;let s,cls='';const lv=save.lv[p.cls].l;
  if(G.inv)closeInv();
- if(kind==='escape'||kind==='test'){if(kind==='escape')markDeep();bankRun(r.gold,p.bag);
+ if(kind==='escape'||kind==='test'){if(kind==='escape')markDeep();if(pt&&pt.floor)r.fl.portal=null;noteFloor(r);bankRun(r.gold,p.bag);
   s=`${kind==='test'?'Test exit from':'You escaped from'} floor ${r.depth} with <b>${r.gold}</b> gold and <b>${r.pack.length}</b> item${r.pack.length===1?'':'s'}.${packNote(r.pack.length)}`;
   if(pt){r.gold=0;r.pack=[];held.set(save.char,{run:r,pt});s+=`<br>The portal stays open for one trip back to the same spot.`}}
  else if(isHC()){const by=p.alive?'abandoned':p.by;s=hcEpitaph(heroName(activeChar()),p.cls,lv,r.depth,by)+`<br><small>${r.kills} kills · ${r.chests} chests · ${r.bosses} bosses</small>`;
@@ -3870,7 +3903,7 @@ campEl.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)ret
  else if(t.dataset.buy){const k=t.dataset.buy,s=SUPPLY[k];if(save.gold>=s.cost&&save.bag[k]<s.max){save.gold-=s.cost;save.bag[k]++;persist();showCamp()}}
  else if(t.dataset.peek!=null){const s=save.shop[+t.dataset.peek];sheetEl.innerHTML=`<div class="backdrop" data-close="1"></div><div class="sheet"><div class="cmptop"><button class="invx dx" data-close="1" aria-label="Close"></button></div>${itemCard(s.it)}</div>`;sheetEl.classList.remove('hidden')}
  else if(t.dataset.shop!=null){const i=+t.dataset.shop,s=save.shop[i];if(save.gold>=s.price&&save.stash.length<save.stashCap){save.gold-=s.price;save.stash.push(s.it);save.shop.splice(i,1);persist();showCamp()}}
- else if(t.id==='gotest'){const v=Math.max(1,Math.min(300,Math.floor(+document.getElementById('tf').value||1)));testFloor=v;testMeet=document.getElementById('tm').value;campEl.classList.add('hidden');closeSheet();G.mode='play';input.joy=null;input.atk=null;input.acts=[];campMsg='';newRun(v)}
+ else if(t.id==='gotest'){const v=Math.max(1,Math.min(300,Math.floor(+document.getElementById('tf').value||1)));testFloor=v;testMeet=document.getElementById('tm').value;campEl.classList.add('hidden');closeSheet();G.mode='play';input.joy=null;input.atk=null;input.acts=[];campMsg='';newRun(v,true)}
  else if(t.id==='tocamp'){campMsg='';TOWN.enter('menu')}});
 sheetEl.addEventListener('click',e=>{const dc=e.target.closest('[data-delchar]');if(dc){deleteChar(+dc.dataset.delchar);return}if(CASTLE.click(e))return;if(wheelClick(e))return;if(TOWN.click(e))return;if(fountainClick(e))return;if(xferClick(e))return;const stb=e.target.closest('[data-stab]');if(stb){setTab=stb.dataset.stab;showSettings();return}const to=e.target.closest('[data-topt]');if(to){const k=to.dataset.topt;save.test[k]=!save.test[k];if(k==='skills'){skReset();skApply();if(G.mode==='camp')showCamp()}if(k==='glyphs'){TOWN.testGlyphs(save.test[k]);if(G.mode==='camp')showCamp()}persist();showTesting();return}const o=e.target.closest('[data-opt]');if(o){save.opt[o.dataset.opt]=!save.opt[o.dataset.opt];persist();if(o.dataset.opt==='testing'){skReset();testMeet='';testCampArm=false;skApply();if(campEl.querySelector('#setBtn')&&G.mode==='camp'){const y=campEl.scrollTop;showCamp();campEl.scrollTop=y}}if(o.dataset.opt==='landscape'){if(save.opt.landscape)tryLandscape();else leaveLandscape()}showSettings();return}if(e.target.closest('[data-close]'))closeSheet()});
 const portalEl=document.getElementById('portalAsk');
@@ -4595,11 +4628,11 @@ function talk(){const n=vCount(),A=Math.round(armorShare()*100),line=mine().won?
  if(save.opt.testing)sheetEl.querySelector('.sheet').insertAdjacentHTML('beforeend',`<p class="help" style="margin-top:12px">Testing: start at</p><div class="row" style="flex-wrap:wrap">${['Sentinel','Floor 1','Floor 2','Floor 3'].map((q,i)=>`<button data-castle="p:${i+1}">${q}</button>`).join('')}</div>`)}
 /* ---------- the prison cell and the Crypt Warden on normal floors ---------- */
 const VILL=['Tamsin the baker','Old Corwin','Maud the weaver','Pell the stable hand','Sister Isolde','Hob the miller','Wren the fletcher','Bram the cooper','Edda the cook','Jory the piper','Linnet the seamstress','Garrick the mason'];
-function placeCell(boss){const r=run,f=r.fl;r.relics=[];r.cell=null;r.inv=(r.inv||[]).filter(k=>k!=='key');if(boss||!(testOn('cell')||Math.random()<K.cellOdds))return;const W=f.w,free=(x,y)=>f.t[y*W+x]===1&&!f.smask[y*W+x],L=[];
+function placeCell(boss,known){const r=run,f=r.fl;r.relics=[];r.cell=null;r.inv=(r.inv||[]).filter(k=>k!=='key');const hit=Math.random()<K.cellOdds;if(boss||!(known==null?testOn('cell')||hit:known))return;const W=f.w,free=(x,y)=>f.t[y*W+x]===1&&!f.smask[y*W+x],L=[];
  for(const m of f.rooms){if(f.safes.includes(m)||f.bossDoor)continue;for(let x=m.x;x<=m.x+m.w-3;x++){let ok=m.y>7;for(let a=-1;a<4&&ok;a++)for(let b=1;b<=5;b++)if(!free(x+a,m.y-b)){ok=false;break}for(let a=0;a<3&&ok;a++)if(f.t[m.y*W+x+a]!==0||f.stairsList.some(s=>s.x===x+a&&s.y===m.y))ok=false;if(ok)L.push([x,m.y,m])}}
  if(!L.length)return;const[x,y,m]=rand(L);for(let a=-1;a<4;a++)for(let b=1;b<=5;b++)f.deco.delete((y-b)*W+x+a);for(let a=0;a<3;a++){f.t[(y-1)*W+x+a]=4;for(let b=2;b<4;b++)f.t[(y-b)*W+x+a]=0;f.deco.delete(y*W+x+a)}
- const ald=!mine().found;r.cell={x:x+1.5,y,ald,art:ald?'aldric':rand(['vilA','vilB','vilC','vilD']),name:ald?'Sir Aldric Vayn':rand(VILL),open:false,gone:0,door:[x,y-1]};
- const far=f.rooms.filter(q=>q!==m&&!f.safes.includes(q)&&hyp(q.cx-f.start.x,q.cy-f.start.y)>12),q=rand(far.length?far:f.rooms),af=AFFIXES.filter(a=>a!=='Horde').sort(()=>Math.random()-.5).slice(0,2);let P=[q.cx+.5,q.cy+.5];if(blocked(P[0],P[1],.5))P=spot(f,q,.5);mk('warden',P[0],P[1],{aff:af,cond:'Crypt Warden'})}
+ const ald=!mine().found,vil=rand(['vilA','vilB','vilC','vilD']),vn=rand(VILL);r.cell={x:x+1.5,y,ald,art:ald?'aldric':vil,name:ald?'Sir Aldric Vayn':vn,open:false,gone:0,door:[x,y-1]};
+ const far=f.rooms.filter(q=>q!==m&&!f.safes.includes(q)&&hyp(q.cx-f.start.x,q.cy-f.start.y)>12),q=rand(far.length?far:f.rooms),af=shuffle(AFFIXES.filter(a=>a!=='Horde'),Math.random).slice(0,2);let P=[q.cx+.5,q.cy+.5];if(blocked(P[0],P[1],.5))P=spot(f,q,.5);mk('warden',P[0],P[1],{aff:af,cond:'Crypt Warden'})}
 function cellStep(p,dt){const k=run.cell;if(!k)return;if(k.gone>0&&(k.gone-=dt)<=0){run.cell.out=true;fx({kind:'ring',x:k.x,y:k.y-1.4,col:'#ffe0a0',t:.5,max:.5,rad:1})}if(k.open)return;const d=hyp(p.x-k.x,p.y-k.y-.3);
  if(d<4.5&&!k.told&&los(p.x,p.y,k.x,k.y+.2)){k.told=true;k.say=5}if(k.say>0)k.say-=dt;if(d<1.35&&have('key'))unlock()}
 function tapCell(tx,ty){const k=run.cell,p=hero();if(k.open||tx<k.door[0]||tx>k.door[0]+2||ty<k.y-4||ty>k.y)return false;if(hyp(p.x-k.x,p.y-k.y)>3.5)return false;if(have('key'))unlock();else{k.say=4;toast('Locked','#ff8a6a')}return true}
