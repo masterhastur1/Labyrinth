@@ -969,7 +969,7 @@ function genFloor(seed,depth,boss,cond,noSecret){
  // Condemned: a named champion with 3-5 minions (9-15 with Horde) sharing its first trait other than Horde. How many a floor gets (cond: 0, 1 or 2) is decided per run (see nextFloor).
  // v150 (KRA): two packs keep at least PACK_GAP other rooms between them on every walking route. If no room is far enough, the second pack is left out.
  // roomSteps: for each room, the fewest rooms entered on the way from room a (2 rooms between = 3 steps)
- const roomAt=cond>1?new Int16Array(FW*FH).fill(-1):null;if(roomAt)rooms.forEach((r,n)=>{for(let y=r.y;y<r.y+r.h;y++)for(let x=r.x;x<r.x+r.w;x++)roomAt[y*FW+x]=n});
+ const roomAt=new Int16Array(FW*FH).fill(-1);rooms.forEach((r,n)=>{for(let y=r.y;y<r.y+r.h;y++)for(let x=r.x;x<r.x+r.w;x++)roomAt[y*FW+x]=n});
  const roomSteps=a=>{const d=new Int16Array(FW*FH).fill(-1),out=new Map([[a,0]]);let cur=[a.cy*FW+a.cx];d[cur[0]]=0;
   for(let n=0;cur.length;n++){const next=[];for(let h=0;h<cur.length;h++){const i=cur[h];if(d[i]>=0&&d[i]<n)continue;d[i]=n;const q=roomAt[i];if(q>=0&&!out.has(rooms[q]))out.set(rooms[q],n);
     for(const D of DIRS){const j=i+D[1]*FW+D[0];if(t[j]===1||d[j]>=0)continue;if(roomAt[j]>=0&&roomAt[j]!==q)next.push(j);else{d[j]=n;cur.push(j)}}}cur=next}
@@ -1051,7 +1051,11 @@ function genFloor(seed,depth,boss,cond,noSecret){
  for(const b of fl.blocks)for(let y=b.y;y<b.y+b.h;y++)for(let x=b.x;x<b.x+b.w;x++)fl.deco.delete(y*FW+x);// no cracks or glyphs on the blocks
  for(const b of fl.blocks)if(b.vines)for(let x=b.x;x<b.x+b.w;x++)vineAt((b.y+b.h-1)*FW+x);// every tile of a vine wall is overgrown; blockArt covers the wall tops
  /* small fountains: 25% a red one (full health) and 25% a blue one (full mana), one use each */
- fl.wells=[];for(const kind of ['hp','mp'])if(R()<.25&&open.length){for(let tr=0;tr<6;tr++){const r=open[Math.floor(R()*open.length)];if(r.w<3||r.h<3||fl.wells.some(w=>Math.abs(w.x-r.cx)<6&&Math.abs(w.y-r.cy)<6))continue;const s=spot(r);if(s){fl.wells.push({x:s.x,y:s.y,kind,used:false});break}}}
+ /* v251 (KRA): at least two other rooms between them on every walking route (farFrom, as for champion packs); if a tiny floor has no such pair, the room the most steps away */
+ fl.wells=[];{const kinds=['hp','mp'].filter(()=>R()<.25),shuf=a=>a.map(r=>[R(),r]).sort((a,b)=>a[0]-b[0]).map(q=>q[1]);
+  const put=(kind,L)=>{for(const r of L){const s=spot(r);if(s){fl.wells.push({x:s.x,y:s.y,kind,used:false});return r}}return null};
+  if(kinds.length){let L=shuf(open);if(kinds[1]){const far=k=>L.find(r=>farFrom(r).length>=k),a=far(4)||far(1);if(a)L=[a,...L.filter(r=>r!==a)]}
+   const a=put(kinds[0],L);if(a&&kinds[1]&&!put(kinds[1],shuf(farFrom(a)))){const m=roomSteps(a);put(kinds[1],open.filter(r=>r!==a&&m.has(r)).sort((p,q)=>m.get(q)-m.get(p)))}}}
  return fl}
 
 /* ================= Simulation =================
@@ -3244,7 +3248,6 @@ function drawMap(r,p,mx,my,ms,d){X.fillStyle='rgba(0,0,0,.55)';X.fillRect(mx-4,m
  for(const st of r.fl.stairsList)if(r.explored[st.y*r.fl.w+st.x])dot(st.x,st.y,r.fl.locked||spawnLock()?'#ff4a3a':'#f0c070',5);
  if(r.fl.portal&&r.explored[r.fl.portal.y*r.fl.w+r.fl.portal.x])dot(r.fl.portal.x,r.fl.portal.y,'#7fb0ff',5);
  for(const c of r.chestList)if(!c.open&&r.explored[c.y*r.fl.w+c.x])dot(c.x+.5,c.y+.5,'#c9965a',4);
- for(const w of r.fl.wells||[])if(!w.used&&r.explored[w.y*r.fl.w+w.x])dot(w.x+.5,w.y+.5,w.kind==='hp'?'#ff4a3a':'#4a8aff',4);
  CASTLE.mapDots(dot);dot(p.x,p.y,p.col,5)}
 /* KRA: a small clock sits right above the minimap, so the map starts at MAPY. It shows the phone's own local time, 12 or 24 hour (save.opt.clock24). Digits sit in equal cells so the text doesn't jitter as seconds tick. */
 const MAPY=30;
@@ -4239,7 +4242,11 @@ let gid=0;
 function group(m,L,o){const id=++gid;for(const k of L){const[x,y]=spot(run.fl,m,.45);mk(k,x,y,Object.assign({g:id},typeof o==='function'?o(k):o))}return id}
 const mix=(n,W)=>{const L=[];let s=0;for(const k in W)s+=W[k];for(let i=0;i<n;i++){let q=Math.random()*s;for(const k in W)if((q-=W[k])<=0){L.push(k);break}}return L};
 function patrols(N,n,size,W,o){for(let i=0;i<n;i++){const m=rand(N),k=mix(size(),W),id=++gid,P={rooms:N,lead:null};for(const q of k){const[x,y]=spot(run.fl,m,.4),e=mk(q,x,y,Object.assign({g:id},typeof o==='function'?o(q):o));e.pat=P;P.lead=P.lead||e}}}
-const wellsIn=(f,N,L)=>{const M=N.filter(m=>!m.start&&m.w>4&&m.h>4&&!m.boss);for(const kind of L){const m=rand(M);if(!m)break;const x=m.x+ri(1,m.w-2),y=m.y+1;if(f.t[y*f.w+x]===0&&!f.wells.some(w=>w.x===x&&w.y===y))f.wells.push({x,y,kind,used:false})}};
+/* v251 (KRA): fountains keep at least two other rooms between them (3 steps from room to room). Of up to 300 random sets of rooms the first that fits is used, or else the one spread widest */
+const wellsIn=(f,N,L)=>{const M=N.filter(m=>!m.start&&m.w>4&&m.h>4&&!m.boss),steps=new Map(M.map(a=>{const d=new Map([[a,0]]),q=[a];for(const m of q)for(const b of m.n)if(!d.has(b)){d.set(b,d.get(m)+1);q.push(b)}return[a,d]}));
+ let best=[],bs=-1;for(let k=0;k<300&&bs<3;k++){const P=[];for(const kind of L){const F=M.filter(m=>!P.includes(m)),G=F.filter(m=>P.every(a=>steps.get(a).get(m)>=3)),m=rand(G.length?G:F);if(m)P.push(m)}
+  let s=99;P.forEach((a,i)=>P.slice(i+1).forEach(b=>{s=Math.min(s,steps.get(a).get(b)??99)}));if(s>bs){bs=s;best=P}}
+ best.forEach((m,i)=>{for(let k=0;k<20;k++){const x=m.x+ri(1,m.w-2),y=m.y+1;if(f.t[y*f.w+x]===0){f.wells.push({x,y,kind:L[i],used:false});break}}})};
 const lvLow=()=>({lv:0}),lvEven=lvLow,lvHigh=lvLow/* v217 (KRA): every castle monster is the hero's level, never lower */;
 const block=(x,y,v)=>{run.fl.t[y*run.fl.w+x]=v==null?4:v;run.flowT=0};
 function begin(M){const c=C();setFloor(M.f,M.f.start.x+.5,M.f.start.y+.5);c.room=M.room;c.door=M.door;M.f.paint=roomTile;c.start=M.start;c.nodes=M.N}
