@@ -833,7 +833,7 @@ function bfs(fl,sources,maxD){const n=fl.w*fl.h,d=new Int16Array(n).fill(-1),q=n
  while(h<tl){const i=q[h++],di=d[i];if(maxD&&di>=maxD)continue;const x=i%fl.w,y=(i/fl.w)|0;
   for(const D of DIRS){const j=(y+D[1])*fl.w+x+D[0];if(fl.t[j]===0&&d[j]<0){d[j]=di+1;q[tl++]=j}}}
  return d}
-function genFloor(seed,depth,boss,cond){
+function genFloor(seed,depth,boss,cond,noSecret){
  const R=rng(seed),FW=110,FH=110,SAFE_N=SAFE_ROOMS,t=new Uint8Array(FW*FH).fill(1),ri=(a,b)=>a+Math.floor(R()*(b-a+1));
  const rooms=[],maxRooms=3*(7+Math.min(depth,8));
  // v65 (KRA): boss floors get one much larger lair room (15-19 x 13-16), placed first so it always fits
@@ -841,7 +841,7 @@ function genFloor(seed,depth,boss,cond){
  for(let i=0;i<900&&rooms.length<maxRooms;i++){const w=ri(5,11),h=ri(5,10),x=ri(2,FW-w-3),y=ri(2,FH-h-3);
   if(rooms.some(r=>x<r.x+r.w+2&&x+w+2>r.x&&y<r.y+r.h+2&&y+h+2>r.y))continue;
   rooms.push({x,y,w,h,cx:Math.floor(x+w/2),cy:Math.floor(y+h/2)})}
- if(rooms.length<3)return genFloor(seed+1,depth,boss,cond);
+ if(rooms.length<3)return genFloor(seed+1,depth,boss,cond,noSecret);
  if(lairR){rooms.shift();rooms.splice(1,0,lairR)}// never rooms[0], which becomes a safe room
  const carve=(x,y)=>{if(x>0&&y>0&&x<FW-1&&y<FH-1)t[y*FW+x]=0};
  rooms.forEach(r=>{for(let y=r.y;y<r.y+r.h;y++)for(let x=r.x;x<r.x+r.w;x++)carve(x,y)});
@@ -862,17 +862,17 @@ function genFloor(seed,depth,boss,cond){
   const seen=new Set(),clusters=[];
   for(const p of ring){if(seen.has(p.y*FW+p.x))continue;const c=[],q=[p];seen.add(p.y*FW+p.x);
    while(q.length){const a=q.pop();c.push(a);for(const b of ring){const kb=b.y*FW+b.x;if(!seen.has(kb)&&Math.abs(a.x-b.x)+Math.abs(a.y-b.y)===1){seen.add(kb);q.push(b)}}}clusters.push(c)}
-  if(!clusters.length)return genFloor(seed+1,depth,boss,cond);
+  if(!clusters.length)return genFloor(seed+1,depth,boss,cond,noSecret);
   let door=null,bs=-1e9;
   for(const c of clusters){const tt=t.slice();for(const o of clusters)if(o!==c)for(const p of o)tt[p.y*FW+p.x]=1;
    const d=bfs({w:FW,h:FH,t:tt},[[s0.cx,s0.cy]]);let n=0;for(let i=0;i<d.length;i++)if(d[i]>=0)n++;
    const sc=n-(c.length>3?1e5:0);if(sc>bs){bs=sc;door=c}}
-  if(door.length>3)return genFloor(seed+1,depth,boss,cond);
+  if(door.length>3)return genFloor(seed+1,depth,boss,cond,noSecret);
   for(const o of clusters)if(o!==door)for(const p of o)t[p.y*FW+p.x]=1;
   door.forEach(p=>doorsAll.push({x:p.x,y:p.y,g}))}
  const reach=bfs({w:FW,h:FH,t},[[safes[0].cx,safes[0].cy]]);for(let i=0;i<t.length;i++)if(t[i]===0&&reach[i]<0)t[i]=1;
- if(safes.some(r=>reach[r.cy*FW+r.cx]<0))return genFloor(seed+1,depth,boss,cond);
- const live=rooms.filter(r=>reach[r.cy*FW+r.cx]>=0);if(live.length<safes.length+4)return genFloor(seed+1,depth,boss,cond);
+ if(safes.some(r=>reach[r.cy*FW+r.cx]<0))return genFloor(seed+1,depth,boss,cond,noSecret);
+ const live=rooms.filter(r=>reach[r.cy*FW+r.cx]>=0);if(live.length<safes.length+4)return genFloor(seed+1,depth,boss,cond,noSecret);
  rooms.length=0;rooms.push(...live);
  const fl={w:FW,h:FH,t,rooms,safes};
  const start=safes[Math.floor(R()*safes.length)];fl.start={x:start.cx,y:start.cy};
@@ -908,13 +908,13 @@ function genFloor(seed,depth,boss,cond){
   if(lairR&&others.includes(lairR)&&!tryRoom(lairR)){const inSafe=i=>safes.some(s=>{const x=i%FW,y=(i/FW)|0;return x>=s.x-1&&x<=s.x+s.w&&y>=s.y-1&&y<=s.y+s.h});
    const dig=dir=>{const x=lairR.cx;let y=dir>0?lairR.y+lairR.h:lairR.y-1;const path=[];while(y>1&&y<FH-2){const i=y*FW+x,I=[i,i+1,i+2];if(I.some(j=>t[j]===2||inSafe(j)))return false;if(I.some(j=>t[j]===0)){if(!path.length)return false;for(const q of path)t[q]=0;return true}path.push(...I);y+=dir}return false};
    if(dig(1)||dig(-1))tryRoom(lairR)}
-  if(lairR&&!sel)return genFloor(seed+1,depth,boss,cond);// rare: no workable lair on this layout, try the next one
+  if(lairR&&!sel)return genFloor(seed+1,depth,boss,cond,noSecret);// rare: no workable lair on this layout, try the next one
   if(!sel)for(const top of[false,true]){for(const r0 of order){const s=sealTry(r0,top);if(s){bossRoom=r0;sel=s;break}}if(sel)break}// a bottom-wall door (approached from below, facing the hero) wherever possible
-  if(!sel)return genFloor(seed+1,depth,boss,cond);
+  if(!sel)return genFloor(seed+1,depth,boss,cond,noSecret);
   for(const o of sel.cl)if(o!==sel.c)for(const p of o)t[p.y*FW+p.x]=1;
   {const tt=t.slice();for(let i=0;i<tt.length;i++)if(tt[i]===2)tt[i]=0;const re=bfs({w:FW,h:FH,t:tt},[[fl.start.x,fl.start.y]]);for(let i=0;i<t.length;i++)if(t[i]===0&&re[i]<0)t[i]=1;
    const keep=r=>re[r.cy*FW+r.cx]>=0;for(const a of[rooms,others]){const k=a.filter(keep);a.length=0;a.push(...k)}}
-  if(others.length<5)return genFloor(seed+1,depth,boss,cond);
+  if(others.length<5)return genFloor(seed+1,depth,boss,cond,noSecret);
   const bc=sel.c,bw=bc.length,bx=Math.min(...bc.map(p=>p.x)),by=bc[0].y,bottom=by===bossRoom.y+bossRoom.h;
   fl.bossDoor={x:bx,y:by,w:bw,k:bw===3?1.6:1.3,bottom,open:false,ask:0,room:{x:bossRoom.x,y:bossRoom.y,w:bossRoom.w,h:bossRoom.h}};for(let k=0;k<bw;k++)t[by*FW+bx+k]=2;
   // stairs in a far corner, the boss waiting in the dark at the far end, well out of sight of the door
@@ -1007,14 +1007,14 @@ function genFloor(seed,depth,boss,cond){
   const nw=Math.min(wf.length,ri(1,3));for(let k=0;k<nw;k++){const i=wf.splice(Math.floor(R()*wf.length),1)[0];fl.deco.set(i,{k:'gW',v:ri(0,5),glow:true})}}
  for(let k=0;k<5&&others.length;k++){const r=others[Math.floor(R()*others.length)],x=ri(r.x,r.x+r.w-1),y=ri(r.y,r.y+r.h-1),i=y*FW+x;if(floorAt(x,y)&&!fl.deco.has(i))fl.deco.set(i,{k:'gF',v:ri(0,5)})}
  for(let k=0;k<4&&fronts.length;k++){const i=fronts[Math.floor(R()*fronts.length)];if(!fl.deco.has(i))fl.deco.set(i,{k:'gW',v:ri(0,5)})}
- // ----- secret rooms: two independent 10% rolls. Carved into solid rock behind a wall face; the door is that wall tile.
+ // ----- secret rooms: two independent 10% rolls, none at all with noSecret. Carved into solid rock behind a wall face; the door is that wall tile.
  // Never by a safe room (door 8+ tiles from its door), never by the boss room, never off a room with stairs. -----
  fl.secrets=[];fl.smask=new Uint8Array(FW*FH);
  const roomOf=(x,y)=>rooms.find(q=>inR(q,{x,y})),SZ=[[3,3,'small'],[7,5,'medium'],[9,9,'large']];
  // v81 (KRA): a door can sit on any wall that touches open floor, rooms and hallways alike. dir is where the room lies behind it:
  // 'n' wall face (floor below, room above), 's' wall top seen from above (floor above, room below), 'e'/'w' side walls (room to the east/west).
  const scand=[];for(let i=FW;i<t.length-FW;i++)if(t[i]===1)for(const[ox,oy,dir]of[[0,1,'n'],[0,-1,'s'],[-1,0,'e'],[1,0,'w']])if(t[i+oy*FW+ox]===0&&t[i-oy*FW-ox]===1)scand.push([i,dir,ox,oy]);
- for(let roll=0;roll<2;roll++){if(R()>=.1)continue;const q=R(),[w,h,size]=q<.45?SZ[0]:q<.8?SZ[1]:SZ[2];
+ for(let roll=0;roll<(noSecret?0:2);roll++){if(R()>=.1)continue;const q=R(),[w,h,size]=q<.45?SZ[0]:q<.8?SZ[1]:SZ[2];
   const cand=scand.slice();for(let tries=0;tries<500&&cand.length;tries++){const[i,dir,ox,oy]=cand.splice(Math.floor(R()*cand.length),1)[0],dx=i%FW,dy=(i/FW)|0,o=i+oy*FW+ox;
    if(t[i]!==1||t[o]!==0||fl.smask[o])continue;
    const x0=ox?(ox<0?dx+1:dx-w):dx-Math.floor(w/2),y0=oy?(oy>0?dy-h:dy+1):dy-Math.floor(h/2);if(x0<2||y0<2||x0+w>FW-2||y0+h>FH-2)continue;
@@ -1247,7 +1247,7 @@ function nextFloor(){const r=run;if(r.fl)save.clr[save.cls]=Math.max(save.clr[sa
  if(!boss&&r.depth>=3){const m=r.condMiss||0;cond=Math.random()<PACK_ODDS+(1-PACK_ODDS)*m/2?1:0;r.condMiss=cond?0:Math.min(2,m+1);if(cond&&Math.random()<PACK_TWO)cond=2}
  enterFloor(boss,cond)}
 function enterFloor(boss,cond){const r=run;
- const fl=genFloor((r.seed+r.depth*7919)>>>0,r.depth,boss,cond);fl.condRoll=!!cond;r.fl=fl;r.enemies=[];r.proj=[];r.haz=[];r.tele=[];r.bombs=[];r.fx=[];TR.reset(r);r.pickups=fl.pickups;r.chestList=fl.chests.map(c=>Object.assign({open:false},c));r.boss=null;r.sub=null;
+ const fl=genFloor((r.seed+r.depth*7919)>>>0,r.depth,boss,cond,r.depth<=(save.clr[save.cls]||0));/* v244 (KRA): no secret rooms on floors this hero has already cleared */fl.condRoll=!!cond;r.fl=fl;r.enemies=[];r.proj=[];r.haz=[];r.tele=[];r.bombs=[];r.fx=[];TR.reset(r);r.pickups=fl.pickups;r.chestList=fl.chests.map(c=>Object.assign({open:false},c));r.boss=null;r.sub=null;
  r.explored=new Uint8Array(fl.w*fl.h);r.flow=null;r.flowT=0;mini.reset(fl);
  fl.spawners.forEach(s=>r.enemies.push(makeSpawner(s.x+.5,s.y+.5)));r.spawnTot=fl.spawners.length;r.spawnMet=false;
  fl.monsters.forEach(m=>r.enemies.push(makeEnemy(m.type,m.x+.5,m.y+.5,null,m.aff,m)));
