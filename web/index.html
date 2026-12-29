@@ -657,8 +657,8 @@ const CAPS={
  trinket:{moveSpd:[.02,.05],ultCharge:[.06,.15],gf:[.06,.18],mf:[.05,.15]}};
 const statRange=(k,type)=>(CAPS[type]&&CAPS[type][k])||[STAT[k][2],STAT[k][3]];
 const AFFIX_COUNT=[0,2,3,4,5,5,6];// common, magic, rare, epic, legendary, mythic, celestial
-// a Mythic or Celestial spellbook also raises one school at random (KRA; the sizes are Claude's), added to its skill damage
-const BOOK_SCHOOL={5:[.04,.06],6:[.07,.1]},SCHOOLS=['skFire','skFrost','skBolt'];
+// a Mythic or Celestial spellbook also raises one school at random (sizes by KRA, v249), added to its skill damage
+const BOOK_SCHOOL={5:[.05,.12],6:[.13,.2]},SCHOOLS=['skFire','skFrost','skBolt'];
 const FLAT=new Set(['hp','mana','dmg','armor','str','dex','int','vit']);
 // v106 (KRA): an item's own `roll` table gives affix ranges for that item alone. Block chance rolls only where one lists it: shields and bucklers
 // affixes that only roll on some item types (KRA): magic find and gold find are for jewelry and trinkets; move speed is for everything but weapons and off-hands (v127)
