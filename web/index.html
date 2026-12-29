@@ -563,7 +563,7 @@ const UPS=[{k:'mf',name:'Treasure sense',d:'+5% magic find per level, all classe
 // levels 1-4 add 1.05 tiles each; from level 5 each level adds half that
 const magR=l=>.69*(l<=0?0:l<=4?1.35+1.05*(l-1):4.5+.525*(l-4));
 const upCost=l=>1000*Math.pow(2,l);
-const SUPPLY={hpot:{name:'Health potion',d:'Restores 40% health. Drinks itself at 30% health.',cost:25,max:10,col:'#d83a2a'},mpot:{name:'Mana potion',d:'Restores 50% mana.',cost:20,max:10,col:'#3a6ad8'},scroll:{name:'Escape scroll',d:'Channel to open a portal to camp and leave with your loot. The portal takes you back to the same spot once. Taking damage or moving interrupts it.',cost:60,max:5,col:'#e8d9a8'},
+const SUPPLY={hpot:{name:'Health potion',d:'Restores 40% health. Drinks itself at 30% health.',cost:25,max:20,col:'#d83a2a'},mpot:{name:'Mana potion',d:'Restores 50% mana.',cost:20,max:20,col:'#3a6ad8'},scroll:{name:'Escape scroll',d:'Channel to open a portal to camp and leave with your loot. The portal takes you back to the same spot once. Taking damage or moving interrupts it.',cost:60,max:5,col:'#e8d9a8'},
  reveal:{name:'Scroll of Revealing',d:'For the rest of the floor, each hidden door has a 50% chance to glow while you are within 4 tiles of it. If this floor hides a secret room, there is also a 50% chance that you glow purple for 5 seconds.',cost:50000,max:5,col:'#b070ff'}};
 /* ----- Boons: granted by the fountain in large secret rooms. Up to 3, kept until the hero dies (escaping keeps them). */
 const BOONS={mountain:{n:'Blessing of the Mountain',d:'+25% max health'},panther:{n:'Blessing of the Panther',d:'+25% attack speed (cap raised to +175%)'},
