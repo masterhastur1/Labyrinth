@@ -89,7 +89,9 @@ const cl1=v=>Math.max(-1,Math.min(1,+v||0));
 
 function begin(){on=live=true;window.__xfer=true;/* the game's own switch: nothing is saved from here on */twoHeroes();FL.odds=0;
  menuEl.classList.add('hidden');campEl.classList.add('hidden');closeSheet();if(save.opt.landscape)tryLandscape();G.mode='play';G.paused=G.inv=false;input.joy=null;input.atk=null;input.acts=[];input.go=null;last=performance.now();acc=0;
- document.getElementById('xferP').style.display='none'}
+ // the game menu: only what makes sense here, and a way out
+ for(const k of['list','main','exit'])pauseEl.querySelector(`[data-pm=${k}]`).style.display='none';
+ if(!document.getElementById('coLeave')){const b=document.createElement('button');b.id='coLeave';b.textContent='Leave the co-op test';b.onclick=()=>{setPause(false);leave()};pauseEl.querySelector('.pmenu').append(b)}}
 // two heroes cannot share one backpack, purse or "am I inside" flag: each reads their own
 function split(r){const packs=[carried(),matePack];let picks=r.pickups;Object.defineProperty(r,'pack',{get:()=>packs[cur===1?1:0],set(){}});Object.defineProperty(r,'gold',{get:()=>golds[cur===1?1:0],set:v=>{golds[cur===1?1:0]=v}});
  Object.defineProperty(r,'pickups',{get:()=>picks,set:v=>{picks=v;cur=-1}});matePack.push=it=>{Array.prototype.push.call(matePack,it);net.send({k:'got',it:enc(it,1e-4)});return matePack.length}}
@@ -183,7 +185,7 @@ lootBase=cls=>rules()?rand(Object.keys(BASES).filter(k=>!BASES[k].quest)):base.l
 lootItem=(d,cls,o)=>{if(!rules())return base.lootItem(d,cls,o);const own=save.cls;ctx=Math.random()<.5?1:0;try{return base.lootItem(d,ctx?mateHero.cls:own,o)}finally{ctx=0}}}
 
 /* ---- the game's own functions, changed while a co-op game runs ---- */
-{const base={frame,toast,fx,hurtPlayer,killPlayer,nextFloor,endRun,useItem,showFountain,tapWorld,abandonText};
+{const base={frame,toast,fx,hurtPlayer,killPlayer,nextFloor,endRun,useItem,showFountain,tapWorld};
 frame=now=>{if(!on){base.frame(now);return}requestAnimationFrame(frame);const dt=Math.min(.1,(now-last)/1000);last=now;if(!live)return;acc+=dt;
  while(acc>=STEP&&live){acc-=STEP;host?hostStep(STEP):guestStep(STEP)}
  const direct=net.mode==='direct';tickT+=dt;
@@ -201,8 +203,7 @@ endRun=(kind,pt)=>{if(!on){base.endRun(kind,pt);return}leave()};
 useItem=(p,k)=>{if(on&&(k==='scroll'||k==='reveal')){toast('Scrolls are off in the co-op test','#9ac0ff');return}base.useItem(p,k)};
 showFountain=sr=>{if(!on){base.showFountain(sr);return}toast('The fountain is off in the co-op test','#9ac0ff')};
 tapWorld=(tx,ty)=>{if(!on||host)return base.tapWorld(tx,ty);const fl=run.fl,p=run.players[0],by=(x,y)=>hyp(p.x-x-.5,p.y-y-.5)<=3.5;if(!p.alive)return false;
- for(const s of fl.secrets||[]){const d=s.door,f=s.fountain;if(tx===d.x&&ty===d.y&&by(d.x,d.y)&&fl.t[ty*fl.w+tx]===1||f&&Math.abs(tx-f.x)<=1&&Math.abs(ty-f.y)<=1&&by(f.x,f.y)){net.send({k:'tap',x:tx,y:ty});return true}}return false};
-abandonText=()=>{if(!on){base.abandonText();return}const b=document.getElementById('abandon');b.style.display='';b.textContent='Leave the co-op test'}}
+ for(const s of fl.secrets||[]){const d=s.door,f=s.fountain;if(tx===d.x&&ty===d.y&&by(d.x,d.y)&&fl.t[ty*fl.w+tx]===1||f&&Math.abs(tx-f.x)<=1&&Math.abs(ty-f.y)<=1&&by(f.x,f.y)){net.send({k:'tap',x:tx,y:ty});return true}}return false};}
 
 // name and health over the other hero, an arrow when they are off the screen, and how good the link is
 function overlay(){const r=run,p=r.players[0],q=r.players[1],v=G.view;if(!v)return;const x=v.ox+q.x*TS,y=v.oy+q.y*TS;X.save();X.textAlign='center';X.lineWidth=3;X.strokeStyle='#000';
