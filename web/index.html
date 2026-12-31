@@ -2145,7 +2145,7 @@ C.addEventListener('pointerdown',e=>{if(G.mode==='title'){e.preventDefault();TIT
  else if(input.atk===null&&y<L.joyTop)input.atk=e.pointerId;
  try{C.setPointerCapture(e.pointerId)}catch(_){}});
 /* A tap on the bag or pause opens a menu on pointerdown; stop that same touch from also clicking whatever button now sits under the finger. */
-C.addEventListener('touchend',e=>{if(G.inv||G.paused||G.mode==='title'||G.mode==='menu'||G.mode==='camp')e.preventDefault()},{passive:false});
+C.addEventListener('touchend',e=>{if(G.inv||G.paused||G.mode!=='play')e.preventDefault()},{passive:false});
 C.addEventListener('pointermove',e=>{if(input.joy&&input.joy.id===e.pointerId){const j=input.joy;j.x=e.clientX;j.y=e.clientY;j.far=Math.max(j.far||0,hyp(j.x-j.ox,j.y-j.oy))}});
 /* v143 (KRA): a quick tap of the movement thumb, without dragging, uses the nearest thing in reach: it opens a chest, or previews an item and a second tap picks it up. Walking away closes the preview. */
 const TAP_MS=250,TAP_PX=14,TAP_REACH=1;// v186 (KRA): 1 tile, centre to centre (.75 in v145); chests and items do not block movement
@@ -3340,13 +3340,16 @@ const SK_GRAY={};
 function skPic(k,m){/* gray and dim copies are made once */const id=k+m;let c=SK_GRAY[id];if(c||!SK_IMG.complete||!SK_IMG.naturalWidth)return c;c=SK_GRAY[id]=document.createElement('canvas');c.width=c.height=48;const g=c.getContext('2d'),[x,y]=SK_AT[k];g.drawImage(SK_IMG,x,y,48,48,0,0,48,48);
  if(m){const d=g.getImageData(0,0,48,48),a=d.data,sat=m==='off'?0:.6,br=m==='off'?.62:.74;for(let i=0;i<a.length;i+=4){const l=a[i]*.3+a[i+1]*.59+a[i+2]*.11;for(let j=0;j<3;j++)a[i+j]=(l+(a[i+j]-l)*sat)*br}g.putImageData(d,0,0)}return c}
 function artBtn(b,k,o){const im=skPic(k,o.off?'off':o.dim?'dim':'');
- circle(b.x,b.y,b.r,o.off?'#2a2626':'#17110d',null);circle(b.x,b.y,b.r-1,null,o.off?'#ff3b30':o.press?'#fff':'#b89a68',o.off?3:2);circle(b.x,b.y,24.5,null,'#000',2);
+ circle(b.x,b.y,b.r,o.off?'#2a2626':'#17110d',null);circle(b.x,b.y,b.r-1,null,o.rim||(o.off?'#ff3b30':o.press?'#fff':'#b89a68'),o.off&&!o.rim?3:2);circle(b.x,b.y,24.5,null,'#000',2);
  X.save();X.beginPath();X.arc(b.x,b.y,24,0,TAU);X.clip();X.imageSmoothingEnabled=false;if(im)X.drawImage(im,Math.round(b.x*2)/2-24,Math.round(b.y*2)/2-24,48,48);
  if(o.cd>0){X.fillStyle='rgba(0,0,0,.62)';X.beginPath();X.moveTo(b.x,b.y);X.arc(b.x,b.y,b.r,-Math.PI/2,-Math.PI/2+TAU*o.cd);X.closePath();X.fill()}
  if(o.press){X.fillStyle='rgba(255,255,255,.25)';X.fillRect(b.x-24,b.y-24,48,48)}X.restore();
  if(o.ch){const c=o.ch;if(c.have&&c.have<c.n&&!o.off){X.strokeStyle='#ffe6a8';X.lineWidth=3;X.beginPath();X.arc(b.x,b.y,b.r-1.5,-Math.PI/2,-Math.PI/2+TAU*(1-c.next/c.one));X.stroke()}/* rim fills while the next charge comes back */
   for(let i=0;i<c.n;i++)circle(b.x+(i-(c.n-1)/2)*13,b.y+b.r-3,4.5,i<c.have&&!o.off?'#ffd45c':'#2a221c','#000',2)}
  if(o.txt){X.font=`800 ${o.fs||18}px Inter,sans-serif`;X.textAlign='center';X.fillStyle='#fff';X.strokeStyle='#000';X.lineWidth=4;X.strokeText(o.txt,b.x,b.y+6);X.fillText(o.txt,b.x,b.y+6)}}
+/* empty skill slot: swallows taps until a tree skill is put on it */
+function emptyBtn(b){circle(b.x,b.y,b.r,'rgba(20,16,14,.5)');X.setLineDash([5,5]);circle(b.x,b.y,b.r-1,null,'rgba(255,230,190,.35)',1.5);X.setLineDash([]);
+ X.font='600 10px Inter,sans-serif';X.textAlign='center';X.fillStyle='rgba(239,226,204,.45)';X.fillText('EMPTY',b.x,b.y+4)}
 function roundBtn(b,draw){circle(b.x,b.y,b.r,'rgba(0,0,0,.5)','#a8957a',1.5);X.fillStyle='#efe2cc';draw(b.x,b.y)}
 /* minimap at (mx,my), ms wide; d scales the markers (the big tap-to-open map uses d>1) */
 function drawMap(r,p,mx,my,ms,d){X.fillStyle='rgba(0,0,0,.55)';X.fillRect(mx-4,my-4,ms+8,ms+8);X.imageSmoothingEnabled=false;const sc=ms/Math.max(r.fl.w,r.fl.h),mw=r.fl.w*sc,mh=r.fl.h*sc;mx+=(ms-mw)/2;my+=(ms-mh)/2;X.drawImage(mini.c,mx,my,mw,mh);
@@ -3394,9 +3397,7 @@ function hud(){const r=run,p=r.players[0],L=layout(),lv=save.lv[p.cls];
  X.font='800 13px Cinzel,serif';X.textAlign='center';X.fillStyle='#fff';X.fillText('ATTACK',L.atk.x,L.atk.y+5);
  p.skills.forEach((k,i)=>{if(!k)return;const S=SKILLS[k],b=L['s'+i],ch=skCharge(p,k),cd=ch.have?0:ch.next,off=!TR.usable(p,k);/* off, KRA: the weapon or shield it needs is not in hand */
   artBtn(b,k,{off,press:pr('s'+i),dim:cd>0||p.mana<S.cost,cd:off?0:Math.min(1,cd/ch.one),txt:!off&&cd>0?Math.ceil(cd):'',ch:S.ch?ch:null})});
- for(let i=0;i<3;i++){if(p.skills[i])continue;const b=L['s'+i];/* empty slot: swallows taps until a tree skill is put on it */
-  circle(b.x,b.y,b.r,'rgba(20,16,14,.5)');X.setLineDash([5,5]);circle(b.x,b.y,b.r-1,null,'rgba(255,230,190,.35)',1.5);X.setLineDash([]);
-  X.font='600 10px Inter,sans-serif';X.textAlign='center';X.fillStyle='rgba(239,226,204,.45)';X.fillText('EMPTY',b.x,b.y+4)}
+ for(let i=0;i<3;i++)if(!p.skills[i])emptyBtn(L['s'+i]);
  const u=L.ult,ready=p.ult>=100,uoff=!TR.usable(p,p.ultK);
  if(ready&&!uoff)circle(u.x,u.y,u.r+6+Math.sin(r.time*6)*2,'rgba(255,200,60,.25)');
  artBtn(u,p.ultK,{off:uoff,dim:!ready,txt:uoff||ready?'':Math.floor(p.ult)+'%',fs:14});
@@ -5190,7 +5191,7 @@ function pageIcon(v){const g=RUNES[STONE_SHAPE[((v|0)%7+7)%7]];return outline(ar
 /* ---------- world ---------- */
 const NF=16,FPS=12,PCX=HENGE.x,PCY=HENGE.y-.3;
 let built=false,LIST=[],GR=[],GROUND=null,MINI=null,STONES=[],LIGHTS=[],BLK=[],GBLK=[],TGT=[],GTGT=[],LC=null;
-const st={x:null,y:null,fx:1,moving:false,go:null,t:0,arm:true,rit:null,portalT:0,flash:[0,0,0,0,0,0,0],stuck:0,cx:0,cy:0,cur:null,boom:0,backT:0,bArm:true,late:null};
+const st={x:null,y:null,fx:1,face:{x:1,y:0},hero:null,dash:null,puffs:[],moving:false,go:null,t:0,arm:true,rit:null,portalT:0,flash:[0,0,0,0,0,0,0],stuck:0,cx:0,cy:0,cur:null,boom:0,backT:0,bArm:true,late:null};
 const BPX=26,BPY=22.6;// v138: where the portal back to the dungeon stands
 const blk=(x0,y0,x1,y1)=>BLK.push([x0,y0,x1,y1]),foot=(x,y,hw,hh)=>blk(x-hw,y-(hh||.4),x+hw,y);
 const SX0=38.4,SY0=28.3,ROAD=[[29,21.5,3],[24.5,18.9,4],[29.6,36.5,5],[35.6,36.5,6]];
@@ -5247,14 +5248,16 @@ const ALD={k:'aldric',x:FIRE.x+4.35,y:FIRE.y+1.5,r:1.7,hx:FIRE.x+3.4,hy:FIRE.y+.
 function nearest(){let b=null,bd=1e9;for(const t of targets()){const d=dist(t)/t.r;if(d<1&&d<bd){bd=d;b=t}}return b}
 const busy=()=>!sheetEl.classList.contains('hidden')||!campEl.classList.contains('hidden');
 function step(dt){if(!built)return;st.t+=dt;const c=readInput();let mx=c.mx,my=c.my;
- if(busy()){mx=my=0;st.go=null;input.joy=null}
+ if(busy()){mx=my=0;st.go=st.dash=null;input.joy=null}
+ for(const k in st.hero.scd)st.hero.scd[k]-=dt;for(const q of st.puffs)q.t-=dt;st.puffs=st.puffs.filter(q=>q.t>0);
  if(hyp(mx,my)>.15)st.go=null;
- else if(st.go){const g=st.go;if(g.t&&dist(g.t)<g.t.r*.8){st.go=null;use(g.t);mx=my=0}else{const dx=g.x-st.x,dy=g.y-st.y,d=hyp(dx,dy);if(d<.12){st.go=null;mx=my=0}else{mx=dx/d;my=dy/d}}}
+ else if(st.go){const g=st.go,dx=g.x-st.x,dy=g.y-st.y,d=hyp(dx,dy);if(d<.12){st.go=null;mx=my=0}else{mx=dx/d;my=dy/d}}
  const m=hyp(mx,my);if(m>1){mx/=m;my/=m}
  const sp=6.84*dt,ox=st.x,oy=st.y;
- if(m>.05){if(free(st.x+mx*sp,st.y))st.x+=mx*sp;if(free(st.x,st.y+my*sp))st.y+=my*sp;if(Math.abs(mx)>.15)st.fx=Math.sign(mx)}
+ if(m>.12)st.face={x:mx/m,y:my/m};if(st.dash)dashStep(dt);
+ else if(m>.05){if(free(st.x+mx*sp,st.y))st.x+=mx*sp;if(free(st.x,st.y+my*sp))st.y+=my*sp;if(Math.abs(mx)>.15)st.fx=Math.sign(mx)}
  const moved=hyp(st.x-ox,st.y-oy);st.moving=moved>.001;
- if(st.go){if(moved<sp*.25){st.stuck+=dt;if(st.stuck>.45){if(st.go.t&&dist(st.go.t)<st.go.t.r*1.15)use(st.go.t);st.go=null}}else st.stuck=0}else st.stuck=0;
+ if(st.go){if(moved<sp*.25){st.stuck+=dt;if(st.stuck>.45)st.go=null}else st.stuck=0}else st.stuck=0;
  // walking down the stairs asks before descending (once per visit to the steps)
  const onStairs=st.x>10.2&&st.x<14.8&&st.y<12.7;if(onStairs&&st.arm&&!busy()){st.arm=false;askEnter()}if(!onStairs&&st.y>13)st.arm=true;
  // stepping into the portal back asks first, once per visit
@@ -5264,6 +5267,26 @@ function step(dt){if(!built)return;st.t+=dt;const c=readInput();let mx=c.mx,my=c
  for(let k=0;k<7;k++)st.flash[k]=Math.max(0,st.flash[k]-dt);st.boom=Math.max(0,st.boom-dt*1.5);
  if(st.rit){st.rit.t+=dt;if(st.rit.t>=5){st.rit=null;save.camp.portal=true;st.portalT=0;st.boom=1;persist();uiNote('A portal tears open in the circle')}}
  if(save.camp.portal)st.portalT=Math.min(1,st.portalT+dt/1.4)}
+
+/* ---------- skills in camp (KRA) ----------
+   The attack and skill buttons show in camp too, but only movement skills work there; everything else is gray. They hurt nothing and cost no mana here; charges and cooldowns are the dungeon's.
+   A new movement skill needs a line here: d tiles far, sp tiles per second (no sp = teleport), back = away from where the hero faces. st.hero is made fresh on every enter(), for its buttons and cooldowns only. */
+const CAMP_MOVE={charge:{d:4.2,sp:15},roll:{d:3.1,sp:14},blink:{d:4.5},ws7:{d:3,sp:16},rb5:{d:4,sp:15,back:1},mf5:{d:4,sp:16,fire:1},ml5:{d:5,sp:22,bolt:1}};
+function campSkill(i){const h=st.hero,k=h.skills[i],M=CAMP_MOVE[k];if(!M||busy())return;
+ if(!TR.usable(h,k)){uiNote('Needs '+SK_NEED[NODE[k].tree.need][0]+' in hand');return}
+ if(st.dash){st.dash.next=i;return}/* as in the dungeon, a quick second tap waits for the first dash to finish */
+ const c=skCharge(h,k);if(!c.have)return;h.scd[k]=Math.max(0,h.scd[k]||0)+c.one;st.go=null;const s=M.back?-1:1,f={x:st.face.x*s,y:st.face.y*s};
+ if(M.sp){st.dash={vx:f.x*M.sp,vy:f.y*M.sp,t:M.d/M.sp,x0:st.x,y0:st.y,M};return}
+ st.puffs.push({k:'ring',x:st.x,y:st.y,rad:.7,t:.3,max:.3});
+ let x=st.x,y=st.y;for(let q=.1;q<=M.d;q+=.1){const a=st.x+f.x*q,b=st.y+f.y*q;if(!free(a,b))break;x=a;y=b}st.x=x;st.y=y;st.puffs.push({k:'ring',x,y,rad:.9,t:.3,max:.3})}
+function dashStep(dt){const d=st.dash,q=Math.min(dt,d.t),n=Math.ceil(hyp(d.vx,d.vy)*q/.1)||1,dx=d.vx*q/n,dy=d.vy*q/n;/* short steps, so a dash can't jump over a fence */
+ for(let i=0;i<n;i++){if(free(st.x+dx,st.y))st.x+=dx;if(free(st.x,st.y+dy))st.y+=dy}
+ if(d.M.fire)st.puffs.push({k:'fire',x:st.x,y:st.y,t:1.2,max:1.2,s:Math.random()*99|0});
+ if((d.t-=dt)<=0){st.dash=null;if(d.M.bolt)st.puffs.push({k:'bolt',x:d.x0,y:d.y0,x2:st.x,y2:st.y,t:.2,max:.2,s:Math.random()*99|0});if(d.next!=null)campSkill(d.next)}}
+function skillBtns(L){const h=st.hero,gray={off:1,rim:'#5e5751'};
+ for(let i=0;i<3;i++){const k=h.skills[i],b=L['s'+i];if(!k){emptyBtn(b);continue}if(!CAMP_MOVE[k]){artBtn(b,k,gray);continue}
+  const c=skCharge(h,k),off=!TR.usable(h,k),cd=c.have?0:c.next;artBtn(b,k,{off,press:input.press['s'+i]>0,dim:cd>0,cd:off?0:Math.min(1,cd/c.one),txt:!off&&cd>0?Math.ceil(cd):'',ch:SKILLS[k].ch?c:null})}
+ artBtn(L.ult,h.ultK,gray);for(const k in input.press)input.press[k]-=1/60}
 
 /* ---------- interactions ---------- */
 function sheet(html){input.joy=null;st.go=null;sheetEl.innerHTML=`<div class="backdrop" data-close="1"></div><div class="sheet">${html}</div>`;sheetEl.classList.remove('hidden')}
@@ -5297,7 +5320,7 @@ const ELDER=[['who','Who are you?','“Someone who stayed. I keep the fire and t
  ['stones','What are the standing stones?','“Seven stones, seven marks, and a circle drawn in old blood. The pages that wake them were torn from a book and scattered below. Find one, bring it to its stone.”'],
  ['graves','Whose graves are those?','“Every soul who falls below gets a stone out there. I tend them. Try not to give me more work.”'],
  ['help','Remind me how things work','TUT']];
-const TUT=()=>`<p class="help">Drag on the left of the screen to walk. Tap anything to walk over and use it, or press the round button when you are close.</p>
+const TUT=()=>`<p class="help">Drag on the left of the screen to walk. When you are close to something, tap it or press the big round button to use it.</p>
 <p class="help">The smith trades gear and supplies, and sells upgrades. What you bring back stays in your backpack until you put it in the stash chest. The stairs in the old mound lead down into the Labyrinth.</p>
 <p class="help">${isHC()?'You have one life. Die below and it is over: levels, gear, backpack and upgrades all go with you. Only the hardcore stash and banked gold stay.':"Die below and you lose everything you carried. Only the stash, banked gold and your hero's levels are safe."} Escape with a scroll or through a blue portal. Either one lets you go back once, to the very spot you left.</p>`;
 function talk(q){const first=!save.camp.met;
@@ -5322,7 +5345,7 @@ function click(e){const fs=e.target.closest('[data-fstep]');if(fs){setPick(pickN
  if(a==='d1'||a==='deep'||a==='pick'||a==='back'){if(a==='back'&&!heldRun()){closeSheet();return true}closeSheet();save.camp.portal=false;st.portalT=0;// v75: the portal closes when you leave camp; touch a stone to call it again
  if(save.opt.landscape)tryLandscape();G.mode='play';input.joy=null;input.atk=null;input.acts=[];campMsg='';if(a==='back')resumeRun();else newRun(a==='pick'?pickN:a==='deep'?save.deep[save.cls]:1);return true}
  return false}
-function enter(from,msg,cls){build();buildGraves();if(st.x==null)save.camp.portal=false;campEl.classList.add('hidden');closeSheet();G.mode='town';G.paused=false;input.joy=null;input.atk=null;input.acts=[];st.go=null;
+function enter(from,msg,cls){build();buildGraves();if(st.x==null)save.camp.portal=false;campEl.classList.add('hidden');closeSheet();G.mode='town';G.paused=false;input.joy=null;input.atk=null;input.acts=[];st.go=st.dash=null;st.puffs=[];st.hero=makePlayer(save.cls);applyStats(st.hero);
  if(from==='run'||st.x==null){if(from==='run'){st.x=12.5;st.y=14.6}else{st.x=32.5;st.y=30.4}st.fx=1;st.arm=from!=='run';st.cx=st.x;st.cy=st.y-.6}
  st.late=null;if(from==='run'&&heldRun()){st.x=BPX;st.y=BPY+.1;st.go={x:BPX,y:BPY+1.3};st.stuck=0;st.arm=true;st.bArm=false;st.backT=0;st.cx=st.x;st.cy=st.y-.6;st.late={msg,t:1.1};msg=''}// step out of the portal, then the summary
  st.portalT=save.camp.portal?1:0;st.rit=null;
@@ -5336,11 +5359,13 @@ function pointer(e){const L=layout(),x=e.clientX,y=e.clientY;
  if(inC(L.pause,x,y)){openMenu('menu');return}
  if(inC(L.bag,x,y)){openMenu('gear');return}
  if(inC(L.atk,x,y)){if(st.cur)use(st.cur);return}
+ for(let i=0;i<3;i++)if(inC(L['s'+i],x,y)){if(CAMP_MOVE[st.hero.skills[i]])input.press['s'+i]=.15;campSkill(i);return}
+ if(inC(L.ult,x,y))return;
+ /* KRA: a tap never walks the hero. It uses a thing already in reach; touches on the movement button always steer */
  const wx=(x-st.ox)/TS,wy=(y-st.oy)/TS;let tg=null,bd=1e9;
- for(const t of targets()){const d=hyp(wx-t.hx,wy-t.hy)/t.hr;if(d<1&&d<bd){bd=d;tg=t}}
- if(tg){st.go={x:tg.x,y:tg.y,t:tg};st.stuck=0;return}
- if(!input.joy&&x<W*.55&&y<L.joyTop){input.joy={id:e.pointerId,ox:x,oy:y,x,y};try{C.setPointerCapture(e.pointerId)}catch(_){}return}
- st.go={x:wx,y:wy};st.stuck=0}
+ if(!onMoveBtn(L,x,y))for(const t of targets()){const d=hyp(wx-t.hx,wy-t.hy)/t.hr;if(d<1&&d<bd&&dist(t)<t.r){bd=d;tg=t}}
+ if(tg){use(tg);return}
+ if(!input.joy&&x<W*.55&&y<L.joyTop){input.joy={id:e.pointerId,ox:x,oy:y,x,y};try{C.setPointerCapture(e.pointerId)}catch(_){}}}
 
 /* ---------- drawing ---------- */
 function bolt(x0,y0,x1,y1,R){let p=[[x0,y0],[x1,y1]];for(let n=0;n<5;n++){const q=[];for(let i=0;i<p.length-1;i++){const[a,b]=p[i],[c,d]=p[i+1],l=hyp(c-a,d-b)||1,o=(R()-.5)*l*.38;q.push(p[i],[(a+c)/2-(d-b)/l*o,(b+d)/2+(c-a)/l*o])}q.push(p[p.length-1]);p=q}return p}
@@ -5353,6 +5378,7 @@ function render(){if(!built)return;const s=TS/WP,f=Math.floor(st.t*FPS)%NF,t=st.
  const D=LIST.concat(GR);
  D.push({base:st.y,draw:()=>{const SP=SPR[composeHero(save.cls,save.gear[save.cls],1)],sc=s*1.25,x=ox+st.x*TS,y=oy+st.y*TS;
   X.fillStyle='rgba(0,0,0,.38)';X.beginPath();X.ellipse(x,y-sc,(SP.sw||SP.w)*sc*.3,(SP.sw||SP.w)*sc*.09,0,0,TAU);X.fill();
+  if(st.dash){X.globalAlpha=.3;for(let k=1;k<=3;k++)blit(SP.frames[0],x-st.dash.vx*k*.02*TS,y-st.dash.vy*k*.02*TS,sc,st.fx<0);X.globalAlpha=1}
   const fr=st.moving?1+Math.floor(t*9)%4:0;blit(SP.frames[fr],x,y+(!st.moving&&Math.floor(t*2)%2?Math.round(sc):0),sc,st.fx<0)}});
  D.push({base:27.25,draw:()=>CAMPART.smith(ox+44.45*TS,oy+26.75*TS,s/2,t)});
  if(CASTLE.inCamp())D.push({base:FIRE.y+1.9,draw:()=>CASTLE.spr('aldric',Math.sin(t*1.1)>.6?'sit':'sit',ox+ALD.hx*TS,oy+(FIRE.y+1.5)*TS,1.25,true)});
@@ -5389,6 +5415,7 @@ function render(){if(!built)return;const s=TS/WP,f=Math.floor(st.t*FPS)%NF,t=st.
   if(rt>2)for(let k=0;k<7;k++)if(R()<(rt-2)/3){const a=S[k];strokeBolt(bolt(ox+a.tipX*TS,oy+a.tipY*TS,ox+PCX*TS,oy+(PCY-1.2)*TS,R),w*1.2)}
   if(R()<.18){X.fillStyle='rgba(255,225,140,.10)';X.fillRect(0,0,W,H)}}
  if(st.boom>0){X.fillStyle=`rgba(255,${Math.round(50+90*st.boom)},${Math.round(25+60*st.boom*st.boom)},${st.boom*.5})`;X.fillRect(0,0,W,H)}
+ for(const q of st.puffs){const x=ox+q.x*TS,y=oy+q.y*TS,u=q.t/q.max;if(q.k==='ring')circle(x,y-.3*TS,q.rad*TS*(1-u*.7),null,`rgba(184,138,255,${u})`,3);else if(q.k==='bolt')strokeBolt(bolt(x,y-.5*TS,ox+q.x2*TS,oy+(q.y2-.5)*TS,rng(q.s)),2);else{const c=flame(9,10,Math.floor(t*14)/14,q.s);X.globalAlpha=Math.min(1,u*2);X.drawImage(c,Math.round(x-4.5*s),Math.round(y-9*s),9*s,10*s);X.globalAlpha=1}}
  X.globalCompositeOperation='source-over';
  // name tags near the hero
  X.font='600 11px Inter,sans-serif';X.textAlign='center';
@@ -5410,9 +5437,9 @@ function hud(){const L=layout(),cls=save.cls,lv=save.lv[cls],c=CLASSES[cls],w=sa
  // move stick
  if(input.joy){const j=input.joy;circle(j.ox,j.oy,55,'rgba(255,255,255,.08)','rgba(255,255,255,.3)',2);let dx=j.x-j.ox,dy=j.y-j.oy,m=hyp(dx,dy);if(m>55){dx*=55/m;dy*=55/m}circle(j.ox+dx,j.oy+dy,24,'rgba(255,255,255,.35)')}
  else{const jh=L.joyHint||{x:100,y:L.joyTop-80};circle(jh.x,jh.y,55,null,'rgba(255,255,255,.12)',2);X.font='12px Inter,sans-serif';X.fillStyle='rgba(255,255,255,.3)';X.fillText('MOVE',jh.x,jh.y+4)}
- // context button: no attacking in camp, it uses whatever is near
- const b=L.atk,q=st.cur;circle(b.x,b.y,b.r,q?'rgba(90,70,140,.55)':'rgba(0,0,0,.3)',q?'rgba(255,230,190,.6)':'rgba(255,230,190,.2)',2);
- X.font='800 13px Cinzel,serif';X.fillStyle=q?'#fff':'rgba(255,255,255,.3)';X.fillText(q?q.label:'·',b.x,b.y+5)}
+ // no attacking in camp: Attack is gray, and turns into the use button next to something
+ skillBtns(L);const b=L.atk,q=st.cur;circle(b.x,b.y,b.r,q?'rgba(90,70,140,.55)':'rgba(70,66,64,.45)',q?'rgba(255,230,190,.6)':'#5e5751',2);
+ X.font='800 13px Cinzel,serif';X.textAlign='center';X.fillStyle=q?'#fff':'rgba(200,194,188,.5)';X.fillText(q?q.label:'ATTACK',b.x,b.y+5)}
 return{enter,step,render,pointer,click,flame,testGlyphs,pageIcon,use:()=>{if(st.cur)use(st.cur)},_st:st,_S:STONES};
 })();
 
