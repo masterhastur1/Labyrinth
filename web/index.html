@@ -531,6 +531,7 @@ const HORDE_N=6,NO_HORDE=AFFIXES.filter(a=>a!=='Horde');
 // elites stay a minority: about 5% on floor 1, at most 16% deep down (Infested floors x1.8)
 const eliteChance=d=>Math.min(.16,.05+.003*d);
 // Champion packs (v150, KRA): 45% per floor from floor 3, 72.5% after one floor without, 100% after two. A floor with one has 1 in 3 for a second, never more than two.
+const DOOR_WAY=[24,14],STAIR_GAP=25,TRIES=40;// v266: tiles of walking between a safe room's two doors (the second if the first can't be had), tiles between the two stairs, layouts tried before the rules give way
 const PACK_ODDS=.45,PACK_TWO=1/3,PACK_GAP=2;
 // A champion counts as having at least a Skeleton's base health, so a Wisp, Bat or Imp doesn't fall over at once (v174)
 const CHAMP_HP=18;
@@ -841,9 +842,23 @@ function bfs(fl,sources,maxD){const n=fl.w*fl.h,d=new Int16Array(n).fill(-1),q=n
  while(h<tl){const i=q[h++],di=d[i];if(maxD&&di>=maxD)continue;const x=i%fl.w,y=(i/fl.w)|0;
   for(const D of DIRS){const j=(y+D[1])*fl.w+x+D[0];if(fl.t[j]===0&&d[j]<0){d[j]=di+1;q[tl++]=j}}}
  return d}
+// digs a 2 wide hallway from safe room s out to the closest floor that good(tile) accepts, with few turns and touching nothing else on the way. Returns its two door tiles, or null.
+function digDoor(t,W,H,s,good){const N=W*H,cost=new Int32Array(N*4).fill(1e9),from=new Int32Array(N*4).fill(-1),B=[];
+ const add=(k,c,f)=>{if(c<cost[k]){cost[k]=c;from[k]=f;(B[c]=B[c]||[]).push(k)}},DX=[0,0,-1,1],DY=[-1,1,0,0];
+ const own=(x,y)=>x>=s.x&&x<s.x+s.w&&y>=s.y&&y<s.y+s.h,ring=(x,y)=>x>=s.x-1&&x<=s.x+s.w&&y>=s.y-1&&y<=s.y+s.h;
+ // the 2x2 block with its top left at x,y: 0 = blocked, 1 = solid rock all round, 2 = comes out on good floor
+ const look=(x,y,st)=>{if(x<2||y<2||x>W-4||y>H-4)return 0;for(let b=0;b<2;b++)for(let a=0;a<2;a++)if(t[(y+b)*W+x+a]!==1||!st&&ring(x+a,y+b))return 0;
+  let v=1;for(const[a,b,c,d]of[[x,y-1,x+1,y-1],[x,y+2,x+1,y+2],[x-1,y,x-1,y+1],[x+2,y,x+2,y+1]]){if(st&&(own(a,b)||own(c,d)))continue;const i=b*W+a,j=d*W+c,p=t[i]!==1,q=t[j]!==1;if(!p&&!q)continue;if(!p||!q||!good(i)||!good(j))return 0;v=2}return v};
+ for(let x=s.x;x<s.x+s.w-1;x++){if(look(x,s.y-2,1))add((s.y-2)*W+x,1,-1);if(look(x,s.y+s.h,1))add(N+(s.y+s.h)*W+x,1,-1)}
+ for(let y=s.y;y<s.y+s.h-1;y++){if(look(s.x-2,y,1))add(2*N+y*W+s.x-2,1,-1);if(look(s.x+s.w,y,1))add(3*N+y*W+s.x+s.w,1,-1)}
+ for(let c=1;c<B.length;c++)for(const k of B[c]||[]){if(cost[k]!==c)continue;const d=k/N|0,i=k%N,x=i%W,y=i/W|0;
+  if(look(x,y,from[k]<0)===2){let q=k,i0=i,d0=d;while(q>=0){i0=q%N;d0=q/N|0;for(const o of[0,1,W,W+1])t[i0+o]=0;q=from[q]}
+   const x0=i0%W,y0=i0/W|0;return d0<2?[0,1].map(a=>({x:x0+a,y:d0?y0:y0+1})):[0,1].map(a=>({x:d0===2?x0+1:x0,y:y0+a}))}
+  for(let e=0;e<4;e++){if(e!==d&&(e>>1)===(d>>1))continue;const u=x+DX[e],v=y+DY[e];if(look(u,v,0))add(e*N+v*W+u,c+(e===d?1:5),k)}}
+ return null}
 // shuffles with a fixed number of rolls. sort(()=>R()-.5) is not safe here: the browser may compare a different number of times on the next build of the same seed
 function shuffle(a,R){for(let i=a.length-1;i>0;i--){const j=Math.floor(R()*(i+1)),q=a[i];a[i]=a[j];a[j]=q}return a}
-function genFloor(seed,depth,boss,cond,noSecret){
+function genFloor(seed,depth,boss,cond,noSecret,tries=0){const again=()=>genFloor(seed+1,depth,boss,cond,noSecret,tries+1);
  const R=rng(seed),FW=110,FH=110,SAFE_N=SAFE_ROOMS,t=new Uint8Array(FW*FH).fill(1),ri=(a,b)=>a+Math.floor(R()*(b-a+1));
  const rooms=[],maxRooms=3*(7+Math.min(depth,8));
  // v65 (KRA): boss floors get one much larger lair room (15-19 x 13-16), placed first so it always fits
@@ -851,7 +866,7 @@ function genFloor(seed,depth,boss,cond,noSecret){
  for(let i=0;i<900&&rooms.length<maxRooms;i++){const w=ri(5,11),h=ri(5,10),x=ri(2,FW-w-3),y=ri(2,FH-h-3);
   if(rooms.some(r=>x<r.x+r.w+2&&x+w+2>r.x&&y<r.y+r.h+2&&y+h+2>r.y))continue;
   rooms.push({x,y,w,h,cx:Math.floor(x+w/2),cy:Math.floor(y+h/2)})}
- if(rooms.length<3)return genFloor(seed+1,depth,boss,cond,noSecret);
+ if(rooms.length<3)return again();
  if(lairR){rooms.shift();rooms.splice(1,0,lairR)}// never rooms[0], which becomes a safe room
  const carve=(x,y)=>{if(x>0&&y>0&&x<FW-1&&y<FH-1)t[y*FW+x]=0};
  rooms.forEach(r=>{for(let y=r.y;y<r.y+r.h;y++)for(let x=r.x;x<r.x+r.w;x++)carve(x,y)});
@@ -863,36 +878,62 @@ function genFloor(seed,depth,boss,cond,noSecret){
  const conn=[rooms[0]];
  for(let i=1;i<rooms.length;i++){let best=conn[0],bd=1e9;for(const c of conn){const d=Math.abs(c.cx-rooms[i].cx)+Math.abs(c.cy-rooms[i].cy);if(d<bd){bd=d;best=c}}corridor(rooms[i],best);conn.push(rooms[i])}
  for(let k=0;k<2+Math.floor(rooms.length/4);k++)corridor(rooms[ri(0,rooms.length-1)],rooms[ri(0,rooms.length-1)]);
- // Safe rooms: SAFE_N rooms spread far apart. Each gets exactly one entrance: keep the opening that leaves
+ // Safe rooms: SAFE_N rooms spread far apart. First each gets one main door: keep the opening that leaves
  // the most of the map reachable, wall up the others, then drop anything that got cut off.
- const safes=[rooms[0]];while(safes.length<Math.min(SAFE_N,rooms.length-3)){let b=null,bd=-1;for(const r of rooms){if(safes.includes(r)||r.lair)continue;const d=Math.min(...safes.map(q=>Math.abs(q.cx-r.cx)+Math.abs(q.cy-r.cy)));if(d>bd){bd=d;b=r}}safes.push(b)}
- const doorsAll=[];
+ const safes=[rooms[0]];while(safes.length<Math.min(SAFE_N,rooms.length-3)){let b=null,bd=-1;for(const r of rooms){if(safes.includes(r)||r.lair)continue;const d=Math.min(...safes.concat(lairR||[]).map(q=>Math.abs(q.cx-r.cx)+Math.abs(q.cy-r.cy)));/* away from the boss lair too (v266) */if(d>bd){bd=d;b=r}}safes.push(b)}
+ const doorsAll=[],ringsOf=[];let nDoor=0;// a door's g is its own number (doorsOpen), s its safe room
  for(let g=0;g<safes.length;g++){const s0=safes[g],inS=(x,y)=>x>=s0.x&&x<s0.x+s0.w&&y>=s0.y&&y<s0.y+s0.h;
   const ring=[];for(let y=s0.y-1;y<=s0.y+s0.h;y++)for(let x=s0.x-1;x<=s0.x+s0.w;x++)if(!inS(x,y)&&t[y*FW+x]===0)ring.push({x,y});
   const seen=new Set(),clusters=[];
   for(const p of ring){if(seen.has(p.y*FW+p.x))continue;const c=[],q=[p];seen.add(p.y*FW+p.x);
    while(q.length){const a=q.pop();c.push(a);for(const b of ring){const kb=b.y*FW+b.x;if(!seen.has(kb)&&Math.abs(a.x-b.x)+Math.abs(a.y-b.y)===1){seen.add(kb);q.push(b)}}}clusters.push(c)}
-  if(!clusters.length)return genFloor(seed+1,depth,boss,cond,noSecret);
+  if(!clusters.length)return again();
   let door=null,bs=-1e9;
   for(const c of clusters){const tt=t.slice();for(const o of clusters)if(o!==c)for(const p of o)tt[p.y*FW+p.x]=1;
    const d=bfs({w:FW,h:FH,t:tt},[[s0.cx,s0.cy]]);let n=0;for(let i=0;i<d.length;i++)if(d[i]>=0)n++;
    const sc=n-(c.length>3?1e5:0);if(sc>bs){bs=sc;door=c}}
-  if(door.length>3)return genFloor(seed+1,depth,boss,cond,noSecret);
+  if(door.length>3)return again();
   for(const o of clusters)if(o!==door)for(const p of o)t[p.y*FW+p.x]=1;
-  door.forEach(p=>doorsAll.push({x:p.x,y:p.y,g}))}
+  door.forEach(p=>doorsAll.push({x:p.x,y:p.y,g:nDoor,s:g}));nDoor++;ringsOf.push(clusters.filter(c=>c!==door))}
  const reach=bfs({w:FW,h:FH,t},[[safes[0].cx,safes[0].cy]]);for(let i=0;i<t.length;i++)if(t[i]===0&&reach[i]<0)t[i]=1;
- if(safes.some(r=>reach[r.cy*FW+r.cx]<0))return genFloor(seed+1,depth,boss,cond,noSecret);
- const live=rooms.filter(r=>reach[r.cy*FW+r.cx]>=0);if(live.length<safes.length+4)return genFloor(seed+1,depth,boss,cond,noSecret);
+ if(safes.some(r=>reach[r.cy*FW+r.cx]<0))return again();
+ const live=rooms.filter(r=>reach[r.cy*FW+r.cx]>=0);if(live.length<safes.length+4)return again();
  rooms.length=0;rooms.push(...live);
+ // v266 (KRA): every safe room has two doors that lead different ways, so none is a dead end. The second one is another old opening, or a new hallway dug
+ // through solid rock. Where it comes out is at least DOOR_WAY tiles of walking from the main door without crossing a safe room or the boss lair, and closest to another room.
+ for(let g=0;g<safes.length;g++){const s0=safes[g],W2=t.slice(),block=(q,m)=>{for(let y=q.y-m;y<q.y+q.h+m;y++)for(let x=q.x-m;x<q.x+q.w+m;x++)W2[y*FW+x]=1};
+  safes.forEach(q=>block(q,0));if(lairR)block(lairR,0);
+  const main=doorsAll.filter(d=>d.s===g),D=bfs({w:FW,h:FH,t:W2},main.map(d=>[d.x,d.y]));
+  for(const q of safes)for(let y=q.y-1;y<=q.y+q.h;y++)for(let x=q.x-1;x<=q.x+q.w;x++)D[y*FW+x]=-1;// never come out on another safe room's door
+  // near[i]: the room closest to tile i on foot
+  const near=new Int16Array(FW*FH).fill(-1),Q=[];rooms.forEach((q,n)=>{if(safes.includes(q)||q===lairR)return;for(let y=q.y;y<q.y+q.h;y++)for(let x=q.x;x<q.x+q.w;x++)if(W2[y*FW+x]===0){near[y*FW+x]=n;Q.push(y*FW+x)}});
+  for(let k=0;k<Q.length;k++)for(const d of DIRS){const j=Q[k]+d[1]*FW+d[0];if(W2[j]===0&&near[j]<0){near[j]=near[Q[k]];Q.push(j)}}
+  const home=near[main[0].y*FW+main[0].x];if(home<0)return again();
+  let two=null;for(const way of DOOR_WAY){const good=i=>D[i]>=way&&near[i]>=0&&near[i]!==home;
+   const old=shuffle(ringsOf[g].filter(c=>c.length>1&&c.length<4&&c.every(p=>(p.x>=s0.x&&p.x<s0.x+s0.w)&&p.y===c[0].y||(p.y>=s0.y&&p.y<s0.y+s0.h)&&p.x===c[0].x)&&c.every(p=>{const i=p.y*FW+p.x+(p.y<s0.y?-FW:p.y>=s0.y+s0.h?FW:p.x<s0.x?-1:1);return t[i]===0&&good(i)})),R);
+   if(old.length){two=old[0];break}
+   two=digDoor(t,FW,FH,s0,good);if(two)break}
+  if(!two)return again();
+  two.forEach(p=>{t[p.y*FW+p.x]=0;doorsAll.push({x:p.x,y:p.y,g:nDoor,s:g})});nDoor++}
  const fl={w:FW,h:FH,t,rooms,safes};
  const start=safes[Math.floor(R()*safes.length)];fl.start={x:start.cx,y:start.cy};
  const dist=bfs(fl,[[start.cx,start.cy]]);
  const others=rooms.filter(r=>!safes.includes(r));
- let far=others[0],fd=-1;for(const r of others){const d=dist[r.cy*FW+r.cx];if(d>fd){fd=d;far=r}}
- fl.stairs={x:far.cx,y:far.cy};fl.stairsList=[fl.stairs];
- // a second staircase on big floors: well away from the start and from the first staircase
- {let b=null,bd=-1;for(const r of others){if(r===far)continue;const d=dist[r.cy*FW+r.cx];if(d<fd*.45)continue;const sep=Math.abs(r.cx-far.cx)+Math.abs(r.cy-far.cy);if(sep>bd){bd=sep;b=r}}if(b&&bd>=20)fl.stairsList.push({x:b.cx,y:b.cy})}
- fl.doors=doorsAll.map(p=>{t[p.y*FW+p.x]=2;return p});fl.doorsOpen=safes.map(()=>false);
+ // roomSteps: for each room, the fewest rooms entered on the way from room a (2 rooms between = 3 steps)
+ const roomAt=new Int16Array(FW*FH),markRooms=()=>{roomAt.fill(-1);rooms.forEach((r,n)=>{for(let y=r.y;y<r.y+r.h;y++)for(let x=r.x;x<r.x+r.w;x++)roomAt[y*FW+x]=n})};markRooms();
+ const roomSteps=a=>{const d=new Int16Array(FW*FH).fill(-1),out=new Map([[a,0]]);let cur=[a.cy*FW+a.cx];d[cur[0]]=0;
+  for(let n=0;cur.length;n++){const next=[];for(let h=0;h<cur.length;h++){const i=cur[h];if(d[i]>=0&&d[i]<n)continue;d[i]=n;const q=roomAt[i];if(q>=0&&!out.has(rooms[q]))out.set(rooms[q],n);
+    for(const D of DIRS){const j=i+D[1]*FW+D[0];if(t[j]===1||d[j]>=0)continue;if(roomAt[j]>=0&&roomAt[j]!==q)next.push(j);else{d[j]=n;cur.push(j)}}}cur=next}
+  return out};
+ // v266 (KRA): stairs are in random rooms, never near each other and never within 2 rooms of a safe room: at least PACK_GAP other rooms between on every walking route.
+ // A layout without room for that is thrown away; after TRIES of those the gap shrinks instead, so a floor always has stairs. A boss lair holds the only stairs of its floor and keeps the same distance.
+ const fromSafe=safes.map(roomSteps),safeGap=r=>Math.min(...fromSafe.map(m=>m.get(r)))-1;
+ let far=null,far2=null;for(let gap=PACK_GAP;gap>=0&&!far2;gap--){const L=shuffle(others.filter(r=>safeGap(r)>=gap),R);
+  for(const a of L){const m=roomSteps(a),b=L.find(r=>r!==a&&m.get(r)>gap&&Math.hypot(r.cx-a.cx,r.cy-a.cy)>=STAIR_GAP);if(b){far=a;far2=b;break}}
+  if(!far2&&!boss&&tries<TRIES)return again()}
+ if(!far)far=others[Math.floor(R()*others.length)];
+ fl.stairs={x:far.cx,y:far.cy};fl.stairsList=[fl.stairs];if(far2)fl.stairsList.push({x:far2.cx,y:far2.cy});
+ fl.doors=doorsAll.map(p=>{t[p.y*FW+p.x]=2;return p});fl.doorsOpen=Array(nDoor).fill(false);
  fl.curse=!boss&&depth>=3&&R()<Math.min(.45,.2+.01*depth)?['dark','horde','frenzy','nest'][ri(0,3)]:null;
  fl.portal=null;
  if(!boss&&R()<portalChance(depth)){fl.portal={x:far.cx+(far.w>6?2:-1),y:far.cy};if(t[fl.portal.y*FW+fl.portal.x])fl.portal={x:far.cx,y:far.cy-1}}
@@ -900,7 +941,7 @@ function genFloor(seed,depth,boss,cond,noSecret){
  if(boss){fl.boss=boss;fl.locked=true;
   const seeT=(ax,ay,bx,by)=>{const d=Math.hypot(bx-ax,by-ay),n=Math.ceil(d/.3);for(let i=1;i<n;i++){if(t[Math.floor(ay+(by-ay)*i/n)*FW+Math.floor(ax+(bx-ax)*i/n)]===1)return false}return true};
   const pts=r=>[[r.cx+.5,r.cy+.5],[r.x+.5,r.y+.5],[r.x+r.w-.5,r.y+.5],[r.x+.5,r.y+r.h-.5],[r.x+r.w-.5,r.y+r.h-.5]];
-  const hidden=r=>safes.every(sr=>{const sp=pts(sr).concat(fl.doors.filter(d=>d.g===safes.indexOf(sr)).map(d=>[d.x+.5,d.y+.5]));return pts(r).every(([ax,ay])=>sp.every(([bx,by])=>!seeT(ax,ay,bx,by)))&&Math.abs(r.cx-sr.cx)+Math.abs(r.cy-sr.cy)>16});
+  const hidden=r=>safes.every(sr=>{const sp=pts(sr).concat(fl.doors.filter(d=>d.s===safes.indexOf(sr)).map(d=>[d.x+.5,d.y+.5]));return pts(r).every(([ax,ay])=>sp.every(([bx,by])=>!seeT(ax,ay,bx,by)))&&Math.abs(r.cx-sr.cx)+Math.abs(r.cy-sr.cy)>16});
   const cand=others.filter(r=>r.w>=6&&r.h>=6&&hidden(r)&&dist[r.cy*FW+r.cx]>0);
   // v64 (KRA): the boss room gets exactly one way in, a big arched door (2 tiles) on its top or bottom wall, and the floor's only stairs sit inside it.
   const order=(lairR&&others.includes(lairR)?[lairR]:[]).concat(shuffle(cand.filter(r=>r!==lairR),R)).concat(others.filter(r=>r!==lairR&&!cand.includes(r)&&r.w>=5&&r.h>=5&&dist[r.cy*FW+r.cx]>0));
@@ -918,13 +959,13 @@ function genFloor(seed,depth,boss,cond,noSecret){
   if(lairR&&others.includes(lairR)&&!tryRoom(lairR)){const inSafe=i=>safes.some(s=>{const x=i%FW,y=(i/FW)|0;return x>=s.x-1&&x<=s.x+s.w&&y>=s.y-1&&y<=s.y+s.h});
    const dig=dir=>{const x=lairR.cx;let y=dir>0?lairR.y+lairR.h:lairR.y-1;const path=[];while(y>1&&y<FH-2){const i=y*FW+x,I=[i,i+1,i+2];if(I.some(j=>t[j]===2||inSafe(j)))return false;if(I.some(j=>t[j]===0)){if(!path.length)return false;for(const q of path)t[q]=0;return true}path.push(...I);y+=dir}return false};
    if(dig(1)||dig(-1))tryRoom(lairR)}
-  if(lairR&&!sel)return genFloor(seed+1,depth,boss,cond,noSecret);// rare: no workable lair on this layout, try the next one
+  if(lairR&&!sel)return again();// rare: no workable lair on this layout, try the next one
   if(!sel)for(const top of[false,true]){for(const r0 of order){const s=sealTry(r0,top);if(s){bossRoom=r0;sel=s;break}}if(sel)break}// a bottom-wall door (approached from below, facing the hero) wherever possible
-  if(!sel)return genFloor(seed+1,depth,boss,cond,noSecret);
+  if(!sel)return again();
   for(const o of sel.cl)if(o!==sel.c)for(const p of o)t[p.y*FW+p.x]=1;
   {const tt=t.slice();for(let i=0;i<tt.length;i++)if(tt[i]===2)tt[i]=0;const re=bfs({w:FW,h:FH,t:tt},[[fl.start.x,fl.start.y]]);for(let i=0;i<t.length;i++)if(t[i]===0&&re[i]<0)t[i]=1;
    const keep=r=>re[r.cy*FW+r.cx]>=0;for(const a of[rooms,others]){const k=a.filter(keep);a.length=0;a.push(...k)}}
-  if(others.length<5)return genFloor(seed+1,depth,boss,cond,noSecret);
+  if(others.length<5)return again();
   const bc=sel.c,bw=bc.length,bx=Math.min(...bc.map(p=>p.x)),by=bc[0].y,bottom=by===bossRoom.y+bossRoom.h;
   fl.bossDoor={x:bx,y:by,w:bw,k:bw===3?1.6:1.3,bottom,open:false,ask:0,room:{x:bossRoom.x,y:bossRoom.y,w:bossRoom.w,h:bossRoom.h}};for(let k=0;k<bw;k++)t[by*FW+bx+k]=2;
   // stairs in a far corner, the boss waiting in the dark at the far end, well out of sight of the door
@@ -946,6 +987,11 @@ function genFloor(seed,depth,boss,cond,noSecret){
     if(busy.some(q=>q.x>x-3&&q.x<x+w+2&&q.y>y-3&&q.y<y+h+2))continue;
     let ok=true;for(let v=y-2;v<y+h+2&&ok;v++)for(let u=x-2;u<x+w+2&&ok;u++)if(u<1||v<1||u>FW-2||v>FH-2||t[v*FW+u]!==0)ok=false;if(ok)at.push([x,y])}}
    if(at.length){const[x,y]=at[ri(0,at.length-1)];for(let v=y;v<y+h;v++)for(let u=x;u<x+w;u++){t[v*FW+u]=1;seen[v*FW+u]=1}const vines=R()<.5;fl.blocks.push({x,y,w,h,vines,lit:vines?-1:(y+h-1)*FW+x+(w>>1)});had.add(r)}}}
+ // the same rule on the finished walls: cleared scraps open shortcuts, and a boss lair only has its final door now
+ if(tries<TRIES){markRooms();const at=fl.stairsList.map(q=>rooms.find(r=>q.x>=r.x&&q.x<r.x+r.w&&q.y>=r.y&&q.y<r.y+r.h)),m=roomSteps(at[0]);if(safes.concat(at.slice(1)).some(r=>m.get(r)<=PACK_GAP)||at[1]&&(m=>safes.some(r=>m.get(r)<=PACK_GAP))(roomSteps(at[1])))return again();
+  // both doors of each safe room still meet outside once the lair is sealed
+  if(bossRoom){const W2=t.slice();for(const q of safes.concat(bossRoom))for(let y=q.y;y<q.y+q.h;y++)for(let x=q.x;x<q.x+q.w;x++)W2[y*FW+x]=1;for(const d of fl.doors)W2[d.y*FW+d.x]=0;
+   const D=bfs({w:FW,h:FH,t:W2},[[fl.doors[0].x,fl.doors[0].y]]);if(fl.doors.some(d=>D[d.y*FW+d.x]<0))return again()}}
  const used=new Set(fl.stairsList.map(q=>q.y*FW+q.x));if(fl.portal)used.add(fl.portal.y*FW+fl.portal.x);
  const spot=r=>{for(let k=0;k<20;k++){const x=ri(r.x+1,r.x+r.w-2),y=ri(r.y+1,r.y+r.h-2),i=y*FW+x;if(!used.has(i)&&!t[i]){used.add(i);return{x,y}}}return null};
  fl.spawners=[];fl.pickups=[];fl.monsters=[];fl.chests=[];
@@ -971,12 +1017,7 @@ function genFloor(seed,depth,boss,cond,noSecret){
  for(let pk=0;pk<3;pk++)if(open.length&&depth>=2&&R()<.35+.04*depth){const r=pick(open),s=spot(r);if(s){const af=[pick(AFFIXES)];fl.monsters.push({type:depth>=3?'brute':'grunt',x:s.x,y:s.y,aff:af});if(isHorde(af))hordes.push([r,s]);else for(let k=0;k<2;k++){const m=spot(r);if(m)fl.monsters.push({type:pick(tbl),x:m.x,y:m.y,aff:null,pack:true})}}}
  // Condemned: a named champion with 3-5 minions (9-15 with Horde) sharing its first trait other than Horde. How many a floor gets (cond: 0, 1 or 2) is decided per run (see nextFloor).
  // v150 (KRA): two packs keep at least PACK_GAP other rooms between them on every walking route. If no room is far enough, the second pack is left out.
- // roomSteps: for each room, the fewest rooms entered on the way from room a (2 rooms between = 3 steps)
- const roomAt=new Int16Array(FW*FH).fill(-1);rooms.forEach((r,n)=>{for(let y=r.y;y<r.y+r.h;y++)for(let x=r.x;x<r.x+r.w;x++)roomAt[y*FW+x]=n});
- const roomSteps=a=>{const d=new Int16Array(FW*FH).fill(-1),out=new Map([[a,0]]);let cur=[a.cy*FW+a.cx];d[cur[0]]=0;
-  for(let n=0;cur.length;n++){const next=[];for(let h=0;h<cur.length;h++){const i=cur[h];if(d[i]>=0&&d[i]<n)continue;d[i]=n;const q=roomAt[i];if(q>=0&&!out.has(rooms[q]))out.set(rooms[q],n);
-    for(const D of DIRS){const j=i+D[1]*FW+D[0];if(t[j]===1||d[j]>=0)continue;if(roomAt[j]>=0&&roomAt[j]!==q)next.push(j);else{d[j]=n;cur.push(j)}}}cur=next}
-  return out};
+ markRooms();// a boss lair may have cut some rooms off
  const farFrom=a=>{const m=roomSteps(a);return open.filter(r=>m.get(r)>PACK_GAP)};
  let packR=null;
  for(let pk=0;pk<cond&&open.length&&(!pk||packR);pk++){const n=depth>100?3:2,affs=[];while(affs.length<n){const a=pick(AFFIXES);if(!affs.includes(a))affs.push(a)}
@@ -2897,7 +2938,8 @@ const heroURL=(cls,gear)=>{const S=SPR[composeHero(cls,gear||save.gear[cls])];if
 
 /* ================= Rendering (reads state only) ================= */
 const mini={c:document.createElement('canvas'),reset(fl){this.c.width=fl.w;this.c.height=fl.h;this.x=this.c.getContext('2d');this.x.clearRect(0,0,fl.w,fl.h)}};
-const miniDot=(fl,i)=>{mini.x.fillStyle=fl.t[i]===2?'#c08040':fl.t[i]===0||fl.t[i]===3?'#a89a84':'#4a3e32';mini.x.fillRect(i%fl.w,i/fl.w|0,1,1)};
+// v266 (KRA): a closed safe room door has no mark of its own, it looks like the hallway it stands in
+const miniDot=(fl,i)=>{mini.x.fillStyle=fl.t[i]===2&&!fl.doors.some(d=>d.y*fl.w+d.x===i)?'#c08040':fl.t[i]===2||fl.t[i]===0||fl.t[i]===3?'#a89a84':'#4a3e32';mini.x.fillRect(i%fl.w,i/fl.w|0,1,1)};
 function explore(){const r=run,fl=r.fl,p=r.players[0],px=Math.floor(p.x),py=Math.floor(p.y),R=fl.curse==='dark'&&!hasBoon(p.cls,'sun')?5:7;
  for(let y=py-R;y<=py+R;y++)for(let x=px-R;x<=px+R;x++){if(x<0||y<0||x>=fl.w||y>=fl.h||r.castle&&CASTLE.hideTile(x,y))continue;const i=y*fl.w+x;
   if(!r.explored[i]&&(x-px)**2+(y-py)**2<=R*R&&!(fl.bossDoor&&!fl.bossDoor.open&&inLair(fl.bossDoor,x,y))){if(hidSecret(fl,i)){(fl.hidSeen||(fl.hidSeen=new Uint8Array(fl.w*fl.h)))[i]=1;continue}/* v81: an unfound secret room is seen as plain rock */r.explored[i]=1;miniDot(fl,i)}}}
@@ -3370,10 +3412,11 @@ function roundBtn(b,draw){circle(b.x,b.y,b.r,'rgba(0,0,0,.5)','#a8957a',1.5);X.f
 /* minimap at (mx,my), ms wide; d scales the markers (the big tap-to-open map uses d>1) */
 function drawMap(r,p,mx,my,ms,d){X.fillStyle='rgba(0,0,0,.55)';X.fillRect(mx-4,my-4,ms+8,ms+8);X.imageSmoothingEnabled=false;const sc=ms/Math.max(r.fl.w,r.fl.h),mw=r.fl.w*sc,mh=r.fl.h*sc;mx+=(ms-mw)/2;my+=(ms-mh)/2;X.drawImage(mini.c,mx,my,mw,mh);
  const dot=(x,y,col,z)=>{X.fillStyle=col;X.fillRect(mx+x*sc-z*d/2,my+y*sc-z*d/2,z*d,z*d)};
- for(const st of r.fl.stairsList)if(r.explored[st.y*r.fl.w+st.x])dot(st.x,st.y,r.fl.locked||spawnLock()?'#ff4a3a':'#f0c070',5);
+ for(const st of r.fl.stairsList)if(r.explored[st.y*r.fl.w+st.x])dot(st.x+.5,st.y+.5,'#d96a0a',5);// v266 (KRA): stairs dark orange, a found boss door dark red, the hero a circle
+ {const b=r.fl.bossDoor;if(b&&lairXs(b).some(x=>r.explored[b.y*r.fl.w+x]))dot(b.x+b.w/2,b.y+.5,'#8f0c0c',5)}
  if(r.fl.portal&&r.explored[r.fl.portal.y*r.fl.w+r.fl.portal.x])dot(r.fl.portal.x,r.fl.portal.y,'#7fb0ff',5);
  for(const c of r.chestList)if(!c.open&&r.explored[c.y*r.fl.w+c.x])dot(c.x+.5,c.y+.5,'#c9965a',4);
- CASTLE.mapDots(dot);dot(p.x,p.y,p.col,5)}
+ CASTLE.mapDots(dot);circle(mx+p.x*sc,my+p.y*sc,3*d,p.col,'#000',d)}
 /* KRA: a small clock sits right above the minimap, so the map starts at MAPY. It shows the phone's own local time, 12 or 24 hour (save.opt.clock24). Digits sit in equal cells so the text doesn't jitter as seconds tick. */
 const MAPY=30;
 function clockText(d=new Date()){const h=d.getHours(),z=n=>String(n).padStart(2,'0'),ms=`${z(d.getMinutes())}:${z(d.getSeconds())}`;return save.opt.clock24?`${z(h)}:${ms}`:`${h%12||12}:${ms} ${h<12?'AM':'PM'}`}
