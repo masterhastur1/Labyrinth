@@ -1165,6 +1165,9 @@ function trailBlood(p){const d=hyp(p.x-p.tx,p.y-p.ty);if(p.tx==null||d>1.5){p.tx
 /* whose health the big bar shows: the boss, the hunting sub boss, or (KRA) the nearest gem priest of the castle in a fight */
 function bigBar(r,p){const B=r.boss||(r.sub&&r.sub.mode==='hunt'&&hyp(r.sub.x-p.x,r.sub.y-p.y)<14?r.sub:null);if(B)return(B.active||B.subboss)&&B.hp>0?B:null;if(!r.castle)return null;let b=null,d=14;for(const e of r.enemies)if(e.cm&&e.cond&&e.met&&e.hp>0){const q=hyp(e.x-p.x,e.y-p.y);if(q<d){d=q;b=e}}return b}
 function toast(txt,col){run.msg={txt,t:2.4,col:col||'#f0c070'}}
+// the message on entering a floor (KRA, v259): blood red while a boss is alive there
+const BLOOD='#c4121a';
+function floorToast(txt,col){const b=run.boss;toast(`Floor ${run.depth}${txt?' · '+txt:''}`,b&&b.hp>0?BLOOD:col)}
 /* KRA (v172): every pile of gold in the dungeon is worth half of what it was dropped with, from any source. Applied once, at pickup. */
 const GOLD_PILE=.5;
 const goldMul=()=>run.fl.curse?1.6:1;
@@ -1204,7 +1207,7 @@ function resumeRun(){const h=heldRun();if(!h)return false;held.delete(save.char)
  r.ended=false;r.pack=carried();r.msg=null;r.fx=[];p.channel=null;p.goTo=null;p.bag=Object.assign({hpot:0,mpot:0,scroll:0,reveal:0},save.bag);save.bag={hpot:0,mpot:0,scroll:0,reveal:0};applyStats(p);
  if(h.pt.floor)fl.portal=null;r.shut={x:h.pt.x,y:h.pt.y,t:PT_SHUT};
  mini.reset(fl);for(let i=0;i<r.explored.length;i++)if(r.explored[i])miniDot(fl,i);for(const s of fl.secrets||[])if(s.found){mini.x.fillStyle='#c890ff';mini.x.fillRect(s.door.x,s.door.y,1,1)}
- cam.x=p.x;cam.y=p.y;toast(`Floor ${r.depth} · right where you left it`,'#9ac0ff');checkpoint();return true}
+ cam.x=p.x;cam.y=p.y;floorToast('right where you left it','#9ac0ff');checkpoint();return true}
 const PT_SHUT=1.6,PT_FADE=.8;// after the trip back the portal stands for a moment, then shrinks away
 /* v247 (KRA): bosses are on every 10th floor: 10, 20, 30... v246 (KRA): each hero remembers the floor their next boss is due on (save.bossAt), through camp, death and closing the app, so leaving early never puts a boss off.
    It moves on once that boss is dead, so a boss can't be fought twice by leaving through its portal. A kept floor that makes no sense (from before v247, or after a testing floor jump) is set again.
@@ -1305,10 +1308,10 @@ function enterFloor(boss,cond,mem){const r=run,seed=mem?mem.seed:(r.seed+r.depth
  TR.place(r);cam.x=r.players[0].x;cam.y=r.players[0].y;
  if(!isHC())markDeep();
  if(r.depth>save.best){save.best=r.depth;persist()}
- if(back)toast(`Floor ${r.depth} · the same floor you left`,'#9ac0ff');
- else if(boss)toast(`Floor ${r.depth} · a boss lair is sealed`,'#ff6b5b');
- else if(fl.curse)toast(`Floor ${r.depth} · ${CURSES[fl.curse].name}: ${CURSES[fl.curse].d}`,'#c890ff');
- else toast(fl.portal?`Floor ${r.depth} · safe room · a portal waits near the stairs`:`Floor ${r.depth} · safe room · walk into the door when ready`);
+ if(back)floorToast('the same floor you left','#9ac0ff');
+ else if(boss)floorToast('a boss lair is sealed');
+ else if(fl.curse)floorToast(`${CURSES[fl.curse].name}: ${CURSES[fl.curse].d}`,'#c890ff');
+ else floorToast(fl.portal?'a portal waits near the stairs':'');
  checkpoint()}
 
 function endRun(kind,pt){const r=run,p=r.players[0];if(r.ended)return;if(r.castle){CASTLE.leave(kind);return}r.ended=true;p.channel=null;let s,cls='';const lv=save.lv[p.cls].l;
