@@ -1212,7 +1212,7 @@ function forfeitRun(){const r=run,p=r.players[0],k=save.cls,S=JSON.parse(r.snap)
 const held=new Map(),heldRun=()=>held.get(save.char)||null;
 const floorPt=q=>({x:q.x+.5,y:q.y+.85,floor:true});
 function resumeRun(){const h=heldRun();if(!h)return false;held.delete(save.char);const r=run=h.run,p=r.players[0],fl=r.fl;r.snap=snapHero();
- r.ended=false;r.pack=carried();r.msg=null;r.fx=[];p.channel=null;p.goTo=null;p.bag=Object.assign({hpot:0,mpot:0,scroll:0,reveal:0},save.bag);save.bag={hpot:0,mpot:0,scroll:0,reveal:0};applyStats(p);
+ r.ended=false;r.pack=carried();r.msg=null;r.fx=[];p.channel=p.leaving=null;p.goTo=null;p.bag=Object.assign({hpot:0,mpot:0,scroll:0,reveal:0},save.bag);save.bag={hpot:0,mpot:0,scroll:0,reveal:0};applyStats(p);
  if(h.pt.floor)fl.portal=null;r.shut={x:h.pt.x,y:h.pt.y,t:PT_SHUT};
  mini.reset(fl);for(let i=0;i<r.explored.length;i++)if(r.explored[i])miniDot(fl,i);for(const s of fl.secrets||[])if(s.found){mini.x.fillStyle='#c890ff';mini.x.fillRect(s.door.x,s.door.y,1,1)}
  cam.x=p.x;cam.y=p.y;floorToast('right where you left it','#9ac0ff');checkpoint();return true}
@@ -1643,6 +1643,7 @@ function step(dt,cmds){const r=run;if(r.ended||r.castle&&CASTLE.pre(dt,cmds))ret
   else if(m>.12&&!fz){p.face={x:mx/m,y:my/m};const s=Math.min(m,1)*Math.min(p.spdMax,p.spd*TR.pace(p))*(1-.1*p.chill.length)*dt;move(p,p.face.x*s,p.face.y*s)}
   if(p.bleed)trailBlood(p);
   if(p.channel){if(m>.35||c.attack){p.channel=null;toast('Escape interrupted','#ff6b5b')}else{p.channel.t-=dt;if(p.channel.t<=0){p.bag.scroll--;endRun('escape',{x:p.x,y:p.y+p.r*.6});return}}}
+  if(p.leaving&&leaveStep(p,m>.35||c.attack||p.dash,dt))return;
   p.cd-=dt;if(c.attack&&p.cd<=0&&!p.dash&&!fz&&!(p.draw>0)){attack(p);p.cd=p.atkcd/Math.min(1+p.atkMax,(1+p.atkSpd)*TR.haste(p))*(p.berserk>0?.55:1)}
   for(const a of c.acts||[]){if(fz&&a[0]!=='i'&&!(p.iceb>0))continue;if(p.iceb>0&&a[0]==='i')continue;if(a==='s0')useSkill(p,0);else if(a==='s1')useSkill(p,1);else if(a==='s2')useSkill(p,2);else if(a==='ult')useUlt(p);else if(a[0]==='i')useItem(p,SLOTS[+a.slice(1)])}
   if(p.rain){p.rain.t-=dt;p.rain.tick-=dt;if(p.rain.tick<=0){p.rain.tick=.25;for(const e of es)if(hyp(e.x-p.x,e.y-p.y)<5.5){hitEnemy(e,pdmg(p)*.525,p,'#c8f0a0',true);fx({kind:'ring',x:e.x,y:e.y,col:'#c8f0a0',t:.2,max:.2,rad:.4})}}if(p.rain.t<=0)p.rain=null}
@@ -3254,6 +3255,7 @@ function render(){
   if(e.slow>0){X.globalAlpha=.35;blit(SP.white[fr],fx0,fy0,sc,flip);X.globalAlpha=1;X.strokeStyle='#9ad8ff';X.lineWidth=px1;X.beginPath();X.ellipse(sx,foot,SP.w*sc*.32,SP.w*sc*.1,0,0,TAU);X.stroke()}
   const top=fy0-SP.h*sc;
   if(isP)TRD.hero(e,sx,sy,foot);else if(!e.ally)TRD.foe(e,SP,fr,fx0,fy0,sc,flip,sx,foot,top);
+  if(isP&&e.leaving&&e.alive)drawLeaving(e,sx,(top+foot)/2);
   if(isP&&e.channel){const a=1-e.channel.t/e.channel.max;circle(sx,sy,TS*.6,'rgba(120,170,255,.15)','rgba(160,200,255,.6)',2);X.fillStyle='#000a';X.fillRect(sx-TS*.7,top-10,TS*1.4,6);X.fillStyle='#9ac0ff';X.fillRect(sx-TS*.7,top-10,TS*1.4*a,6)}
   if(!isP&&e.hp<e.maxhp&&!e.boss&&!e.subboss&&!(e.cm&&e.cond)){const w=Math.max(TS*.7,SP.w*sc*.6);X.fillStyle='#000a';X.fillRect(sx-w/2,top-6,w,4);X.fillStyle=e.ally?'#6ad06a':e.cond||e.minion?'#ff3a3a':e.elite?'#ffcf4a':'#e04a3a';X.fillRect(sx-w/2,top-6,w*Math.max(0,e.hp/e.maxhp),4)}
   if(e.cond){X.strokeStyle='#000';X.lineWidth=3;X.font='800 12px Cinzel,serif';X.fillStyle='#ff4a4a';X.strokeText(e.cond,sx,top-22);X.fillText(e.cond,sx,top-22);X.font='600 10px Inter,sans-serif';X.fillStyle='#ffb0a0';X.strokeText(e.elite,sx,top-10);X.fillText(e.elite,sx,top-10)}
@@ -4126,23 +4128,28 @@ campEl.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)ret
  else if(t.dataset.peek!=null){const s=save.shop[+t.dataset.peek];sheetEl.innerHTML=`<div class="backdrop" data-close="1"></div><div class="sheet"><div class="cmptop"><button class="invx dx" data-close="1" aria-label="Close"></button></div>${itemCard(s.it)}</div>`;sheetEl.classList.remove('hidden')}
  else if(t.dataset.shop!=null){const i=+t.dataset.shop,s=save.shop[i];if(save.gold>=s.price&&save.stash.length<save.stashCap){save.gold-=s.price;save.stash.push(s.it);save.shop.splice(i,1);persist();showCamp()}}
  else if(t.id==='tocamp'){campMsg='';TOWN.enter('menu')}});
-sheetEl.addEventListener('click',e=>{const dc=e.target.closest('[data-delchar]');if(dc){deleteChar(+dc.dataset.delchar);return}if(CASTLE.click(e))return;if(wheelClick(e))return;if(TOWN.click(e))return;if(fountainClick(e))return;if(xferClick(e))return;const stb=e.target.closest('[data-stab]');if(stb){setTab=stb.dataset.stab;showSettings();return}const to=e.target.closest('[data-topt]');if(to){const k=to.dataset.topt;save.test[k]=!save.test[k];if(k==='skills'){skReset();skApply();if(G.mode==='camp')showCamp()}if(k==='glyphs'){TOWN.testGlyphs(save.test[k]);if(G.mode==='camp')showCamp()}persist();const el=q=>document.getElementById(q)||{},y=sheetEl.querySelector('.sheet').scrollTop,f=el('tf').value,m=el('tm').value;showSettings();el('tf').value=f;el('tm').value=m;sheetEl.querySelector('.sheet').scrollTop=y;return}if(e.target.closest('#gotest')){testStart();return}const o=e.target.closest('[data-opt]');if(o){save.opt[o.dataset.opt]=!save.opt[o.dataset.opt];persist();if(o.dataset.opt==='testing'){skReset();testMeet='';testCampArm=false;skApply();}if(o.dataset.opt==='landscape'){if(save.opt.landscape)tryLandscape();else leaveLandscape()}showSettings();return}if(e.target.closest('[data-exit]')){exitGame();return}if(e.target.closest('[data-close]'))closeSheet()});
+sheetEl.addEventListener('click',e=>{const dc=e.target.closest('[data-delchar]');if(dc){deleteChar(+dc.dataset.delchar);return}if(CASTLE.click(e))return;if(wheelClick(e))return;if(TOWN.click(e))return;if(fountainClick(e))return;if(xferClick(e))return;const stb=e.target.closest('[data-stab]');if(stb){setTab=stb.dataset.stab;showSettings();return}const to=e.target.closest('[data-topt]');if(to){const k=to.dataset.topt;save.test[k]=!save.test[k];if(k==='skills'){skReset();skApply();if(G.mode==='camp')showCamp()}if(k==='glyphs'){TOWN.testGlyphs(save.test[k]);if(G.mode==='camp')showCamp()}persist();const el=q=>document.getElementById(q)||{},y=sheetEl.querySelector('.sheet').scrollTop,f=el('tf').value,m=el('tm').value;showSettings();el('tf').value=f;el('tm').value=m;sheetEl.querySelector('.sheet').scrollTop=y;return}if(e.target.closest('#gotest')){testStart();return}const o=e.target.closest('[data-opt]');if(o){save.opt[o.dataset.opt]=!save.opt[o.dataset.opt];persist();if(o.dataset.opt==='testing'){skReset();testMeet='';testCampArm=false;skApply();}if(o.dataset.opt==='landscape'){if(save.opt.landscape)tryLandscape();else leaveLandscape()}showSettings();return}if(e.target.closest('[data-exit]')){startExit();return}if(e.target.closest('[data-close]'))closeSheet()});
 const portalEl=document.getElementById('portalAsk');
 function askPortal(){G.paused=true;input.joy=null;input.atk=null;const r=run;document.getElementById('portalInfo').innerHTML=`You keep everything you carry: <b>${r.gold}</b> gold and <b>${r.pack.length}</b> items. The portal stays open for one trip back to this exact spot.`;portalEl.classList.remove('hidden')}
 document.getElementById('portalGo').addEventListener('click',()=>{portalEl.classList.add('hidden');G.paused=false;endRun('escape',floorPt(run.fl.portal))});
 document.getElementById('portalStay').addEventListener('click',()=>{portalEl.classList.add('hidden');G.paused=false});
 const pauseEl=document.getElementById('pause');
 /* v263 (KRA): the game menu, the same in camp and in the dungeon: Continue, Hero, Hero List (camp only), Settings, Main Menu, Exit Descent. */
-const EXIT_WAIT=10;let exitIv=0;
-function setPause(v){G.paused=v;pauseEl.classList.toggle('hidden',!v);const out=G.mode==='play',b=k=>pauseEl.querySelector(`[data-pm=${k}]`);b('list').disabled=out;b('main').disabled=out;/* until KRA decides what leaving the dungeon that way costs */input.joy=null;input.atk=null}
+const EXIT_WAIT=10,EXIT_STILL=true;
+function setPause(v){G.paused=v;pauseEl.classList.toggle('hidden',!v);const out=G.mode==='play',b=k=>pauseEl.querySelector(`[data-pm=${k}]`);b('list').disabled=out;b('main').disabled=out;/* Main Menu only from camp (KRA) */input.joy=null;input.atk=null}
 pauseEl.addEventListener('click',e=>{const t=e.target.closest('[data-pm]');if(!t||t.disabled)return;const a=t.dataset.pm,out=G.mode==='play';
  if(a==='set'){setTab='gen';showSettings();return}if(a==='exit'){askExit();return}
  setPause(false);if(a==='hero'){if(out){invTab=charTab;openInv()}else TOWN.openMenu(charTab)}
  else if(a==='list'){sel=null;multi=null;openSelect()}else if(a==='main')showMenu()});
-// in the dungeon Yes stays gray for EXIT_WAIT seconds
-function askExit(){const out=G.mode==='play';clearInterval(exitIv);sheetEl.innerHTML=`<div class="backdrop" data-close="1"></div><div class="sheet"><h2>Are you sure you want to exit the game?</h2><div class="row"><button data-close="1">No</button><button data-exit="1"${out?' disabled':''}>Yes</button></div>${out?'<p class="exitwarn">Warning: leaving the Labyrinth this way will forfeit all EXP gained as well as gold and items in your inventory.</p>':''}</div>`;sheetEl.classList.remove('hidden');
- if(!out)return;const b=sheetEl.querySelector('[data-exit]'),end=performance.now()+EXIT_WAIT*1000,tick=()=>{const n=Math.ceil((end-performance.now())/1000);if(!b.isConnected||sheetEl.classList.contains('hidden')||n<=0)clearInterval(exitIv);b.disabled=n>0;b.textContent=n>0?`Yes (${n})`:'Yes'};tick();exitIv=setInterval(tick,200)}
-function exitGame(){closeSheet();const r=run;if(G.mode==='play'&&!r.ended){if(!r.players[0].alive&&!r.castle){setPause(false);endRun('death');return}/* already dead: no way out */forfeitRun()}else persist();
+// In the dungeon Yes closes the menu and the game runs on: a bubble stands round the hero for EXIT_WAIT seconds, then exitGame (v264, KRA: like an escape scroll).
+// It is no shield. Hits don't stop it; moving or attacking does while EXIT_STILL is true
+function askExit(){const out=G.mode==='play';sheetEl.innerHTML=`<div class="backdrop" data-close="1"></div><div class="sheet"><h2>Are you sure you want to exit the game?</h2><div class="row"><button data-close="1">No</button><button data-exit="1">Yes</button></div>${out?'<p class="exitwarn">Warning: leaving the Labyrinth this way will forfeit all EXP gained as well as gold and items in your inventory.</p>':''}</div>`;sheetEl.classList.remove('hidden')}
+function startExit(){closeSheet();if(G.mode!=='play'){exitGame();return}setPause(false);const p=run.players[0];if(!p.alive||run.ended)return;p.goTo=null;if(!p.leaving)p.leaving={t:EXIT_WAIT};toast(EXIT_STILL?'Leaving the Labyrinth… hold still':'Leaving the Labyrinth…','#ffc46a')}
+function leaveStep(p,moved,dt){const l=p.leaving;if(EXIT_STILL&&moved){p.leaving=null;toast('Exit interrupted','#ff6b5b');return false}if((l.t-=dt)>0)return false;p.leaving=null;exitGame();return true}
+function drawLeaving(p,sx,cy){const l=p.leaving,t=run.time,R=TS*1.05*(1+.03*Math.sin(t*4)),g=X.createRadialGradient(sx,cy,R*.35,sx,cy,R);g.addColorStop(0,'rgba(255,200,110,.03)');g.addColorStop(.8,'rgba(255,190,100,.16)');g.addColorStop(1,'rgba(255,215,150,.42)');X.save();circle(sx,cy,R,g,'rgba(255,215,150,.45)',1.5);
+ X.lineCap='round';X.strokeStyle='#ffd27a';X.lineWidth=3;X.beginPath();X.arc(sx,cy,R,-Math.PI/2,-Math.PI/2+TAU*(1-l.t/EXIT_WAIT));X.stroke();X.strokeStyle='rgba(255,245,220,.6)';X.lineWidth=2.5;X.beginPath();X.arc(sx,cy,R*.8,Math.PI*1.1,Math.PI*1.38);X.stroke();
+ X.textAlign='center';X.font='800 22px Cinzel,serif';X.lineWidth=4;X.strokeStyle='#000';X.fillStyle='#ffd27a';const n=Math.ceil(l.t);X.strokeText(n,sx,cy-R-8);X.fillText(n,sx,cy-R-8);X.restore()}
+function exitGame(){if(G.mode==='play'&&!run.ended)forfeitRun();else persist();
  setPause(false);showMenu();
  // the Android app closes itself through its DescentApp plugin; an app from before that has none
  const c=window.Capacitor;if(c&&(c.PluginHeaders||[]).some(h=>h.name==='DescentApp')){c.nativePromise('DescentApp','exit',{});return}
