@@ -12,6 +12,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        registerPlugin(DescentApp.class); // must come before super.onCreate
         super.onCreate(savedInstanceState);
         // Draw behind the system bars and keep the screen awake while playing.
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
