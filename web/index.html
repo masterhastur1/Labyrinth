@@ -696,7 +696,11 @@ function rnd(k,v){const f=STAT[k][1];return f==='int'?Math.max(1,Math.round(v)):
 // v265 (KRA): the floor adds 2% magic find each, 500% at most (floor 250); only the hero's own magic find goes past that. At the cap a regular
 // monster's item is Legendary 3.9%, Mythic 1.1%, Celestial 0.4%: the growth of the last three weights is set for exactly that, their start is unchanged
 const FLOOR_MF=.02,FLOOR_MF_MAX=5,floorMF=d=>Math.min(FLOOR_MF_MAX,d*FLOOR_MF);
-function rollRarity(q){const w=[60/(1+q*1.5),28/(1+q*.5),9*(1+q*1.5),2.5*(1+q*3),.5*(1+q*1.97),.08*(1+q*3.63),.012*(1+q*9.07)];let x=Math.random()*w.reduce((a,b)=>a+b);for(let i=0;i<w.length;i++)if((x-=w[i])<0)return i;return 0}
+// top: how many times as likely Legendary, Mythic and Celestial each are; the lower rarities give way in proportion
+const BOSS_TOP=3;// boss chests, every item in them (KRA, v267)
+function rollRarity(q,top=1){const w=[60/(1+q*1.5),28/(1+q*.5),9*(1+q*1.5),2.5*(1+q*3),.5*(1+q*1.97),.08*(1+q*3.63),.012*(1+q*9.07)];
+ if(top!==1){const a=w[4]+w[5]+w[6],b=w[0]+w[1]+w[2]+w[3],k=(b+a-top*a)/b;for(let i=0;i<7;i++)w[i]*=i<4?k:top}
+ let x=Math.random()*w.reduce((a,b)=>a+b);for(let i=0;i<w.length;i++)if((x-=w[i])<0)return i;return 0}
 // v110 (KRA): the rune stone look (9 of the 11 trinket looks, see LOOKS in A16) is saved for later, so new trinkets never roll it; ones already owned keep it
 const lookRoll=type=>{let v;do v=Math.floor(Math.random()*1000);while(type==='trinket'&&v%11===9);return v};
 function genItem(ilvl,o={}){const bk=o.base||rand(Object.keys(BASES).filter(k=>!BASES[k].quest)),B=BASES[bk];
@@ -1526,13 +1530,13 @@ function useItem(p,k){if(!k||p.bag[k]<=0)return;if(run.castle&&(k==='scroll'||k=
 // Drops are the hero's level. Only Mythic and Celestial items can roll higher: half of them land 1 to 5 levels above.
 // Depth still drives rarity odds, so deeper floors give better items, not higher-level ones.
 const reqOf=l=>Math.max(1,l);// the hero must be at least the item's level
-// What a drop is. Every item is equally likely, but a weapon or off-hand is one this hero can use at least half the time (KRA).
-// The warrior's own list is already above half (7 of 13), so it is left as it is.
+// What a drop is. Every item is equally likely to be a weapon or off-hand or not; if it is one, each class gets an even third (KRA, v267; was half for
+// the hero's class). The hero's third holds everything the hero can use, so an item
+// shared with another class (dagger, buckler) counts only there. If the hero can't use it, it counts for the last class in its list.
 function lootBase(cls){const all=Object.keys(BASES).filter(k=>!BASES[k].quest),held=k=>BASES[k].type==='main'||BASES[k].type==='off',b=rand(all);if(!held(b))return b;
- const H=all.filter(held),own=H.filter(k=>!BASES[k].cls||BASES[k].cls.includes(cls));if(own.length*2>=H.length)return b;
- return rand(Math.random()<.5?own:H.filter(k=>!own.includes(k)))}
+ const home=k=>{const c=BASES[k].cls;return!c||c.includes(cls)?cls:c[c.length-1]},c=rand(Object.keys(CLASSES));return rand(all.filter(k=>held(k)&&home(k)===c))}
 const gearBase=cls=>{let b;do b=lootBase(cls);while(JEWEL.includes(b));return b};// the same, but never jewelry or a trinket
-function lootItem(depth,cls,o){const lvl=save.lv[cls].l,r=Math.max(o.minRar||0,o.rar!=null?o.rar:rollRarity((o.q||0)+floorMF(depth)));
+function lootItem(depth,cls,o){const lvl=save.lv[cls].l,r=Math.max(o.minRar||0,o.rar!=null?o.rar:rollRarity((o.q||0)+floorMF(depth),o.top));
  const l=r>=5&&Math.random()<.5?lvl+1+Math.floor(Math.random()*5):lvl;return genItem(l,Object.assign({},o,{rar:r,base:o.base||lootBase(cls)}))}
 // v204 (KRA): loot never stays in a wall, whatever dropped it. Anything in a wall tile moves to the nearest open floor (ties go to the hero's side,
 // never into a sealed secret room), and new loot keeps a little distance from wall edges.
@@ -1553,8 +1557,8 @@ function openChest(c){c.open=true;run.chests++;const d=run.depth,gm=(1+.15*d)*go
   for(let i=0;i<n;i++)loot.push({kind:'item',it:lootItem(d,cls,i===0&&c.tier===5?o({base:rand(['ring','amulet']),minRar:5}):i===0&&c.tier===6?o({base:rand(JEWEL)}):o())})}
  else if(c.tier===2){g(3+Math.floor(Math.random()*3));loot.push({kind:'hpot'},{kind:'mpot'});if(Math.random()<.4*sc)loot.push({kind:'scroll'});if(Math.random()<.03)loot.push({kind:'reveal'});items.push(.35);if(Math.random()<.35)items.push(.35)}
  else{g(6);loot.push({kind:'hpot'},{kind:'mpot'});items.push(1.8);// boss chest (v146, KRA), every boss: an Epic or better item, an Epic or better ring or amulet, a Rare or better trinket and one item of any rarity. v147 (KRA): rarity odds swapped with the champions', so bosses are better at every depth
-  loot.push({kind:'item',it:lootItem(d,run.players[0].cls,{minRar:3,q:1.8+lootQ()})},{kind:'item',it:lootItem(d,run.players[0].cls,{base:rand(['ring','amulet']),minRar:3,q:1.8+lootQ()})},{kind:'item',it:lootItem(d,run.players[0].cls,{base:'trinket',minRar:2,q:1.8+lootQ()})});if(Math.random()<.25)loot.push({kind:'reveal'})}
- for(const q of items)loot.push({kind:'item',it:lootItem(d,run.players[0].cls,{q:q+lootQ()})});
+  loot.push({kind:'item',it:lootItem(d,run.players[0].cls,{minRar:3,q:1.8+lootQ(),top:BOSS_TOP})},{kind:'item',it:lootItem(d,run.players[0].cls,{base:rand(['ring','amulet']),minRar:3,q:1.8+lootQ(),top:BOSS_TOP})},{kind:'item',it:lootItem(d,run.players[0].cls,{base:'trinket',minRar:2,q:1.8+lootQ(),top:BOSS_TOP})});if(Math.random()<.25)loot.push({kind:'reveal'})}
+ for(const q of items)loot.push({kind:'item',it:lootItem(d,run.players[0].cls,{q:q+lootQ(),top:c.tier===3?BOSS_TOP:1})});
  loot.forEach((l,i)=>{const a=i/loot.length*TAU+Math.random()*.5;let x=c.x+.5+Math.cos(a)*.9,y=c.y+.5+Math.sin(a)*.9;if(c.tier===3)[x,y]=bossLootSpot(c,loot,l);else if(wall(Math.floor(x),Math.floor(y))){x=c.x+.5;y=c.y+.5}l.x=x;l.y=y;l.delay=.35;run.pickups.push(l)});
  fx({kind:'ring',x:c.x+.5,y:c.y+.5,col:['#c9965a','#cfd6e0','#ffd65a','#ff5a3a','#ffd65a','#8ff4ff','#ffd65a'][c.tier],t:.5,max:.5,rad:c.tier===3?2.4:1.2});gainXP(3*(1+c.tier)*(1+.15*d))}
 /* ----- Secret rooms: sealed on entry (sanctuary), opened by tapping the door within 3 tiles ----- */
