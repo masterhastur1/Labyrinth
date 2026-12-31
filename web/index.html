@@ -615,7 +615,7 @@ const BASES={
  helm:{name:'Helm',type:'head',imp:{armor:[3,6]},icon:'helm'},
  hood:{name:'Hood',type:'head',imp:{armor:[1,3],mana:[5,10]},icon:'hood'},
  archood:{name:'Ranger Hood',type:'head',cls:['archer'],imp:{armor:[2,4],crit:[.02,.04]},icon:'archood'},
- hat:{name:'Pointed Hat',type:'head',imp:{armor:[1,2],mana:[8,14]},icon:'hat'},
+ hat:{name:'Pointed Hat',type:'head',cls:['mage'],imp:{armor:[1,2],mana:[8,14]},icon:'hat'},
  plate:{name:'Breastplate',type:'chest',imp:{armor:[8,12]},icon:'chest'},
  robe:{name:'Robe',type:'chest',imp:{armor:[3,5],mana:[10,15]},icon:'robe'},
  leather:{name:'Leather Armor',type:'chest',imp:{armor:[4,7],moveSpd:[.03,.05]},icon:'leather'},
@@ -784,8 +784,10 @@ const NAME_MAX=16,cleanName=t=>String(t||'').replace(/\s+/g,' ').trim().slice(0,
 function syncChar(){const c=activeChar();if(c){c.cls=save.cls;c.d={};for(const f of CHF)c.d[f]=save[f][save.cls];if(c.hc)syncPool(c)}}
 function loadChar(c){usePool(c);c.at=Date.now();save.char=c.id;save.cls=c.cls;const D=blankHero();for(const f of CHF)save[f][c.cls]=c.d[f]==null?D[f]:c.d[f];stowQuiver()}
 const blankHero=()=>({lv:{l:1,x:0},gear:{},deep:0,sk:{},eq:{},tsk:null,skRef:0,boons:[],attr:{},attrRef:0,clr:0,bossAt:0,pack:[],castle:{found:0,villagers:0},flr:null});
-// a hero saved with a quiver but no bow (possible before v101) gets the quiver back in the stash, even if the stash is full
-function stowQuiver(){const g=save.gear[save.cls];if(g&&g.off&&g.off.b==='quiver'&&!bowHeld(g)){save.stash.push(g.off);delete g.off}}
+// a hero saved with a quiver but no bow (possible before v101), or wearing something their class can no longer use (pointed hats are
+// mage only since v268, KRA), gets it back in the stash, even if the stash is full
+function stowQuiver(){const g=save.gear[save.cls];if(g&&g.off&&g.off.b==='quiver'&&!bowHeld(g)){save.stash.push(g.off);delete g.off}
+ for(const s in g)if(g[s]&&!classOK(g[s],save.cls)){save.stash.push(g[s]);delete g[s]}}
 // TESTING ONLY, remove before release: the switches in save.test count only while Settings > Testing mode is on
 function testOn(k){return !!(save.opt.testing&&save.test[k])}
 function readRun(){try{const c=JSON.parse(localStorage.getItem(RKEY));return c&&CLASSES[c.cls]&&c.depth>0?c:null}catch(e){return null}}
