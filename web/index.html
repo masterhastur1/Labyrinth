@@ -3350,6 +3350,9 @@ function artBtn(b,k,o){const im=skPic(k,o.off?'off':o.dim?'dim':'');
 /* empty skill slot: swallows taps until a tree skill is put on it */
 function emptyBtn(b){circle(b.x,b.y,b.r,'rgba(20,16,14,.5)');X.setLineDash([5,5]);circle(b.x,b.y,b.r-1,null,'rgba(255,230,190,.35)',1.5);X.setLineDash([]);
  X.font='600 10px Inter,sans-serif';X.textAlign='center';X.fillStyle='rgba(239,226,204,.45)';X.fillText('EMPTY',b.x,b.y+4)}
+/* KRA: the inventory button shows a wooden chest, in the dungeon and in camp */
+const BAGIMG=new Image();BAGIMG.src='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAcCAYAAAAAwr0iAAACf0lEQVR4nOVWz2sTQRh9KYGEtlC61pglGBZhNRdRi9pSRSWCB8FAexEvoodCQcRb7Z+QehMMiN5EQU8FjwErgikbf4SEXEKJy7JQEmLcIrQxATEe4m5n50ey0fXUd9r95pv33s7M980C+x0B0cDUWKjrp1Bzt8PVYoK2cOLMZdw6bPoivn12Gasri1wjrpepsVB37e1naPkCyqUibssFXwwErz0CAGj5AlZXFl0mRmjx/42rN+64tjdoi6cXVGj53heXS0Xo1Qq+dJow6jtcIiU67nlsIuLmXZqT8Xij1m3udgLBQY6V6Pg/j2334XcMGPUdTACYnZlGuVR0Yn6A5tUbLdaADS1fQO5dFnIsjvWKxZBtWp2+YkelEJIJyTV3PuXmJeEY0BstnPrzfO7iFejVChQpzDXwtf6KK34weh2KFIbeaHHn2ryG1WYNANhbomoFtS0TiJ3myLzBj+oLrgEAMCfZOUGK9xAxFgCG73rm+xTi51+7Yg9vHsC9Z9+GoYGrCtILKo7dfQkATiM6fuIkM8nuaCLcTz9lYrMz0y7enx+fI1v9DoDaAroPXOhkhULkKuQyKj7le4du8sMDJlfDsov3UmQUoA34VYa8Of3KcIROtsvFC3IZFbmMKhwnhUS8zgqsVyzMp3rPdrnw+gAArD3JCUXpOYbVZni5ZZhMSAxZMiFBb7RwJDLqxDY3an1PO4+HhiKFnYY28C4gxQFgaU5mcmiTw4A5A8PA3uO/FQcEZ4CMDQK5nyLQvNwzYPduslzofm5YbW6PFxkjc0leEp7K0HbsRVyUO7AMgb3LSI7FUdsy8avd+wqvwqJcmpe5jAD/f8MHQfSbvv/wG3JrUonvTAYkAAAAAElFTkSuQmCC';
+function bagIcon(x,y){X.save();X.imageSmoothingEnabled=false;X.drawImage(BAGIMG,Math.round(x)-16,Math.round(y)-14);X.restore()}
 function roundBtn(b,draw){circle(b.x,b.y,b.r,'rgba(0,0,0,.5)','#a8957a',1.5);X.fillStyle='#efe2cc';draw(b.x,b.y)}
 /* minimap at (mx,my), ms wide; d scales the markers (the big tap-to-open map uses d>1) */
 function drawMap(r,p,mx,my,ms,d){X.fillStyle='rgba(0,0,0,.55)';X.fillRect(mx-4,my-4,ms+8,ms+8);X.imageSmoothingEnabled=false;const sc=ms/Math.max(r.fl.w,r.fl.h),mw=r.fl.w*sc,mh=r.fl.h*sc;mx+=(ms-mw)/2;my+=(ms-mh)/2;X.drawImage(mini.c,mx,my,mw,mh);
@@ -3375,7 +3378,7 @@ function hud(){const r=run,p=r.players[0],L=layout(),lv=save.lv[p.cls];
  // minimap
  const ms=L.ms;drawClock(L);drawMap(r,p,W-ms-10,MAPY,ms,1);
  roundBtn(L.pause,(x,y)=>{X.fillRect(x-6,y-7,4,14);X.fillRect(x+2,y-7,4,14)});
- roundBtn(L.bag,(x,y)=>{X.fillStyle='#8a6a40';X.fillRect(x-8,y-5,16,13);X.strokeStyle='#efe2cc';X.lineWidth=2;X.beginPath();X.arc(x,y-5,5,Math.PI,0);X.stroke()});
+ roundBtn(L.bag,bagIcon);
  X.font='700 10px Inter,sans-serif';X.textAlign='center';X.fillStyle=r.pack.length>=PACK_MAX?'#ff6b5b':'#f0c070';X.fillText(`${r.pack.length}/${PACK_MAX}`,L.bag.x,L.bag.y+L.bag.r+11);
  // boss bar
  const B=bigBar(r,p);if(B){/* KRA: sideways the bar sits on the top edge between pause and bag, clear of the fight; upright it stays under the minimap */const bx=L.land?L.pause.x+L.pause.r+12:Math.max(20,(W-520)/2),bw=L.land?L.bag.x-L.bag.r-12-bx:Math.min(W-40,520),by=L.land?12:Math.max(bh,ms+MAPY-10)+26;
@@ -5432,7 +5435,7 @@ function hud(){const L=layout(),cls=save.cls,lv=save.lv[cls],c=CLASSES[cls],w=sa
  dot(FIRE.x,FIRE.y,'#ff8a2a',3);dot(FIRE.x-2.25,FIRE.y-1.35,'#a8c4e0');dot(44.45,26.75,'#e0b080');dot(21.65,24,'#d9a441');if(save.camp.portal)dot(PCX,PCY,'#e0321a',3);if(heldRun())dot(BPX,BPY,'#7fb0ff',3);dot(st.x,st.y,'#ffffff',2.6);
  roundBtn(L.pause,(x,y)=>{for(let i=0;i<3;i++)X.fillRect(x-9,y-8+i*7,18,3)});
  X.font='600 10px Inter,sans-serif';X.textAlign='center';X.fillStyle='#efe2cc';X.fillText('Menu',L.pause.x,L.pause.y+L.pause.r+11);
- roundBtn(L.bag,(x,y)=>{X.fillStyle='#8a6a40';X.fillRect(x-8,y-5,16,13);X.strokeStyle='#efe2cc';X.lineWidth=2;X.beginPath();X.arc(x,y-5,5,Math.PI,0);X.stroke()});
+ roundBtn(L.bag,bagIcon);
  X.fillStyle='#efe2cc';X.fillStyle='rgba(0,0,0,.6)';X.fillRect(L.bag.x-19,L.bag.y+L.bag.r+1,38,14);X.fillStyle=carried().length>=PACK_MAX?'#ff6b5b':'#f0c070';X.fillText(`${carried().length}/${PACK_MAX}`,L.bag.x,L.bag.y+L.bag.r+11);
  // move stick
  if(input.joy){const j=input.joy;circle(j.ox,j.oy,55,'rgba(255,255,255,.08)','rgba(255,255,255,.3)',2);let dx=j.x-j.ox,dy=j.y-j.oy,m=hyp(dx,dy);if(m>55){dx*=55/m;dy*=55/m}circle(j.ox+dx,j.oy+dy,24,'rgba(255,255,255,.35)')}
