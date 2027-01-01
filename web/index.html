@@ -1353,7 +1353,7 @@ function nextFloor(){const r=run;if(r.fl)save.clr[save.cls]=Math.max(save.clr[sa
 // mem: the hero's kept floor (see noteFloor), new or known; none on cleared floors and in co-op
 function enterFloor(boss,cond,mem){const r=run,seed=mem?mem.seed:(r.seed+r.depth*7919)>>>0,dice=Math.random;r.mem=null;
  if(mem)Math.random=rng(seed^0x2f6b1d);try{
- const fl=genFloor(seed,r.depth,boss,cond,r.depth<=(save.clr[save.cls]||0));/* v244 (KRA): no secret rooms on floors this hero has already cleared */fl.condRoll=!!cond;r.fl=fl;r.enemies=[];r.proj=[];r.haz=[];r.tele=[];r.bombs=[];r.fx=[];TR.reset(r);r.pickups=fl.pickups;r.chestList=fl.chests.map(c=>Object.assign({open:false},c));r.boss=null;r.sub=null;
+ const fl=genFloor(seed,r.depth,boss,cond,r.depth<=(save.clr[save.cls]||0));/* v244 (KRA): no secret rooms on floors this hero has already cleared */fl.condRoll=!!cond;r.fl=fl;r.enemies=[];r.proj=[];r.haz=[];r.tele=[];r.bombs=[];r.fx=[];TR.reset(r);r.pickups=fl.pickups;r.chestList=fl.chests.map(c=>Object.assign({open:false},c));r.boss=null;r.sub=null;r.rumble=0;
  r.explored=new Uint8Array(fl.w*fl.h);r.flow=null;r.flowT=0;mini.reset(fl);
  fl.spawners.forEach(s=>r.enemies.push(makeSpawner(s.x+.5,s.y+.5)));r.spawnTot=fl.spawners.length;r.spawnMet=false;
  fl.monsters.forEach(m=>r.enemies.push(makeEnemy(m.type,m.x+.5,m.y+.5,null,m.aff,m)));
@@ -1657,7 +1657,9 @@ function bossThink(e,tp,td,dt){const r=run,B=BOSSES[e.bt];
  const m=hyp(vx,vy),spd=e.spd*TR.spdMul(e)*(enr?1.2:1);if(m>.01)move(e,vx/m*spd*dt,vy/m*spd*dt);
  if(td<e.r+tp.r+.1&&e.cd<=0){hurtPlayer(tp,e.dmg,e);e.cd=1;e.atkT=.25}}
 
-function step(dt,cmds){const r=run;if(r.ended||r.castle&&CASTLE.pre(dt,cmds))return;r.time+=dt;r.shake=Math.max(0,r.shake-dt);if(r.rumble>0){r.rumble-=dt;r.shake=Math.max(r.shake,.1+.06*Math.sin(r.time*9))}
+/* v269 (KRA): a sub boss on the floor shakes the ground hard as you arrive: three jolts [seconds left, strength] over a steady tremor that dies away */
+const QUAKE=[[3.8,1.5],[2.6,1.1],[1.5,1.35]];
+function step(dt,cmds){const r=run;if(r.ended||r.castle&&CASTLE.pre(dt,cmds))return;r.time+=dt;r.shake=Math.max(0,r.shake-dt);if(r.rumble>0){const a=r.rumble;r.rumble-=dt;r.shake=Math.max(r.shake,Math.min(.45,a*.6));for(const[t,k]of QUAKE)if(a>t&&r.rumble<=t)r.shake=Math.max(r.shake,k)}
  if(r.msg){r.msg.t-=dt;if(r.msg.t<=0)r.msg=null}
  if(r.shut&&(r.shut.t-=dt)<=0)r.shut=null;
  const es=r.enemies;
@@ -2303,7 +2305,7 @@ const FLN=(()=>{const ART=ART16.open(ART_FLN),IM={};{let o=0;for(const n in ART.
  // the cleaver and the hook make a hero bleed (KRA), the charge does not
  const cut=(p,e,k)=>{e.bleeds=1;hurtPlayer(p,e.dmg*k,e,false,by);e.bleeds=0};
  // the farthest ordinary room from the hero
- function place(mk){const r=run,p=r.players[0],fl=r.fl,A=fl.rooms.filter(q=>!fl.safes.includes(q)&&!wall(q.cx,q.cy)).sort((a,b)=>hyp(b.cx-p.x,b.cy-p.y)-hyp(a.cx-p.x,a.cy-p.y));if(!A.length)return;const q=A[Math.floor(Math.random()*Math.min(4,A.length))];r.sub=(mk||make)(q.cx+.5,q.cy+.5);r.enemies.push(r.sub);r.rumble=3.2}
+ function place(mk){const r=run,p=r.players[0],fl=r.fl,A=fl.rooms.filter(q=>!fl.safes.includes(q)&&!wall(q.cx,q.cy)).sort((a,b)=>hyp(b.cx-p.x,b.cy-p.y)-hyp(a.cx-p.x,a.cy-p.y));if(!A.length)return;const q=A[Math.floor(Math.random()*Math.min(4,A.length))];r.sub=(mk||make)(q.cx+.5,q.cy+.5);r.enemies.push(r.sub);r.rumble=4}
  function follow(e,f,spd,dt){const w=run.fl.w,tx=Math.floor(e.x),ty=Math.floor(e.y),c=f[ty*w+tx];if(c<=0)return false;let b=c,bx=tx,yy=ty;for(const D of DIRS){const v=f[(ty+D[1])*w+tx+D[0]];if(v>=0&&v<b){b=v;bx=tx+D[0];yy=ty+D[1]}}
   const dx=bx+.5-e.x,dy=yy+.5-e.y,m=hyp(dx,dy)||1;if(go(e,dx/m*spd*dt,dy/m*spd*dt)<spd*dt*.2){const cx=tx+.5-e.x,cy=ty+.5-e.y,k=hyp(cx,cy)||1;go(e,cx/k*spd*dt,cy/k*spd*dt)}return true}
  const lane=(e,dx,dy,len)=>{let L=0;while(L<len&&!wall(Math.floor(e.x+dx*(L+.2)),Math.floor(e.y+dy*(L+.2))))L+=.2;return L};
